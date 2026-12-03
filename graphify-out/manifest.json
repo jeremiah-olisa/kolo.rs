@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-core/src/ports.rs": {
-    "mtime": 1796295987.1647882,
-    "seen": 1796296075.3542452,
-    "ast_hash": "2ef875388d6495a23f0ed81ad5bafa2a",
+    "mtime": 1796296152.6410124,
+    "seen": 1796296413.6471858,
+    "ast_hash": "17dfb9bf0d25012cfdd6b3c9b08e4a75",
     "semantic_hash": ""
   },
   "crates/kolo-core/src/records.rs": {
@@ -180,9 +180,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/journal_entries/mod.rs": {
-    "mtime": 1796295321.0485134,
-    "seen": 1796295527.5781178,
-    "ast_hash": "8d3776ffc93b6d2ba1c59469c80a8c16",
+    "mtime": 1796296152.4738638,
+    "seen": 1796296413.665762,
+    "ast_hash": "363ce01706ad1ceba8313a7e0356827b",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/mod.rs": {
@@ -216,9 +216,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796295926.9232802,
-    "seen": 1796296075.3676941,
-    "ast_hash": "39a3d5381e9e57dcd3faae16fe979dfc",
+    "mtime": 1796296310.7096887,
+    "seen": 1796296413.673621,
+    "ast_hash": "40ad01b16f371f761f553dd3f5ed02bf",
     "semantic_hash": ""
   },
   "crates/kolo-conformance/README.md": {
@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "docs/FEATURE_MAP.md": {
-    "mtime": 1796295926.9227004,
-    "seen": 1796296075.367965,
-    "ast_hash": "4ba21b05cbec1aeb0b61f1339cff1dbc",
+    "mtime": 1796296310.7085874,
+    "seen": 1796296413.673864,
+    "ast_hash": "73e9c0e38d913e91e350b7bf65379ca0",
     "semantic_hash": ""
   },
   "docs/SETUP_DECISIONS.md": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-core/src/reads.rs": {
-    "mtime": 1796295581.5995932,
-    "seen": 1796296075.354249,
-    "ast_hash": "9584c671879061af85199237941e27e5",
+    "mtime": 1796296115.3108256,
+    "seen": 1796296413.647191,
+    "ast_hash": "e89f12d6e892a876661effeaf2eb1e7f",
     "semantic_hash": ""
   },
   "crates/kolo-jobs/Cargo.toml": {
@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/reads.rs": {
-    "mtime": 1796295321.4917538,
-    "seen": 1796295527.580724,
-    "ast_hash": "060431b826aff3e9e24e93cfe1cefe5c",
+    "mtime": 1796296256.5940952,
+    "seen": 1796296413.672935,
+    "ast_hash": "be6dd13abf8d73d6ddaf5f537c17cb9a",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/tests/reads_postgres.rs": {
@@ -384,9 +384,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/journal_entries/features/mod.rs": {
-    "mtime": 1796295321.0481849,
-    "seen": 1796295527.576407,
-    "ast_hash": "94e54ef80480956c9a0d1329c30cf16c",
+    "mtime": 1796296152.4735048,
+    "seen": 1796296413.6640031,
+    "ast_hash": "25ac4bf76c5260759ccaa32d35c088af",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/journal_entries/features/record_entry/command.rs": {
@@ -864,15 +864,15 @@
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/books/features/mod.rs": {
-    "mtime": 1796295710.029572,
-    "seen": 1796296075.357975,
-    "ast_hash": "7c1d4763f273bd32e45030f6fcca2bb8",
+    "mtime": 1796296152.4743202,
+    "seen": 1796296413.657217,
+    "ast_hash": "8807f2a4d7f3718640b794fdf7016562",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/books/mod.rs": {
-    "mtime": 1796295711.106222,
-    "seen": 1796296075.3579788,
-    "ast_hash": "2261c3ce80e91665b3f737bf76512dce",
+    "mtime": 1796296152.4747703,
+    "seen": 1796296413.657223,
+    "ast_hash": "fa661fe263fce044ff44eae50a822cc3",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/periods/features/ensure/command.rs": {
@@ -987,6 +987,54 @@
     "mtime": 1796295743.6551077,
     "seen": 1796296075.363827,
     "ast_hash": "50ba330ada99b63e35eff25487dda3e8",
+    "semantic_hash": ""
+  },
+  "crates/kolo-service/src/modules/books/features/get_reconcile/command.rs": {
+    "mtime": 1796296152.6916218,
+    "seen": 1796296413.6564229,
+    "ast_hash": "fa157c5aad7b51fb55f74e53cea0db48",
+    "semantic_hash": ""
+  },
+  "crates/kolo-service/src/modules/books/features/get_reconcile/handler.rs": {
+    "mtime": 1796296152.6920896,
+    "seen": 1796296413.656428,
+    "ast_hash": "83c5c3b2ce064bb88ca5178c9e8e1294",
+    "semantic_hash": ""
+  },
+  "crates/kolo-service/src/modules/books/features/get_reconcile/mod.rs": {
+    "mtime": 1796296152.4281998,
+    "seen": 1796296413.6564322,
+    "ast_hash": "6792b1561a43f91eece54a14ee6e5c8f",
+    "semantic_hash": ""
+  },
+  "crates/kolo-service/src/modules/books/features/get_reconcile/tests.rs": {
+    "mtime": 1796296152.6922317,
+    "seen": 1796296413.656435,
+    "ast_hash": "c74d0cd4ce8470cae0cb067cb1e0ec53",
+    "semantic_hash": ""
+  },
+  "crates/kolo-service/src/modules/journal_entries/features/get_entry_reference/command.rs": {
+    "mtime": 1796296152.6928587,
+    "seen": 1796296413.661928,
+    "ast_hash": "126f74ebe76f390e35078bd22a25de17",
+    "semantic_hash": ""
+  },
+  "crates/kolo-service/src/modules/journal_entries/features/get_entry_reference/handler.rs": {
+    "mtime": 1796296152.6931179,
+    "seen": 1796296413.661932,
+    "ast_hash": "8c2fc543d754045216df5bdd52cdddcf",
+    "semantic_hash": ""
+  },
+  "crates/kolo-service/src/modules/journal_entries/features/get_entry_reference/mod.rs": {
+    "mtime": 1796296152.4159527,
+    "seen": 1796296413.661943,
+    "ast_hash": "94b16769ede91cb73cb4fa9a8eda3557",
+    "semantic_hash": ""
+  },
+  "crates/kolo-service/src/modules/journal_entries/features/get_entry_reference/tests.rs": {
+    "mtime": 1796296152.6932526,
+    "seen": 1796296413.6619468,
+    "ast_hash": "806bacb392e74cd471e5ad32ac1695a8",
     "semantic_hash": ""
   }
 }
