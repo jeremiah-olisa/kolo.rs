@@ -21,3 +21,9 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 base64.workspace = true
 axum.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+uuid.workspace = true
+sqlx.workspace = true
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

@@ -789,6 +789,7 @@ dependencies = [
  "async-trait",
  "axum",
  "base64 0.22.1",
+ "http-body-util",
  "kolo-core",
  "kolo-jobs",
  "kolo-server",
@@ -796,7 +797,10 @@ dependencies = [
  "kolo-store-postgres",
  "reqwest",
  "serde_json",
+ "sqlx",
  "tokio",
+ "tower",
+ "uuid",
 ]
 
 [[package]]

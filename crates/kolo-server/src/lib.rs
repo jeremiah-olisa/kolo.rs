@@ -118,12 +118,12 @@ fn error_status(error: &KoloError) -> StatusCode {
         KoloError::Validation(_) => StatusCode::BAD_REQUEST,
         KoloError::PermissionDenied(_) => StatusCode::FORBIDDEN,
         KoloError::Config(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        KoloError::Serialization(_) => StatusCode::BAD_REQUEST,
         KoloError::NotFound(_) => StatusCode::NOT_FOUND,
         KoloError::Conflict(_) => StatusCode::CONFLICT,
         KoloError::PeriodLocked(_) => StatusCode::UNPROCESSABLE_ENTITY,
         KoloError::Integrity(_) => StatusCode::INTERNAL_SERVER_ERROR,
         KoloError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
-        KoloError::Serialization(_) => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
 
@@ -193,7 +193,7 @@ mod tests {
             ),
             (
                 KoloError::Serialization(serialization),
-                StatusCode::INTERNAL_SERVER_ERROR,
+                StatusCode::BAD_REQUEST,
             ),
         ];
 

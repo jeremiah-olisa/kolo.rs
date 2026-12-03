@@ -1,14 +1,14 @@
 use std::cmp::Ordering;
 use std::fmt;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// A 128-bit identifier with .NET Guid comparison semantics.
 ///
 /// .NET compares Guid as four little-endian fields followed by eight bytes.
 /// Sorting by raw bytes silently changes hash-chain ordering, so every
 /// comparison path must go through `compare_dotnet`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct LedgerId(pub [u8; 16]);
 
 impl LedgerId {
@@ -100,6 +100,19 @@ impl LedgerId {
                 u8::from_str_radix(&compact[start..start + 2], 16).map_err(|e| e.to_string())?;
         }
         Ok(Self(bytes))
+    }
+}
+
+impl Serialize for LedgerId {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.to_string())
+    }
+}
+
+impl<'de> Deserialize<'de> for LedgerId {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Self::parse_dotnet_str(&value).map_err(serde::de::Error::custom)
     }
 }
 

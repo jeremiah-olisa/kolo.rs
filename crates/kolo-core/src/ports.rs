@@ -266,8 +266,10 @@ impl Default for MonotonicIdSource {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos()
-            .to_be_bytes();
+            .to_le_bytes();
         let mut base = [0u8; 8];
+        // The low 64 bits carry the current time; the high bits are zero for
+        // any realistic epoch, which previously produced all-zero prefixes.
         base.copy_from_slice(&prefix[..8]);
         Self {
             prefix: base,
@@ -381,4 +383,20 @@ impl AuditSink for RecordingAuditSink {
 
 pub fn actor(actor_id: LedgerId) -> Principal {
     Principal::new(actor_id, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn monotonic_ids_are_nonzero_and_unique() {
+        let source = MonotonicIdSource::default();
+        let first = source.new_id();
+        let second = source.new_id();
+        assert!(!first.is_zero());
+        assert!(!second.is_zero());
+        assert_ne!(first, second);
+        assert_eq!(first.to_string().len(), 36);
+    }
 }

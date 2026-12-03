@@ -191,7 +191,7 @@ pub struct JournalLineV3 {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct JournalEntryV3 {
     /// Present for persisted rows; absent in hash-corpus payloads.
-    #[serde(default)]
+    #[serde(default, with = "serde_guid_opt")]
     pub id: Option<LedgerId>,
     /// Stored digest for persisted rows; absent in hash-corpus payloads and
     /// never part of the preimage.

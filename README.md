@@ -23,6 +23,8 @@ green; the write path is still intentionally incomplete.
 - The v3 preimage is the exact 22-part C# layout, proven against a 10,240-case
   C# oracle corpus at **100.000%**. Probe hashes were deleted, not persisted.
   See `docs/HASH-SPEC-v3.md` and `docs/HASH-STATUS.md`.
+- Interop: the axum door is exercised by a Rust v2 `PostBuilder` transport test
+  and by a C# `HttpClient` test in the existing `Kolo.Ledger.Tests` project.
 - Read path: `accounts.get_balance` keeps the authoritative C# mode and adds
   opt-in `snapshot` mode; `reporting.list_journal_entries` supports book,
   account, date, sequence, reversal, currency and text filters with

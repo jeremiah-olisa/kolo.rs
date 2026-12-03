@@ -252,3 +252,19 @@ Rules:
   outside the posting transaction (job or lazy read miss).
 - The snapshot key includes tenant and book, so snapshots cannot leak across
   organisations or books.
+
+## Transport proof (v1 wire / v2 DX)
+
+`crates/kolo-app/tests/transport_e2e.rs` builds the real axum router and posts a
+`PostBuilder` request through `POST /ops/journal.record_entry`, then reads the
+balance through `POST /ops/accounts.get_balance`. It asserts:
+
+- v1 field names (`bookId`, `lines[].accountId`, `entryType`) are accepted;
+- the response has a GUID string id, 64-char hash and decimal-string balances;
+- `balance_before`/`balance_after` are present on every returned line;
+- `accounts.get_balance` returns the same amount after the post.
+
+`kolo.net/tests/Kolo.Ledger.Tests/RustHttpInteropTests.cs` runs a real C# client
+against the Rust HTTP door when `KOLO_RUST_HTTP_BASE_URL` and
+`KOLO_RUST_BOOK_ID` are set. It creates accounts, posts an entry, and reads the
+balance. The normal C# suite stays offline when those variables are absent.
