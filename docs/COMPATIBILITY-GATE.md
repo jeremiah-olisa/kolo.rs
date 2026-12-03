@@ -149,3 +149,11 @@ persistence.
   per tenant, cross-tenant replay creates that tenant's own entry, same-tenant
   replay returns the existing one, and each tenant's audit chain verifies.
 - Migrated trusted-token suite in one command: **30 passed**.
+
+## Shared-account reports batch
+
+`RustS08SharedAccountTests` creates a system account and posts to it from two
+tenants. Each tenant sees only its own balance, trial-balance row and general
+ledger lines. This required allowing system accounts through the balance
+account-type lookup.
+- Migrated trusted-token suite in one command: **31 passed**.

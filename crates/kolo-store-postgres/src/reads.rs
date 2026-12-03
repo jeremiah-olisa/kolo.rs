@@ -621,7 +621,7 @@ impl PostgresStore {
         let sql = format!(
             "SELECT a.\"Type\" FROM {schema}.\"Accounts\" a \
              WHERE a.\"Id\" = $1::uuid \
-               AND ($2::uuid IS NULL OR a.\"OrganisationId\" = $2::uuid)",
+               AND (a.\"OrganisationId\" IS NOT DISTINCT FROM $2::uuid OR a.\"IsSystem\")",
             schema = self.schema
         );
         let text = sqlx::query_scalar::<_, String>(sql.as_str())
