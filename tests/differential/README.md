@@ -120,13 +120,13 @@ The real corpus must reach **10,240 cases at 100.000%** (10,240 of 10,240).
 A single failure or missing case fails the gate. The two historical sample
 lines are not a substitute and must not be reported as parity.
 
-The current `kolo-conformance` loader still deserialises the old probe
-`fields` shape. The Rust owner must extend it to consume the full entry schema
-above before the gate can run against `corpus.jsonl`.
+The `kolo-conformance` loader deserialises each line into the full
+`JournalEntryV3` schema shown above; `corpus.sample.jsonl` is kept only as
+history of the earlier probe shape.
 
 ## Replay
 
-From `kolo.rs/` once the loader consumes the new schema:
+From `kolo.rs/`:
 
 ```bash
 KOLO_CORPUS_PATH=tests/differential/corpus.jsonl \

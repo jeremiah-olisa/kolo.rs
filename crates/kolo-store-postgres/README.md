@@ -1,0 +1,319 @@
+# kolo-store-postgres
+
+The PostgreSQL adapter for the Kolo ledger. It implements the persistence ports
+declared in `kolo-core` (`KoloStore`, `JournalStore`, `LedgerReadStore`,
+`PeriodStore`, `LedgerAuditStore`) against the `finance` schema that is generated
+from the C# EF Core baseline. `kolo-app` and `kolo-ffi` depend on it; no crate
+above it — service or transport — knows SQL exists.
+
+## What it is / what it is not
+
+- It is the only ledger adapter: application code reads and writes the tables
+  (`Accounts`, `Books`, `JournalEntries`, `JournalLines`,
+  `AccountingPeriods`, `FinanceAuditEntries`, `BalanceSnapshots`) only through
+  this crate. Integration tests seed rows with raw SQL; that is test setup, not
+  a second adapter.
+- It is a port adapter. It contains no business rules that belong to
+  `kolo-core`: hashes come from `kolo_core::hash`, ids and money from
+  `kolo-core`, and the v3 preimage is never assembled here.
+- It is not a migration runner. `migrations/postgres/*.sql` live at the
+  workspace root and are applied externally; `connect` never runs DDL.
+- It does not choose a tenant. `organisation_id` is a parameter supplied by the
+  handler from the authenticated `Principal`, never read from a request body.
+- It is not a job queue and does not own background work. `kolo-jobs` owns one
+  non-ledger table of its own and never touches these tables, even though it
+  also links `sqlx`. The boundary is about ledger tables, not about which crate
+  names the driver dependency.
+
+## Getting started
+
+Apply the workspace migrations first, in order. They are the C# EF Core DDL and
+the files carry their own transactions, so feed each file whole rather than
+wrapping it:
+
+```bash
+# from the workspace root
+for f in migrations/postgres/000*.sql; do
+  psql "$KOLO_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+done
+```
+
+Then connect and use the ports:
+
+```rust
+use kolo_core::ports::{KoloStore, LedgerReadStore};
+use kolo_core::reads::{BalanceMode, BalanceQuery};
+use kolo_core::records::{AccountType, NewAccount};
+use kolo_core::LedgerId;
+use kolo_store_postgres::PostgresStore;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let store = PostgresStore::connect(
+        "postgres://postgres:pg@localhost:5432/kolo",
+        "finance",
+    )
+    .await?;
+
+    let organisation =
+        LedgerId::parse_dotnet_str("0190a5b0-0000-7000-8000-000000000001")
+            .expect("canonical GUID");
+
+    let account = store
+        .create_account(NewAccount {
+            id: LedgerId::parse_dotnet_str("0190a5b0-0000-7000-8000-000000000002")
+                .expect("canonical GUID"),
+            organisation_id: Some(organisation),
+            code: "1000".to_owned(),
+            name: "Cash".to_owned(),
+            account_type: AccountType::Asset,
+            created_by_user_id: Some("user-1".to_owned()),
+            currency: "NGN".to_owned(),
+            parent_account_id: None,
+            metadata_json: None,
+            allow_negative_balance: false,
+            allow_contra_normal_posting: false,
+            minimum_balance: None,
+        })
+        .await?;
+
+    let reading = store
+        .read_balance(BalanceQuery {
+            organisation_id: Some(organisation),
+            book_id: None,
+            account_id: account.id,
+            through_sequence: None,
+            mode: BalanceMode::Authoritative,
+        })
+        .await?;
+
+    println!("{}", reading.natural_balance.format_f8()); // 0.00000000
+    Ok(())
+}
+```
+
+`connect` validates the schema name, opens a pool of at most 5 connections, and
+pins `SET search_path TO <schema>, public` on every pooled connection. Values
+are always bound; only the validated schema identifier is interpolated into SQL.
+
+## Architecture
+
+```text
+kolo-service handler
+      │  ports: KoloStore / JournalStore / LedgerReadStore /
+      │         PeriodStore / LedgerAuditStore
+      ▼
+PostgresStore (this crate)        sqlx PgPool
+      │
+      ▼
+finance."Accounts" ... finance."BalanceSnapshots"
+```
+
+### Atomic journal write
+
+`JournalStore::record_entry` (in `journal.rs`) is the only journal write path.
+Each attempt runs one `SERIALIZABLE` transaction:
+
+1. `BEGIN` the transaction, then `validate_request` (Rust): at least two lines,
+   amounts positive and at most 8 decimal places, total debits equal total
+   credits.
+2. `SET TRANSACTION ISOLATION LEVEL SERIALIZABLE`.
+3. Period lock check, skipped when `source == "closing"`.
+4. Sequence = `MAX("SequenceNumber") + 1` for the organisation.
+5. `previous_hash` = the hash at `sequence - 1`, or `GENESIS_HASH` for the first
+   entry of a tenant.
+6. Balances per account are aggregated twice — tenant-wide and for the entry's
+   book — and the guards run in Rust: contra-normal postings are refused for
+   system accounts unless allowed, a book may not go negative, and a
+   `MinimumBalance` floor is enforced when contra-normal posting is enabled.
+7. `compute_entry_hash_v3` runs in `kolo-core`, then the entry and its lines are
+   inserted and the transaction commits.
+
+Failure handling: a unique violation on a reference (`23505`, constraint name
+containing `Reference`) returns the already-persisted entry, so a retried post is
+idempotent by reference. Other sequence conflicts and serialization failures
+(`40001`) are retried up to `MAX_SEQUENCE_ATTEMPTS = 20` with a short
+`5 ms * (attempt + 1)` sleep.
+
+### What SQL enforces vs what Rust enforces
+
+| Concern | Enforced by |
+|---|---|
+| Debits equal credits | deferred constraint trigger `trg_journalline_balanced` **and** `validate_request` |
+| Journal/audit rows immutable | `BEFORE UPDATE OR DELETE` triggers in `0001_init.sql` |
+| No `TRUNCATE` of ledger tables | statement triggers in `0002_append_only_truncate_guards.sql` |
+| Sequence uniqueness | unique indexes on `("OrganisationId","SequenceNumber")` plus the null-organisation partial index |
+| Reference uniqueness | unique indexes on `("OrganisationId","Reference")` plus the null-organisation partial index |
+| `EntryDate <= CreatedAt` | table `CHECK` **and** a Rust check after microsecond truncation |
+| `Amount > 0` | table `CHECK` |
+| Period lock | Rust query against `AccountingPeriods` inside the same transaction |
+| Balance / minimum-balance / contra-normal guards | Rust, inside the transaction |
+| Tenant scoping | Rust: every statement filters `"OrganisationId" IS NOT DISTINCT FROM $n` |
+
+### Append-only and hash discipline
+
+The store inserts journal rows and never updates or deletes them. Corrections are
+new reversal entries; the triggers reject anything else. Auditing
+(`audit.rs`) only loads rows and delegates to the pure verifiers in
+`kolo_core::audit`; a mismatch is reported, never repaired.
+`audit_log.rs` appends to `FinanceAuditEntries` with its own `audit-v2` chain —
+that is the access/audit log, not the journal hash chain.
+
+### Snapshot + delta reads
+
+`read_balance` resolves the target head when `through_sequence` is `None`, then:
+
+- `mode = Snapshot` **and** `book_id = Some(..)`: load the latest
+  `BalanceSnapshots` row at or before the target and sum only the deltas after
+  it (`BalanceSource::Snapshot`);
+- otherwise: sum the account's full history (`BalanceSource::Authoritative`).
+
+Snapshots are derived data keyed by `(organisation, book, account,
+through_sequence)` and written with `ON CONFLICT DO NOTHING`.
+`build_balance_snapshot` recomputes from authoritative rows and anchors the
+snapshot to the chain hash; it is documented as a job/lazy-read step that must
+run outside the posting transaction. `verify_balance_snapshot` compares
+snapshot+delta against full history and returns a `bool`; the read path itself
+does not verify or repair a snapshot.
+
+## Folder structure
+
+```text
+crates/kolo-store-postgres/
+├── Cargo.toml
+├── migrations/                     # empty; real migrations live at the workspace root
+├── src/
+│   ├── lib.rs                      # PostgresStore, connect, schema validation, account CRUD
+│   ├── journal.rs                  # record_entry: serializable write path
+│   ├── reads.rs                    # balances, keyset pages, trial balance, GL, snapshots
+│   ├── periods.rs                  # accounting periods and books
+│   ├── audit.rs                    # loads entries, delegates to kolo-core verifiers
+│   └── audit_log.rs                # FinanceAuditEntries append + chain verification
+└── tests/
+    ├── record_entry_postgres.rs    # write path, system accounts, tamper detection
+    ├── reads_postgres.rs           # snapshot/authoritative parity, keyset page
+    ├── periods_postgres.rs         # ensure idempotency, close locks
+    ├── migration_roundtrip.rs      # ignored: create/apply/drop/reapply a database
+    └── balance_benchmark.rs        # ignored: 50k-row snapshot vs full history
+```
+
+## Key types and entry points
+
+| Type / item | File | Responsibility |
+|---|---|---|
+| `PostgresStore` | `src/lib.rs` | Holds `PgPool` + validated schema; `connect`, `pool` |
+| `impl KoloStore` | `src/lib.rs` | `create_account`, `update_account` |
+| `impl JournalStore` | `src/journal.rs` | `record_entry` — sequence, hash, balances, insert |
+| `impl LedgerReadStore` | `src/reads.rs` | `read_balance`, `list_journal_entries`, `trial_balance`, `list_accounts`, `general_ledger`, `reconcile_books`, snapshot upsert |
+| `impl PeriodStore` | `src/periods.rs` | ensure/close/lock periods, list/create books |
+| `impl LedgerAuditStore` | `src/audit.rs` | `audit_chain`, `audit_integrity`, `audit_access_chain` |
+| `append_audit` | `src/audit_log.rs` | Append one `FinanceAuditEntries` row and chain it |
+| `build_balance_snapshot` / `verify_balance_snapshot` | `src/reads.rs` | Derived snapshot write and full-history verification |
+| `validate_schema`, `parse_ledger_id` | `src/lib.rs` | Identifier safety and GUID decoding |
+| `account_type_to_text` / `account_type_from_text` | `src/lib.rs` | PascalCase `"Type"` codec shared with the C# baseline |
+| `entry_from_row`, `lines_by_entry` | `src/reads.rs` | Row → `JournalEntryV3` mapping |
+| `validate_request`, `assert_system_accounts_postable` | `src/journal.rs` | Internal write-path checks |
+
+The port impls plus `PostgresStore` (`connect`, `pool`), `append_audit`,
+`build_balance_snapshot` and `verify_balance_snapshot` are the public surface;
+the other helpers above are private or `pub(crate)`.
+
+## Conventions and invariants
+
+- One journal write path. Do not add an `UPDATE`/`DELETE` against
+  `JournalEntries`, `JournalLines` or `FinanceAuditEntries`, and do not bypass
+  `record_entry` with ad-hoc inserts "just this once".
+- Append-only is a database property: keep the row triggers (`0001`) and the
+  TRUNCATE guards (`0002`) in place. `session_replication_role = replica` is a
+  test/seed-only escape hatch, as used by the benchmark.
+- Hashes are computed only by `kolo_core::hash::compute_entry_hash_v3`. The
+  store passes the caller's key, persists the result, and never recomputes,
+  repairs or reinterprets a stored hash.
+- Never add a silent hash or balance repair. Audit methods return reports;
+  `verify_balance_snapshot` returns a flag. Callers decide, and drift is
+  discarded rather than rewritten.
+- Tenant scope is always an explicit parameter, never ambient. Queries compare
+  `"OrganisationId"` explicitly (single-row lookups use `IS NOT DISTINCT FROM`,
+  the keyset filter uses `=`); `None` means the legacy null-organisation band.
+  Two helpers, `head_sequence` and `list_deltas`, treat `None` as "no
+  organisation filter", so do not pass `None` for a scoped tenant read.
+- System accounts (`"IsSystem" = true`, `"OrganisationId" IS NULL`) are visible
+  to reads, but posting to one requires `allow_system_accounts`.
+- `update_account` refuses to change `AllowNegativeBalance` once the account has
+  any journal line, because the guard semantics would change retroactively.
+- Do not interpolate user values into SQL. The schema is validated against
+  `[a-z_][a-z0-9_]*` and 63 bytes; everything else is a bind parameter.
+- Do not read `BalanceSnapshots` in the posting path. `BalanceGuard` must stay
+  authoritative inside the `SERIALIZABLE` transaction.
+- Architecture rules that apply: A5 (DB locality — `kolo-service` never imports
+  a driver or embeds SQL), A6 (the store must not depend on
+  `kolo-service`/`kolo-server` or another store), A9 (hash authority stays in
+  `kolo-core/src/hash`), A8 (money stays `Money`/`numeric(20,8)` and is bound as
+  a decimal string, never `f64`), A10/A11 (tenant comes from the caller, never
+  from ambient state).
+- Known limitation: RLS is deliberately not enabled (`0002` explains why system
+  rows would break); isolation is the application filter plus these parameters.
+
+## Testing
+
+Unit tests (`schema` validation, GUID parsing, timestamp/money codecs) need no
+database:
+
+```bash
+cargo test -p kolo-store-postgres --lib
+```
+
+The integration tests need a PostgreSQL database with `0001`–`0004` applied and
+the `finance` schema present, addressed by `KOLO_TEST_DATABASE_URL`. This
+repository ships no container or compose file, so provide the instance yourself:
+
+```bash
+createdb kolo_test
+for f in migrations/postgres/000*.sql; do
+  psql 'postgres://postgres:pg@localhost:5432/kolo_test' \
+    -v ON_ERROR_STOP=1 -f "$f"
+done
+
+export KOLO_TEST_DATABASE_URL=postgres://postgres:pg@localhost:5432/kolo_test
+cargo test -p kolo-store-postgres --test record_entry_postgres -- --nocapture
+cargo test -p kolo-store-postgres --test reads_postgres -- --nocapture
+cargo test -p kolo-store-postgres --test periods_postgres -- --nocapture
+```
+
+Each DB test returns early and prints `skipping: KOLO_TEST_DATABASE_URL is not
+set` when the variable is absent, so a bare `cargo test -p kolo-store-postgres`
+still passes without Postgres. The write-path and read-path suites share a
+process-wide mutex and use fresh tenant ids per case.
+
+Two suites are `#[ignore]`d and need extra variables:
+
+```bash
+# creates and drops a disposable database; needs an admin connection
+KOLO_TEST_ADMIN_URL=postgres://postgres:pg@localhost:5432/postgres \
+  cargo test -p kolo-store-postgres --test migration_roundtrip -- --ignored --nocapture
+
+# seeds 50,000 entries; falls back to KOLO_TEST_DATABASE_URL
+KOLO_BENCH_DATABASE_URL=postgres://postgres:pg@localhost:5432/postgres \
+  cargo test -p kolo-store-postgres --test balance_benchmark -- --ignored --nocapture
+```
+
+`migration_roundtrip` applies `0001`–`0004` from `include_str!`, verifies the
+seven expected tables and the unique
+`IX_JournalEntries_OrganisationId_SequenceNumber` index, drops the schema and
+applies again.
+
+## Related crates and docs
+
+- [`kolo-core` ports](../kolo-core/src/ports.rs) — the traits implemented here.
+- [`kolo-core` read models](../kolo-core/src/reads.rs) — `BalanceQuery`,
+  `JournalPageRequest`, `BalanceSnapshot`.
+- [Architecture rules A1–A13](../../docs/ARCHITECTURE.md)
+- [Jobs, v2 and the snapshot design](../../docs/JOBS-AND-V2.md)
+- [Migrations](../../migrations/postgres/0001_init.sql) —
+  [append-only guards](../../migrations/postgres/0002_append_only_truncate_guards.sql),
+  [balance snapshots](../../migrations/postgres/0003_balance_snapshots.sql),
+  [read indexes](../../migrations/postgres/0004_read_indexes.sql)
+- [`kolo-jobs`](../kolo-jobs/README.md) — the durable queue that calls the
+  dispatcher, never this store.
+- Composition root: [`kolo-app`](../kolo-app/src/main.rs) wires this store into
+  the service context.
