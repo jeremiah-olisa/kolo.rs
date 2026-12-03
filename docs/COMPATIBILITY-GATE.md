@@ -197,3 +197,14 @@ Two defects surfaced and were fixed:
 Still not ported: S22's *debit sufficiency* rule (a debit must be funded by the
 book's prior balance). It is a different rule from overdraw protection and
 would refuse a normal first debit from a zero balance.
+
+## Single-command gate
+
+`dotnet test --filter "FullyQualifiedName~Rust|FullyQualifiedName~Migrated"`
+with the HTTP base URL, HS256 secret, FFI database URL and legacy HMAC key set:
+**43 passed, 0 failed** (38 trusted-token/repository/schema, 3 adapter/chain,
+2 C ABI). Rust workspace with a live Postgres: **160 passed, 0 failed**.
+
+Coverage of the original suite: 96 files under `tests/Kolo.Ledger.Tests`;
+43 still construct a `FinanceDbContext`, 27 are ported `Rust*`/`Migrated*`
+classes, and the rest are pure unit tests (hash, money, metadata, options).
