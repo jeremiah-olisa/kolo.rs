@@ -11,7 +11,8 @@ use crate::audit::AuditReport;
 use crate::domain::{ids::LedgerId, money::Money, time::Timestamp};
 use crate::reads::{
     AccountRow, BalanceQuery, BalanceReading, BalanceSnapshot, BookRow, GeneralLedgerRow,
-    JournalPage, JournalPageRequest, TrialBalanceRow,
+    JournalEntryReferenceInfo, JournalPage, JournalPageRequest, ReconciliationReport,
+    TrialBalanceRow,
 };
 use crate::records::{Account, AuditEvent, JournalEntryV3, NewAccount, Principal};
 use crate::KoloError;
@@ -312,6 +313,25 @@ pub trait LedgerReadStore: Send + Sync {
         _to_sequence: Option<i64>,
     ) -> Result<Vec<GeneralLedgerRow>, KoloError> {
         Ok(Vec::new())
+    }
+
+    async fn entry_reference(
+        &self,
+        _organisation_id: Option<LedgerId>,
+        _reference: &str,
+    ) -> Result<Option<JournalEntryReferenceInfo>, KoloError> {
+        Ok(None)
+    }
+
+    async fn reconcile_books(
+        &self,
+        _organisation_id: Option<LedgerId>,
+        _source_book_id: LedgerId,
+        _target_book_id: LedgerId,
+    ) -> Result<ReconciliationReport, KoloError> {
+        Err(KoloError::Config(
+            "book reconciliation not supported".to_owned(),
+        ))
     }
 }
 

@@ -9,7 +9,7 @@ providers/transports.
 This is an **early port**, not a parity-complete ledger. The Day-1 hash gate is
 green; the write path is still intentionally incomplete.
 
-- 24 operations are implemented: accounts create/balance, journal
+- all 26 operations are implemented: accounts create/balance, journal
   record/reverse/validate, reporting list/detail/trial-balance, audit
   chain/integrity, and periods ensure/close.
 - `record_entry` allocates the per-tenant sequence, computes mandatory

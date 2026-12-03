@@ -15,7 +15,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 8 | W | `ReverseEntryCommand` | `journal.reverse_entry` | journal_entries | **built** |
 | 9 | W | `ValidateEntryCommand` | `journal.validate_entry` | journal_entries | **built** |
 | 10 | R | `GetNextSequenceNumberQuery` | `journal.next_sequence_number` | journal_entries | **built** |
-| 11 | R | `JournalEntryReferenceQuery` | `journal.entry_reference` | journal_entries | Day 3 |
+| 11 | R | `JournalEntryReferenceQuery` | `journal.entry_reference` | journal_entries | **built** |
 | 12 | R | `GetGeneralLedgerQuery` | `reporting.general_ledger` | reporting | **built** |
 | 13 | R | `GetJournalEntryDetailQuery` | `reporting.journal_entry_detail` | reporting | **built** |
 | 14 | R | `GetTrialBalanceQuery` | `reporting.trial_balance` | reporting | **built** |
@@ -27,12 +27,12 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 20 | R | `IsPeriodLockedQuery` | `periods.is_locked` | periods | **built** |
 | 21 | W | `CreateBookCommand` | `books.create` | books | **built** |
 | 22 | R | `ListBooksQuery` | `books.list` | books | **built** |
-| 23 | R | `ReconcileBooksQuery` | `books.reconcile` | books | Day 5 |
+| 23 | R | `ReconcileBooksQuery` | `books.reconcile` | books | **built** |
 | 24 | W | `VerifyAuditChainCommand` | `audit.verify_chain` | audit | **built (read-only)** |
 | 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | **built (read-only)** |
 | 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | **built** |
 
-Counts: 26 operations — 13 write, 13 read. **24 built**; only `journal.entry_reference` and `books.reconcile` remain.
+Counts: 26 operations — 13 write, 13 read. **26/26 built.**
 
 ## Module rule
 

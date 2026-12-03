@@ -369,6 +369,39 @@ pub struct AccountRow {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JournalEntryReferenceInfo {
+    #[serde(with = "crate::records::serde_guid")]
+    pub entry_id: LedgerId,
+    pub reference: String,
+    pub is_reversal: bool,
+    pub is_reversed: bool,
+    #[serde(with = "crate::records::serde_guid_opt")]
+    pub reversed_by_entry_id: Option<LedgerId>,
+    #[serde(with = "crate::records::serde_timestamp")]
+    pub created_at: Timestamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReconciliationDifference {
+    #[serde(with = "crate::records::serde_guid")]
+    pub account_id: LedgerId,
+    pub source_amount: Money,
+    pub target_amount: Money,
+    pub difference: Money,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReconciliationReport {
+    #[serde(with = "crate::records::serde_guid")]
+    pub source_book_id: LedgerId,
+    #[serde(with = "crate::records::serde_guid")]
+    pub target_book_id: LedgerId,
+    pub differences: Vec<ReconciliationDifference>,
+    pub total_difference: Money,
+    pub is_balanced: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrialBalanceRow {
     pub account_id: LedgerId,
     pub code: String,

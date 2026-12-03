@@ -8,8 +8,9 @@ use async_trait::async_trait;
 use kolo_core::ports::LedgerReadStore;
 use kolo_core::reads::{
     balance_from_snapshot, natural_balance, AccountRow, BalanceDelta, BalanceMode, BalanceQuery,
-    BalanceReading, BalanceSnapshot, BalanceSource, GeneralLedgerRow, JournalFilter, JournalPage,
-    JournalPageRequest, JournalSortField, SortDirection, TrialBalanceRow,
+    BalanceReading, BalanceSnapshot, BalanceSource, GeneralLedgerRow, JournalEntryReferenceInfo,
+    JournalFilter, JournalPage, JournalPageRequest, JournalSortField, ReconciliationDifference,
+    ReconciliationReport, SortDirection, TrialBalanceRow,
 };
 use kolo_core::records::{AccountType, JournalEntryV3, JournalLineV3};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
@@ -234,13 +235,15 @@ impl LedgerReadStore for PostgresStore {
     ) -> Result<Vec<TrialBalanceRow>, KoloError> {
         let sql = format!(
             "SELECT a.\"Id\"::text, a.\"Code\", a.\"Name\", a.\"Type\", \
-                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
-                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::text \
+                    COALESCE(SUM(CASE WHEN e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+                                       AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
+                                       AND l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
+                    COALESCE(SUM(CASE WHEN e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+                                       AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
+                                       AND l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::text \
              FROM {schema}.\"Accounts\" a \
              LEFT JOIN {schema}.\"JournalLines\" l ON l.\"AccountId\" = a.\"Id\" \
              LEFT JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
-                    AND e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
-                    AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
              WHERE (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
              GROUP BY a.\"Id\", a.\"Code\", a.\"Name\", a.\"Type\" \
              ORDER BY a.\"Code\"",
@@ -363,6 +366,100 @@ impl LedgerReadStore for PostgresStore {
                 })
             })
             .collect()
+    }
+
+    async fn entry_reference(
+        &self,
+        organisation_id: Option<LedgerId>,
+        reference: &str,
+    ) -> Result<Option<JournalEntryReferenceInfo>, KoloError> {
+        let mut builder = QueryBuilder::<Postgres>::new(self.entry_select());
+        builder
+            .push(" AND e.\"OrganisationId\" IS NOT DISTINCT FROM ")
+            .push_bind(organisation_id.map(|id| id.to_string()))
+            .push("::uuid AND e.\"Reference\" = ")
+            .push_bind(reference.to_owned());
+        let row = builder
+            .build()
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("entry_reference: {error}")))?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let entry_id = parse_ledger_id(row.get::<String, _>(0).as_str())?;
+        let reversed_by: Option<String> = sqlx::query_scalar(&format!(
+            "SELECT \"Id\"::text FROM {schema}.\"JournalEntries\" \
+                 WHERE \"ReversedEntryId\" = $1::uuid \
+                   AND \"OrganisationId\" IS NOT DISTINCT FROM $2::uuid LIMIT 1",
+            schema = self.schema
+        ))
+        .bind(entry_id.to_string())
+        .bind(organisation_id.map(|id| id.to_string()))
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| KoloError::Store(format!("entry_reference: {error}")))?;
+        Ok(Some(JournalEntryReferenceInfo {
+            entry_id,
+            reference: row.get(2),
+            is_reversal: row.get(23),
+            is_reversed: reversed_by.is_some(),
+            reversed_by_entry_id: reversed_by.as_deref().map(parse_ledger_id).transpose()?,
+            created_at: micros_to_timestamp(row.get(20)),
+        }))
+    }
+
+    async fn reconcile_books(
+        &self,
+        organisation_id: Option<LedgerId>,
+        source_book_id: LedgerId,
+        target_book_id: LedgerId,
+    ) -> Result<ReconciliationReport, KoloError> {
+        let source = self
+            .trial_balance(organisation_id, Some(source_book_id))
+            .await?;
+        let target = self
+            .trial_balance(organisation_id, Some(target_book_id))
+            .await?;
+        let source_map: std::collections::HashMap<_, _> = source
+            .iter()
+            .map(|row| (row.account_id, row.balance))
+            .collect();
+        let target_map: std::collections::HashMap<_, _> = target
+            .iter()
+            .map(|row| (row.account_id, row.balance))
+            .collect();
+        let mut ids: Vec<LedgerId> = source_map
+            .keys()
+            .chain(target_map.keys())
+            .copied()
+            .collect();
+        ids.sort();
+        ids.dedup();
+        let zero = Money::from_units(0, Money::DEFAULT_SCALE);
+        let mut differences = Vec::new();
+        let mut total = zero;
+        for account_id in ids {
+            let source_amount = source_map.get(&account_id).copied().unwrap_or(zero);
+            let target_amount = target_map.get(&account_id).copied().unwrap_or(zero);
+            let difference = source_amount.checked_sub(target_amount)?;
+            if !difference.is_zero() {
+                total = total.checked_add(difference)?;
+                differences.push(ReconciliationDifference {
+                    account_id,
+                    source_amount,
+                    target_amount,
+                    difference,
+                });
+            }
+        }
+        Ok(ReconciliationReport {
+            source_book_id,
+            target_book_id,
+            is_balanced: differences.is_empty(),
+            differences,
+            total_difference: total,
+        })
     }
 
     async fn upsert_balance_snapshot(&self, snapshot: BalanceSnapshot) -> Result<(), KoloError> {
