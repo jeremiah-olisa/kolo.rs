@@ -8,7 +8,8 @@
 use std::collections::BTreeMap;
 
 use kolo_core::hash::{compute_entry_hash_v3, GENESIS_HASH};
-use kolo_core::ports::{JournalStore, NewJournalEntry, NewJournalLine};
+use kolo_core::ports::{JournalStore, LedgerReadStore, NewJournalEntry, NewJournalLine};
+use kolo_core::reads::{JournalFilter, JournalPageRequest, JournalSortField, SortDirection};
 use kolo_core::records::recompute_entry_balances;
 use kolo_core::{LedgerId, Money, Timestamp};
 use kolo_store_postgres::PostgresStore;
@@ -54,6 +55,23 @@ async fn record_entry_allocates_sequence_chains_hash_and_writes_balances() {
 
     let first_hash = stored_hash(store.pool(), &tenant, 1).await;
     assert_eq!(first_hash, compute_entry_hash_v3(&first, key));
+
+    let filtered = store
+        .list_journal_entries(JournalPageRequest {
+            filter: JournalFilter {
+                organisation_id: Some(id(&tenant)),
+                metadata_key: Some("note".to_owned()),
+                metadata_value: Some("ok".to_owned()),
+                ..JournalFilter::default()
+            },
+            sort: JournalSortField::SequenceNumber,
+            direction: SortDirection::Ascending,
+            page_size: 20,
+            reference_cursor: None,
+        })
+        .await
+        .expect("metadata filter");
+    assert_eq!(filtered.total_count, 1);
 
     let second = store
         .record_entry(posting(&tenant, &book, &cash, &payable, "5.00", 2), key)

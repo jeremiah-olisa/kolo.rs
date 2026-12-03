@@ -94,14 +94,6 @@ impl LedgerReadStore for PostgresStore {
         request: JournalPageRequest,
     ) -> Result<JournalPage<JournalEntryV3>, KoloError> {
         request.filter.validate()?;
-        if request.filter.metadata_key.is_some() || request.filter.metadata_value.is_some() {
-            // The column exists; the predicate + GIN plan lands with Day 6.
-            // Reject rather than silently ignoring a filter.
-            return Err(KoloError::Validation(
-                "metadata filters are not enabled on this endpoint yet".to_owned(),
-            ));
-        }
-
         let page_size = request.capped_page_size();
         let cursor = request.cursor()?;
         let fetch = page_size + 1;
