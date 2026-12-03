@@ -241,3 +241,25 @@ Serializable-retry rule is enforced internally.
 
 Single-command gate: **47 passed, 0 failed**. Rust workspace with a live
 Postgres: **161 passed, 0 failed**.
+
+## Approval attribution batch (S25 default mode)
+
+`JournalEntryDetailDto` now exposes `ApprovedByUserId` and `ApprovedAt`; the
+Rust detail JSON already carried them, but the adapter DTO dropped them, so a
+client could not read back an approval it had supplied.
+
+`RustS25ApprovalAttributionTests` (3 cases):
+
+- no approval is recorded and the integrity report is valid;
+- a supplied approval, including one where the approver equals the actor, is
+  stored as supplied and still verifies — the default mode records, it does not
+  enforce;
+- a `Local` approval instant is normalised to UTC before storage and hashing,
+  matching the C# `ToUniversalTime` rule.
+
+Not ported: the `RequireDistinctApprover` enforcement mode (approval mandatory,
+case-insensitive self-approval refusal, approver permission required). It needs
+a dedicated approval permission and is opt-in in C#, so the default behaviour
+above is what existing clients rely on.
+
+Single-command gate: **50 passed, 0 failed**.
