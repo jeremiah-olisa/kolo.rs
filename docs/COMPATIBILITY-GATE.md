@@ -126,3 +126,11 @@ persistence.
   tenant-scoped.
 - Adapter fix: amounts are serialized with their caller scale, so 9dp is
   rejected instead of silently rounded to F8.
+
+## Reference, currency and read authorization batch
+
+- `RustReferenceCurrencyTests` — reference lookup, reversal/reversed-by state,
+  mixed-currency rejection, empty-reference rejection, single-currency posting.
+- `RustS17ReadAuthorizationTests` — no-permission reads denied; journal-only
+  read allowed on trial balance but not books; audit-only cannot list accounts.
+- Migrated trusted-token suite in one command: **27 passed**.
