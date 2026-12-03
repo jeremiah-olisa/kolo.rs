@@ -378,17 +378,24 @@ pub struct MonotonicIdSource {
 
 impl Default for MonotonicIdSource {
     fn default() -> Self {
-        let prefix = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos()
-            .to_le_bytes();
-        let mut base = [0u8; 8];
-        // The low 64 bits carry the current time; the high bits are zero for
-        // any realistic epoch, which previously produced all-zero prefixes.
-        base.copy_from_slice(&prefix[..8]);
+        // The prefix must be unique per *process*: the counter restarts at 1 in
+        // every process, so a time-only prefix makes two doors started in the
+        // same clock tick generate identical ids (a duplicate-key 500 on the
+        // first write of each). RandomState is seeded from OS entropy, and the
+        // pid plus the current instant make a collision between live processes
+        // negligible even if the entropy source were degraded.
+        use std::hash::{BuildHasher, Hasher};
+
+        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+        hasher.write_u32(std::process::id());
+        hasher.write_u128(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos(),
+        );
         Self {
-            prefix: base,
+            prefix: hasher.finish().to_le_bytes(),
             counter: AtomicU64::new(1),
         }
     }
@@ -514,5 +521,22 @@ mod tests {
         assert!(!second.is_zero());
         assert_ne!(first, second);
         assert_eq!(first.to_string().len(), 36);
+    }
+
+    #[test]
+    fn independent_id_sources_never_collide() {
+        // Two doors are separate processes, each with its own source whose
+        // counter starts at 1. A time-only prefix made their first ids equal,
+        // which surfaced as duplicate-key 500s. Build two sources back to back
+        // (the worst case for a clock-based prefix) and compare the sequences.
+        let first = MonotonicIdSource::default();
+        let second = MonotonicIdSource::default();
+
+        let mut seen = std::collections::HashSet::new();
+        for source in [&first, &second] {
+            for _ in 0..64 {
+                assert!(seen.insert(source.new_id()), "duplicate id across sources");
+            }
+        }
     }
 }

@@ -372,8 +372,10 @@ Postgres: **169 passed, 0 failed**.
 
 ## Decision record: what "backward compatible" means
 
-**Status: awaiting the package owner's confirmation.** Everything below is
-measured evidence; the choice itself is a product decision, not a technical one.
+**Decision (confirmed by the package owner): Option C.** Backward compatibility
+means the original command/query interfaces keep working over the Rust core;
+the EF test suite is the C# oracle, not a shipped consumer, so it does not have
+to run unmodified. The first adapter batch is posting plus reads.
 
 ### The two things that are currently true
 
@@ -440,3 +442,49 @@ Option C, with Option B's repository as its implementation detail: it delivers
 the compatibility claim consumers actually depend on, without an EF provider
 that no consumer uses. Option A only makes sense if "the EF test suite must run
 unmodified" is a contractual acceptance test.
+
+## Consumer interface adapters (option C)
+
+`Kolo.Rust.Client` now implements the consumer-facing interfaces over the
+dispatcher, so a host that already injects `IRecordEntryCommand` and friends
+switches its registration and changes no call site:
+
+| Interface | Operation(s) | Returns |
+|---|---|---|
+| `IRecordEntryCommand` | `journal.record_entry`, `journal.entry_reference`, `reporting.journal_entry_detail` | `JournalEntry` |
+| `IReverseEntryCommand` | `journal.reverse_entry` | `JournalEntry` |
+| `IGetBalanceQuery` | `accounts.get_balance` | `decimal` |
+| `IGetBookBalanceQuery` | `accounts.get_book_balance` (null book → aggregate) | `decimal` |
+
+Entities are rehydrated inside `Kolo.Ledger` (`internal` factories behind
+`InternalsVisibleTo`) so the returned `JournalEntry` keeps the persisted id,
+timestamps, hash and line ids — `JournalEntry.Create` would have generated a new
+id and `CreatedAt`, which would break every caller that re-reads or verifies.
+
+Two C# concepts have no Rust equivalent and are explicit rather than silent:
+
+- `checkBalance` is accepted for signature compatibility. The Rust core always
+  enforces its own guards (negative balance, contra-normal, minimum floor, book
+  scope), so the flag cannot loosen them.
+- an ambient `IDbContextTransaction` throws `NotSupportedException`: the Rust
+  door owns exactly one transaction per operation and cannot be enlisted.
+
+`RustCommandInterfaceTests` (5 cases) proves the contract end to end. The
+strongest assertion recomputes the **C# v3 preimage over the rehydrated entity**
+and requires it to equal the digest Rust wrote, so a single mismatched field
+(amount scale, timestamp precision, ordering, key id) fails the test.
+
+Still to adapt: `IGetAccountsQuery` (needs parent/metadata filter semantics),
+`IGetTrialBalanceQuery` (needs a period filter in the Rust op — the current
+query is all-time), account create/update, and the period commands.
+
+## Fixed while porting: cross-process id collisions
+
+Running four doors exposed a real bug. `MonotonicIdSource` built its 64-bit
+prefix from the process start instant and restarted its counter at 1 per
+process, so two doors started in the same clock tick generated identical ids.
+Postgres logged `duplicate key value violates unique constraint "PK_Accounts"`
+eight times and the first write on each colliding door returned a 500. The
+prefix is now a 64-bit digest of the pid, the start instant and a
+`RandomState` (OS-entropy) seed, with a regression test that creates two
+sources back to back and requires 128 distinct ids.
