@@ -44,10 +44,10 @@ impl LedgerAuditStore for MockAudit {
     async fn audit_integrity(
         &self,
         _organisation_id: Option<LedgerId>,
-        key: &[u8],
+        keys: &dyn kolo_core::ports::HashKeyProvider,
     ) -> Result<AuditReport, KoloError> {
         *self.seen.lock().unwrap() += 1;
-        assert!(!key.is_empty());
+        assert!(!keys.resolve(None).unwrap().1.is_empty());
         Ok(AuditReport {
             entries_checked: 2,
             lines_checked: 4,
@@ -87,6 +87,7 @@ fn context(granted: &[&str], audits: Option<Arc<dyn LedgerAuditStore>>) -> Actio
         reads: None,
         journals: None::<Arc<dyn JournalStore>>,
         audits,
+        periods: None,
         hash_keys: Arc::new(StaticHashKeyProvider::dev()),
     }
 }

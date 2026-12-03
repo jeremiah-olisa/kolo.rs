@@ -121,6 +121,7 @@ fn context(
         reads: None,
         journals,
         audits: None,
+        periods: None,
         hash_keys,
     }
 }

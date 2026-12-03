@@ -59,6 +59,7 @@ pub fn build_context(
         reads: None,
         journals: None,
         audits: None,
+        periods: None,
         hash_keys,
     }
 }

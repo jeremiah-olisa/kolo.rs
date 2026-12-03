@@ -11,7 +11,8 @@ green; the write path is still intentionally incomplete.
 
 - `accounts.create_account`, `accounts.get_balance`,
   `reporting.list_journal_entries`, `journal.record_entry`,
-  `audit.verify_chain` and `audit.verify_integrity` are implemented.
+  `audit.verify_chain`, `audit.verify_integrity`, `periods.ensure_future` and
+  `closing.close_period` are implemented.
 - `record_entry` allocates the per-tenant sequence, computes mandatory
   before/after balances, links the v3 hash chain and inserts atomically.
 - The Postgres schema in `migrations/postgres/0001_init.sql` is generated from

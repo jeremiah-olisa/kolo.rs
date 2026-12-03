@@ -21,10 +21,9 @@ impl Action for VerifyIntegrityCommand {
         if ctx.require(REALM_REPORT_READ).is_err() {
             ctx.require(REALM_JOURNAL_READ)?;
         }
-        let (_, key) = ctx.hash_keys.resolve(None)?;
         let report = ctx
             .audit_store()?
-            .audit_integrity(ctx.tenant_id(), &key)
+            .audit_integrity(ctx.tenant_id(), ctx.hash_keys.as_ref())
             .await?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(report)

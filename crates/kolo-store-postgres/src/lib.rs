@@ -18,6 +18,7 @@ use sqlx::Executor;
 
 mod audit;
 mod journal;
+mod periods;
 mod reads;
 
 /// Conservative pool size for the scaffold. Tune per deployment.

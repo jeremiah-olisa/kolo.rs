@@ -41,6 +41,32 @@ impl StaticHashKeyProvider {
     }
 }
 
+/// Key ring for rotated histories: `key_id -> key`. A missing id is an error,
+/// never a fallback to the current key.
+#[derive(Clone, Debug, Default)]
+pub struct MapHashKeyProvider {
+    pub keys: BTreeMap<String, Vec<u8>>,
+    pub default_id: Option<String>,
+}
+
+impl MapHashKeyProvider {
+    pub fn new(keys: BTreeMap<String, Vec<u8>>, default_id: Option<String>) -> Self {
+        Self { keys, default_id }
+    }
+}
+
+impl HashKeyProvider for MapHashKeyProvider {
+    fn resolve(&self, key_id: Option<&str>) -> Result<(Option<String>, Vec<u8>), KoloError> {
+        let id = key_id.or(self.default_id.as_deref()).ok_or_else(|| {
+            KoloError::Config("no key id supplied and no default key configured".to_owned())
+        })?;
+        let key = self.keys.get(id).cloned().ok_or_else(|| {
+            KoloError::Config(format!("no HMAC key configured for key id {id:?}"))
+        })?;
+        Ok((Some(id.to_owned()), key))
+    }
+}
+
 impl HashKeyProvider for StaticHashKeyProvider {
     fn resolve(&self, key_id: Option<&str>) -> Result<(Option<String>, Vec<u8>), KoloError> {
         if let (Some(expected), Some(requested)) = (self.key_id.as_deref(), key_id) {
@@ -105,6 +131,41 @@ pub trait JournalStore: Send + Sync {
 
 /// Read-only audit port. Both methods are pure over persisted rows; they never
 /// repair a hash, balance or link.
+/// Accounting-period control. `ensure` is idempotent; `close` is the only
+/// operation that locks a period. Both are tenant-scoped.
+#[async_trait]
+pub trait PeriodStore: Send + Sync {
+    async fn ensure_period(
+        &self,
+        organisation_id: Option<LedgerId>,
+        year: i32,
+        month: i32,
+        actor: &str,
+    ) -> Result<(), KoloError>;
+
+    async fn ensure_future_periods(
+        &self,
+        organisation_id: Option<LedgerId>,
+        months_ahead: u32,
+        actor: &str,
+    ) -> Result<Vec<(i32, i32)>, KoloError>;
+
+    async fn close_period(
+        &self,
+        organisation_id: Option<LedgerId>,
+        year: i32,
+        month: i32,
+        actor: &str,
+    ) -> Result<bool, KoloError>;
+
+    async fn is_period_locked(
+        &self,
+        organisation_id: Option<LedgerId>,
+        year: i32,
+        month: i32,
+    ) -> Result<bool, KoloError>;
+}
+
 #[async_trait]
 pub trait LedgerAuditStore: Send + Sync {
     async fn audit_chain(
@@ -115,7 +176,7 @@ pub trait LedgerAuditStore: Send + Sync {
     async fn audit_integrity(
         &self,
         organisation_id: Option<LedgerId>,
-        key: &[u8],
+        keys: &dyn HashKeyProvider,
     ) -> Result<AuditReport, KoloError>;
 }
 

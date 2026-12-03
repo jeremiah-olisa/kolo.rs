@@ -17,6 +17,7 @@ kolo-server = { path = "../kolo-server" }
 kolo-store-postgres = { path = "../kolo-store-postgres" }
 kolo-jobs = { path = "../kolo-jobs" }
 serde_json.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 base64.workspace = true
 axum.workspace = true
 tokio.workspace = true

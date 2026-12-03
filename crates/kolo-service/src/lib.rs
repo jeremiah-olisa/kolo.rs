@@ -78,5 +78,11 @@ pub fn default_ledger(context: ActionContext) -> Result<Ledger, KoloError> {
     #[cfg(feature = "audit")]
     modules::audit::AuditModule::register(&mut ledger);
 
+    #[cfg(feature = "periods")]
+    modules::periods::PeriodsModule::register(&mut ledger);
+
+    #[cfg(feature = "closing")]
+    modules::closing::ClosingModule::register(&mut ledger);
+
     Ok(ledger)
 }

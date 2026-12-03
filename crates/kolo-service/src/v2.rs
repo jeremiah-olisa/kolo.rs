@@ -602,6 +602,7 @@ mod tests {
             reads: None,
             journals: None,
             audits: None,
+            periods: None,
             hash_keys: Arc::new(kolo_core::ports::StaticHashKeyProvider::dev()),
         };
         Ledger::new(context).expect("empty ledger must build")

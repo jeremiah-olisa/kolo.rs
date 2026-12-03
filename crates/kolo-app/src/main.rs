@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use kolo_core::audit::AuditReport;
-use kolo_core::ports::{HashKeyProvider, NoopAuditSink, StaticAuthz};
+use kolo_core::ports::{
+    HashKeyProvider, MapHashKeyProvider, NoopAuditSink, StaticAuthz, StaticHashKeyProvider,
+};
 use kolo_core::KoloError;
 use kolo_core::{LedgerConfig, LedgerId, Principal};
 use kolo_jobs::{oneshot, run_worker, Job, JobHandler, JobKind, PostgresJobQueue};
@@ -56,10 +58,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
         StaticAuthz::allow(permissions.iter().cloned())
     };
 
-    let hash_keys = Arc::new(load_hash_key()?);
+    let hash_keys = load_hash_key()?;
     let reads_store = Arc::new(store.clone());
     let journal_store = Arc::new(store.clone());
     let audit_store = Arc::new(store.clone());
+    let period_store = Arc::new(store.clone());
     let context = build_context(
         config,
         principal,
@@ -70,7 +73,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
     )
     .with_reads(reads_store)
     .with_journal_store(journal_store)
-    .with_audit_store(audit_store);
+    .with_audit_store(audit_store)
+    .with_period_store(period_store);
     let ledger = Arc::new(default_ledger(context)?);
 
     for warning in feature_warnings(ledger.context().config.as_ref()) {
@@ -226,25 +230,40 @@ mod tests {
     }
 }
 
-struct EnvHashKeyProvider {
-    key_id: Option<String>,
-    key: Vec<u8>,
-}
-
-impl HashKeyProvider for EnvHashKeyProvider {
-    fn resolve(&self, key_id: Option<&str>) -> Result<(Option<String>, Vec<u8>), KoloError> {
-        if let (Some(expected), Some(requested)) = (self.key_id.as_deref(), key_id) {
-            if expected != requested {
-                return Err(KoloError::Config(format!(
-                    "no HMAC key configured for key id {requested:?}"
-                )));
+fn load_hash_key() -> Result<Arc<dyn HashKeyProvider>, Box<dyn Error>> {
+    if let Some(encoded_ring) = env_or_none("KOLO_HMAC_KEY_RING") {
+        let ring: std::collections::BTreeMap<String, String> = serde_json::from_str(&encoded_ring)
+            .map_err(|error| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    format!("KOLO_HMAC_KEY_RING must be a JSON object of id -> Base64: {error}"),
+                )
+            })?;
+        let mut keys = std::collections::BTreeMap::new();
+        for (id, encoded) in ring {
+            let key = base64::engine::general_purpose::STANDARD
+                .decode(encoded.trim())
+                .map_err(|error| {
+                    std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        format!("KOLO_HMAC_KEY_RING[{id}] must be valid Base64: {error}"),
+                    )
+                })?;
+            if key.len() < 16 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    format!("KOLO_HMAC_KEY_RING[{id}] must decode to at least 16 bytes"),
+                )
+                .into());
             }
+            keys.insert(id, key);
         }
-        Ok((self.key_id.clone(), self.key.clone()))
+        return Ok(Arc::new(MapHashKeyProvider::new(
+            keys,
+            env_or_none("KOLO_HMAC_KEY_ID"),
+        )));
     }
-}
 
-fn load_hash_key() -> Result<EnvHashKeyProvider, Box<dyn Error>> {
     let encoded = required_env("KOLO_HMAC_KEY")?;
     let key = base64::engine::general_purpose::STANDARD
         .decode(encoded.trim())
@@ -261,10 +280,10 @@ fn load_hash_key() -> Result<EnvHashKeyProvider, Box<dyn Error>> {
         )
         .into());
     }
-    Ok(EnvHashKeyProvider {
-        key_id: env_or_none("KOLO_HMAC_KEY_ID"),
+    Ok(Arc::new(StaticHashKeyProvider::new(
+        env_or_none("KOLO_HMAC_KEY_ID"),
         key,
-    })
+    )))
 }
 
 #[derive(Clone)]
@@ -354,6 +373,37 @@ impl SnapshotPayload {
     }
 }
 
+struct AuditJobHandler {
+    kind: JobKind,
+    ledger: Arc<Ledger>,
+}
+
+#[async_trait::async_trait]
+impl JobHandler for AuditJobHandler {
+    fn kind(&self) -> JobKind {
+        self.kind
+    }
+
+    async fn handle(&self, _job: Job) -> Result<(), KoloError> {
+        let operation = match self.kind {
+            JobKind::IntegrityVerify => "audit.verify_integrity",
+            JobKind::AuditChainVerify => "audit.verify_chain",
+            _ => return Err(KoloError::Config("not an audit job".to_owned())),
+        };
+        let value = self.ledger.call(operation, json!({})).await?;
+        let report: AuditReport = serde_json::from_value(value)?;
+        if report.ok() {
+            Ok(())
+        } else {
+            Err(KoloError::Integrity(format!(
+                "{operation} found {} failure(s) across {} entries",
+                report.failures.len(),
+                report.entries_checked
+            )))
+        }
+    }
+}
+
 struct UnwiredJobHandler {
     kind: JobKind,
 }
@@ -386,6 +436,13 @@ fn job_handlers(store: Arc<PostgresStore>, ledger: Arc<Ledger>) -> Vec<Arc<dyn J
             ledger: ledger.clone(),
         }));
     }
+    for kind in [JobKind::PeriodRollover, JobKind::ClosePeriod] {
+        handlers.push(Arc::new(PeriodJobHandler {
+            kind,
+            ledger: ledger.clone(),
+        }));
+    }
+    handlers.push(Arc::new(WebhookJobHandler));
     for kind in JobKind::ALL {
         if !matches!(
             kind,
@@ -393,6 +450,9 @@ fn job_handlers(store: Arc<PostgresStore>, ledger: Arc<Ledger>) -> Vec<Arc<dyn J
                 | JobKind::SnapshotVerify
                 | JobKind::IntegrityVerify
                 | JobKind::AuditChainVerify
+                | JobKind::PeriodRollover
+                | JobKind::ClosePeriod
+                | JobKind::OutboundWebhook
         ) {
             handlers.push(Arc::new(UnwiredJobHandler { kind }));
         }
@@ -400,32 +460,84 @@ fn job_handlers(store: Arc<PostgresStore>, ledger: Arc<Ledger>) -> Vec<Arc<dyn J
     handlers
 }
 
-struct AuditJobHandler {
+struct PeriodJobHandler {
     kind: JobKind,
     ledger: Arc<Ledger>,
 }
 
 #[async_trait::async_trait]
-impl JobHandler for AuditJobHandler {
+impl JobHandler for PeriodJobHandler {
     fn kind(&self) -> JobKind {
         self.kind
     }
 
-    async fn handle(&self, _job: Job) -> Result<(), KoloError> {
-        let operation = match self.kind {
-            JobKind::IntegrityVerify => "audit.verify_integrity",
-            JobKind::AuditChainVerify => "audit.verify_chain",
-            _ => return Err(KoloError::Config("not an audit job".to_owned())),
-        };
-        let value = self.ledger.call(operation, json!({})).await?;
-        let report: AuditReport = serde_json::from_value(value)?;
-        if report.ok() {
+    async fn handle(&self, job: Job) -> Result<(), KoloError> {
+        match self.kind {
+            JobKind::PeriodRollover => {
+                let months = job
+                    .payload
+                    .get("monthsAhead")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(12);
+                self.ledger
+                    .call("periods.ensure_future", json!({ "monthsAhead": months }))
+                    .await?;
+                Ok(())
+            }
+            JobKind::ClosePeriod => {
+                let year = job
+                    .payload
+                    .get("year")
+                    .and_then(Value::as_i64)
+                    .ok_or_else(|| KoloError::Validation("job payload missing year".to_owned()))?;
+                let month = job
+                    .payload
+                    .get("month")
+                    .and_then(Value::as_i64)
+                    .ok_or_else(|| KoloError::Validation("job payload missing month".to_owned()))?;
+                self.ledger
+                    .call(
+                        "closing.close_period",
+                        json!({ "year": year, "month": month }),
+                    )
+                    .await?;
+                Ok(())
+            }
+            _ => Err(KoloError::Config("not a period job".to_owned())),
+        }
+    }
+}
+
+struct WebhookJobHandler;
+
+#[async_trait::async_trait]
+impl JobHandler for WebhookJobHandler {
+    fn kind(&self) -> JobKind {
+        JobKind::OutboundWebhook
+    }
+
+    async fn handle(&self, job: Job) -> Result<(), KoloError> {
+        let url = job
+            .payload
+            .get("url")
+            .and_then(Value::as_str)
+            .ok_or_else(|| KoloError::Validation("webhook payload missing url".to_owned()))?;
+        let body = job.payload.get("body").cloned().unwrap_or(Value::Null);
+        let response = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .build()
+            .map_err(|error| KoloError::Config(format!("webhook client: {error}")))?
+            .post(url)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|error| KoloError::Store(format!("webhook send: {error}")))?;
+        if response.status().is_success() {
             Ok(())
         } else {
-            Err(KoloError::Integrity(format!(
-                "{operation} found {} failure(s) across {} entries",
-                report.failures.len(),
-                report.entries_checked
+            Err(KoloError::Store(format!(
+                "webhook {url} returned HTTP {}",
+                response.status()
             )))
         }
     }

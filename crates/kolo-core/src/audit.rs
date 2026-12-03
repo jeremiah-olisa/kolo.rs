@@ -16,6 +16,7 @@ pub enum AuditFailureKind {
     SequenceGap,
     PreviousHashMismatch,
     MissingHash,
+    MissingKey,
     HashMismatch,
     BalanceDrift,
 }
@@ -79,24 +80,42 @@ pub fn verify_chain(entries: &[JournalEntryV3]) -> AuditReport {
     report
 }
 
-/// Verify chain links, every stored hash and the before/after balance chain.
+/// Verify chain links, every stored hash and the before/after balance chain
+/// using one key for the whole history.
 pub fn verify_integrity(entries: &[JournalEntryV3], key: &[u8]) -> AuditReport {
+    verify_integrity_with(entries, |_| Ok(key.to_vec()))
+}
+
+/// Verify with a key ring: each entry is hashed with the key resolved for its
+/// stored `KeyId`, so a rotated key does not invalidate old entries.
+pub fn verify_integrity_with<F>(entries: &[JournalEntryV3], resolve: F) -> AuditReport
+where
+    F: Fn(Option<&str>) -> Result<Vec<u8>, crate::KoloError>,
+{
     let mut report = verify_chain(entries);
     let ordered = ordered(entries);
 
     for entry in &ordered {
         match &entry.hash {
-            Some(stored) => {
-                let expected = compute_entry_hash_v3(entry, key);
-                if !expected.eq_ignore_ascii_case(stored) {
-                    report.failures.push(AuditFailure {
-                        sequence_number: entry.sequence_number,
-                        kind: AuditFailureKind::HashMismatch,
-                        expected: Some(expected),
-                        actual: Some(stored.clone()),
-                    });
+            Some(stored) => match resolve(entry.key_id.as_deref()) {
+                Ok(key) => {
+                    let expected = compute_entry_hash_v3(entry, &key);
+                    if !expected.eq_ignore_ascii_case(stored) {
+                        report.failures.push(AuditFailure {
+                            sequence_number: entry.sequence_number,
+                            kind: AuditFailureKind::HashMismatch,
+                            expected: Some(expected),
+                            actual: Some(stored.clone()),
+                        });
+                    }
                 }
-            }
+                Err(error) => report.failures.push(AuditFailure {
+                    sequence_number: entry.sequence_number,
+                    kind: AuditFailureKind::MissingKey,
+                    expected: entry.key_id.clone(),
+                    actual: Some(error.to_string()),
+                }),
+            },
             None => report.failures.push(AuditFailure {
                 sequence_number: entry.sequence_number,
                 kind: AuditFailureKind::MissingHash,
@@ -296,6 +315,51 @@ mod tests {
             .failures
             .iter()
             .any(|f| f.kind == AuditFailureKind::BalanceDrift && f.sequence_number == 2));
+    }
+
+    #[test]
+    fn a_key_ring_resolves_rotated_key_ids() {
+        let old_key = b"old-key";
+        let new_key = b"new-key";
+        let cash = "00112233-4455-6677-8899-aabbccddeeff";
+        let mut first = entry(
+            1,
+            GENESIS_HASH,
+            "",
+            vec![line(cash, AccountType::Asset, "10.00", true, "0", "10.00")],
+        );
+        first.key_id = Some("old".into());
+        first.hash = Some(compute_entry_hash_v3(&first, old_key));
+        let mut second = entry(
+            2,
+            first.hash.as_deref().unwrap(),
+            "",
+            vec![line(
+                cash,
+                AccountType::Asset,
+                "5.00",
+                true,
+                "10.00",
+                "15.00",
+            )],
+        );
+        second.key_id = Some("new".into());
+        second.hash = Some(compute_entry_hash_v3(&second, new_key));
+
+        let report = verify_integrity_with(&[second.clone(), first], |key_id| match key_id {
+            Some("old") => Ok(old_key.to_vec()),
+            Some("new") => Ok(new_key.to_vec()),
+            _ => Err(crate::KoloError::Config("unknown key".into())),
+        });
+        assert!(report.ok(), "{report:?}");
+
+        let missing = verify_integrity_with(&[second], |_| {
+            Err(crate::KoloError::Config("unknown key".into()))
+        });
+        assert!(missing
+            .failures
+            .iter()
+            .any(|failure| failure.kind == AuditFailureKind::MissingKey));
     }
 
     #[test]

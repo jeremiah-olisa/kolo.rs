@@ -11,6 +11,7 @@ use std::sync::OnceLock;
 use kolo_core::hash::{compute_entry_hash_v3, GENESIS_HASH};
 use kolo_core::ports::{
     JournalStore, LedgerAuditStore, LedgerReadStore, NewJournalEntry, NewJournalLine,
+    StaticHashKeyProvider,
 };
 use kolo_core::reads::{JournalFilter, JournalPageRequest, JournalSortField, SortDirection};
 use kolo_core::records::recompute_entry_balances;
@@ -105,7 +106,10 @@ async fn record_entry_allocates_sequence_chains_hash_and_writes_balances() {
     assert!(report.drift.is_empty());
 
     let audit = store
-        .audit_integrity(Some(id(&tenant)), key)
+        .audit_integrity(
+            Some(id(&tenant)),
+            &StaticHashKeyProvider::new(Some("dev-key".to_owned()), key.to_vec()),
+        )
         .await
         .expect("audit integrity");
     assert!(audit.ok(), "{audit:?}");
@@ -153,7 +157,10 @@ async fn audit_integrity_detects_a_tampered_hash() {
     tx.commit().await.expect("commit tamper");
 
     let audit = store
-        .audit_integrity(Some(id(&tenant)), key)
+        .audit_integrity(
+            Some(id(&tenant)),
+            &StaticHashKeyProvider::new(Some("dev-key".to_owned()), key.to_vec()),
+        )
         .await
         .expect("audit");
     assert!(!audit.ok());

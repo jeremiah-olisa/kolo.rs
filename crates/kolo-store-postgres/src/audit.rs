@@ -1,8 +1,8 @@
 //! Load persisted entries and run the pure audit verifiers.
 
 use async_trait::async_trait;
-use kolo_core::audit::{verify_chain, verify_integrity, AuditReport};
-use kolo_core::ports::LedgerAuditStore;
+use kolo_core::audit::{verify_chain, verify_integrity_with, AuditReport};
+use kolo_core::ports::{HashKeyProvider, LedgerAuditStore};
 use kolo_core::records::JournalEntryV3;
 use kolo_core::{KoloError, LedgerId};
 use sqlx::QueryBuilder;
@@ -23,10 +23,12 @@ impl LedgerAuditStore for PostgresStore {
     async fn audit_integrity(
         &self,
         organisation_id: Option<LedgerId>,
-        key: &[u8],
+        keys: &dyn HashKeyProvider,
     ) -> Result<AuditReport, KoloError> {
         let entries = self.load_entries(organisation_id).await?;
-        Ok(verify_integrity(&entries, key))
+        Ok(verify_integrity_with(&entries, |key_id| {
+            keys.resolve(key_id).map(|(_, key)| key)
+        }))
     }
 }
 

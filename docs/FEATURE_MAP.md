@@ -20,7 +20,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 13 | R | `GetJournalEntryDetailQuery` | `reporting.journal_entry_detail` | reporting | Day 4 |
 | 14 | R | `GetTrialBalanceQuery` | `reporting.trial_balance` | reporting | Day 4 |
 | 15 | R | `ListJournalEntriesQuery` | `reporting.list_journal_entries` | reporting | **built (filtered keyset)** |
-| 16 | W | `EnsureFuturePeriodsExistCommand` | `periods.ensure_future` | periods | Day 5 |
+| 16 | W | `EnsureFuturePeriodsExistCommand` | `periods.ensure_future` | periods | **built** |
 | 17 | W | `EnsurePeriodExistsCommand` | `periods.ensure` | periods | Day 5 |
 | 18 | W | `LockPeriodCommand` | `periods.lock` | periods | Day 5 |
 | 19 | W | `UnlockPeriodCommand` | `periods.unlock` | periods | Day 5 |
@@ -30,9 +30,9 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 23 | R | `ReconcileBooksQuery` | `books.reconcile` | books | Day 5 |
 | 24 | W | `VerifyAuditChainCommand` | `audit.verify_chain` | audit | **built (read-only)** |
 | 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | **built (read-only)** |
-| 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | Day 6 |
+| 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | **built** |
 
-Counts: 26 operations — 13 write, 13 read. **6 built** (`create_account`, `get_balance`, `list_journal_entries`, `record_entry`, `verify_chain`, `verify_integrity`).
+Counts: 26 operations — 13 write, 13 read. **8 built** (`create_account`, `get_balance`, `list_journal_entries`, `record_entry`, `verify_chain`, `verify_integrity`, `periods.ensure_future`, `closing.close_period`).
 
 ## Module rule
 
@@ -99,6 +99,20 @@ benchmark measured authoritative balance at ~256 ms and snapshot+delta at
 `audit.verify_chain` checks sequence continuity and every `PreviousHash`
 link. `audit.verify_integrity` additionally recomputes each v3 hash and runs
 `recompute_entry_balances`, returning failures with the exact sequence number.
-Both are read-only: a failure is reported, never repaired. The
-`integrity_verify` and `audit_chain_verify` durable jobs call these through
-the dispatcher, so a non-ok report retries and eventually dead-letters.
+Both are read-only: a failure is reported, never repaired. Integrity
+verification resolves each entry's `KeyId` through the key ring, so a rotated
+key does not invalidate older rows. The `integrity_verify` and
+`audit_chain_verify` durable jobs call these through the dispatcher, so a
+non-ok report retries and eventually dead-letters.
+
+## Periods and closing
+
+`periods.ensure_future` is idempotent per `(organisation, year, month)` and
+creates the current month plus `monthsAhead` (capped at 60).
+`closing.close_period` ensures the row exists then sets `IsLocked`, `LockedAt`
+and `LockedByUserId`. Re-running close is idempotent. `record_entry` reads this
+flag inside its `SERIALIZABLE` transaction and rejects a locked period.
+
+The `period_rollover` job calls `periods.ensure_future`; `close_period` calls
+`closing.close_period` with `{year, month}`. The `outbound_webhook` job POSTs
+the job body to the supplied URL and retries on non-2xx.

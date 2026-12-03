@@ -82,6 +82,7 @@ fn context(granted: &[&str], reads: Option<Arc<dyn LedgerReadStore>>) -> ActionC
         reads,
         journals: None,
         audits: None,
+        periods: None,
         hash_keys: Arc::new(kolo_core::ports::StaticHashKeyProvider::dev()),
     }
 }
