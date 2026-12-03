@@ -1,0 +1,193 @@
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use async_trait::async_trait;
+
+use crate::domain::{ids::LedgerId, time::Timestamp};
+use crate::records::{Account, AuditEvent, NewAccount, Principal};
+use crate::KoloError;
+
+/// Wall clock. Handlers must receive time from this port, never call
+/// `SystemTime::now` / `Utc::now` directly.
+pub trait Clock: Send + Sync {
+    fn now(&self) -> Timestamp;
+}
+
+/// Identifier source. Day 1 replaces the scaffold implementation with UUIDv7
+/// so IDs stay time-ordered; call sites already go through this port.
+pub trait IdSource: Send + Sync {
+    fn new_id(&self) -> LedgerId;
+}
+
+/// Authorization port. The organisation scope always comes from `Principal`.
+pub trait Authz: Send + Sync {
+    fn require(&self, principal: &Principal, permission: &str) -> Result<(), KoloError>;
+}
+
+/// Access/audit sink. `access_log=false` makes this a no-op at the
+/// `ActionContext` boundary, not at each handler.
+#[async_trait]
+pub trait AuditSink: Send + Sync {
+    async fn record(&self, event: AuditEvent) -> Result<(), KoloError>;
+}
+
+/// Storage port. Only provider crates implement this. `kolo-service` never
+/// imports a database driver.
+#[async_trait]
+pub trait KoloStore: Send + Sync {
+    async fn create_account(&self, new: NewAccount) -> Result<Account, KoloError>;
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> Timestamp {
+        let duration = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        Timestamp::from_unix_nanos(duration.as_nanos() as i128)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct FixedClock(pub Timestamp);
+
+impl Clock for FixedClock {
+    fn now(&self) -> Timestamp {
+        self.0
+    }
+}
+
+/// Scaffold ID source: monotonic, process-local, no randomness. Not UUIDv7.
+/// Day 1 replaces this with a spec-compliant UUIDv7 source.
+#[derive(Debug)]
+pub struct MonotonicIdSource {
+    prefix: [u8; 8],
+    counter: AtomicU64,
+}
+
+impl Default for MonotonicIdSource {
+    fn default() -> Self {
+        let prefix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+            .to_be_bytes();
+        let mut base = [0u8; 8];
+        base.copy_from_slice(&prefix[..8]);
+        Self {
+            prefix: base,
+            counter: AtomicU64::new(1),
+        }
+    }
+}
+
+impl IdSource for MonotonicIdSource {
+    fn new_id(&self) -> LedgerId {
+        let mut bytes = [0u8; 16];
+        bytes[..8].copy_from_slice(&self.prefix);
+        bytes[8..].copy_from_slice(&self.counter.fetch_add(1, Ordering::SeqCst).to_be_bytes());
+        LedgerId::from_bytes(bytes)
+    }
+}
+
+#[derive(Debug)]
+pub struct FixedIdSource {
+    next: Mutex<u64>,
+}
+
+impl Default for FixedIdSource {
+    fn default() -> Self {
+        Self {
+            next: Mutex::new(1),
+        }
+    }
+}
+
+impl IdSource for FixedIdSource {
+    fn new_id(&self) -> LedgerId {
+        let value = {
+            let mut next = self.next.lock().expect("id mutex poisoned");
+            let value = *next;
+            *next += 1;
+            value
+        };
+        let mut bytes = [0u8; 16];
+        bytes[8..].copy_from_slice(&value.to_be_bytes());
+        LedgerId::from_bytes(bytes)
+    }
+}
+
+/// Explicit allow-list authorization for tests and single-tenant embedding.
+#[derive(Clone, Debug, Default)]
+pub struct StaticAuthz {
+    pub granted: BTreeSet<String>,
+}
+
+impl StaticAuthz {
+    pub fn allow_all() -> Self {
+        Self {
+            granted: BTreeSet::new(),
+        }
+    }
+
+    pub fn allow<I, S>(permissions: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        Self {
+            granted: permissions.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl Authz for StaticAuthz {
+    fn require(&self, principal: &Principal, permission: &str) -> Result<(), KoloError> {
+        if self.granted.is_empty() || principal.has_permission(permission) {
+            Ok(())
+        } else {
+            Err(KoloError::PermissionDenied(permission.to_owned()))
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoopAuditSink;
+
+#[async_trait]
+impl AuditSink for NoopAuditSink {
+    async fn record(&self, _event: AuditEvent) -> Result<(), KoloError> {
+        Ok(())
+    }
+}
+
+/// Deterministic in-memory audit sink for conformance and unit tests.
+#[derive(Debug, Default)]
+pub struct RecordingAuditSink {
+    events: Mutex<Vec<AuditEvent>>,
+}
+
+impl RecordingAuditSink {
+    pub fn events(&self) -> Vec<AuditEvent> {
+        self.events.lock().expect("audit mutex poisoned").clone()
+    }
+}
+
+#[async_trait]
+impl AuditSink for RecordingAuditSink {
+    async fn record(&self, event: AuditEvent) -> Result<(), KoloError> {
+        self.events
+            .lock()
+            .map_err(|_| KoloError::Store("audit sink poisoned".into()))?
+            .push(event);
+        Ok(())
+    }
+}
+
+pub fn actor(actor_id: LedgerId) -> Principal {
+    Principal::new(actor_id, None)
+}
