@@ -34,7 +34,11 @@ impl Action for GetBookBalanceQuery {
                 through_sequence: None,
                 mode: BalanceMode::Authoritative,
             })
-            .await?;
+            .await
+            .map_err(|error| match &error {
+                KoloError::NotFound(_) => ctx.redact(error, "Account not found."),
+                _ => error,
+            })?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(GetBookBalanceResponse {
             account_id,

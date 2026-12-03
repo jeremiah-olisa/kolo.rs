@@ -103,6 +103,17 @@ impl ActionContext {
         }
     }
 
+    /// Message gate for failures that would otherwise echo internal
+    /// identifiers. Mirrors C# `ErrorDetailMessages.Compose`: detail is kept
+    /// unless the host opted out, and the error kind is never changed.
+    pub fn redact(&self, error: KoloError, generic: &str) -> KoloError {
+        if self.config.include_error_details {
+            error
+        } else {
+            error.redact(generic)
+        }
+    }
+
     /// Single audit gate. A13 requires action code to call this instead of
     /// testing `access_log` directly.
     pub async fn record_audit(&self, operation: &str, outcome: &str) -> Result<(), KoloError> {

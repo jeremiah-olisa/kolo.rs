@@ -53,7 +53,14 @@ impl Action for GetBalanceCommand {
             },
         };
 
-        let reading = ctx.read_store()?.read_balance(query).await?;
+        let reading =
+            ctx.read_store()?
+                .read_balance(query)
+                .await
+                .map_err(|error| match &error {
+                    KoloError::NotFound(_) => ctx.redact(error, "Account not found."),
+                    _ => error,
+                })?;
         ctx.record_audit(Self::NAME, "success").await?;
 
         Ok(to_response(reading))

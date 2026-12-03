@@ -68,6 +68,10 @@ pub struct LedgerConfig {
     /// account is a chart-of-accounts header shared by every organisation, so
     /// posting to one is refused unless the host opts in.
     pub allow_system_account_posting: bool,
+    /// Mirrors C# `LedgerOptions.IncludeErrorDetails` (default `true`). When
+    /// off, failure messages that embed account/entry identifiers are replaced
+    /// by an identifier-free message of the same error kind.
+    pub include_error_details: bool,
     pub schema: String,
     pub max_page_size: usize,
 }
@@ -79,6 +83,7 @@ impl Default for LedgerConfig {
             multi_tenant: false,
             allow_delegated_authz: false,
             allow_system_account_posting: false,
+            include_error_details: true,
             schema: "finance".to_owned(),
             max_page_size: 100,
         }

@@ -103,12 +103,26 @@ impl PostgresStore {
             .await?;
 
         let mut balances: HashMap<LedgerId, (AccountState, Money, Money)> = HashMap::new();
+        let mut missing: Vec<String> = request
+            .lines
+            .iter()
+            .filter(|line| !accounts.contains_key(&line.account_id))
+            .map(|line| line.account_id.to_string())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        if !missing.is_empty() {
+            missing.sort_unstable();
+            return Err(KoloError::NotFound(format!(
+                "Accounts not found: {}. Create them before recording transactions.",
+                missing.join(", ")
+            )));
+        }
         for line in &request.lines {
             let state = accounts.get(&line.account_id).cloned().ok_or_else(|| {
-                KoloError::NotFound(format!(
-                    "account {} is not visible to this tenant",
-                    line.account_id
-                ))
+                KoloError::Store(
+                    "account disappeared between the pre-check and the projection".to_owned(),
+                )
             })?;
             let totals = balances.entry(line.account_id).or_insert((
                 state.clone(),

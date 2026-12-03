@@ -55,7 +55,17 @@ impl Action for RecordEntryCommand {
                 .collect(),
         };
 
-        let entry = ctx.journal_store()?.record_entry(request, &key).await?;
+        let entry = ctx
+            .journal_store()?
+            .record_entry(request, &key)
+            .await
+            .map_err(|error| match &error {
+                KoloError::NotFound(_) => ctx.redact(
+                    error,
+                    "One or more accounts were not found. Create them before recording transactions.",
+                ),
+                _ => error,
+            })?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(entry)
     }

@@ -630,7 +630,7 @@ impl PostgresStore {
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| KoloError::Store(format!("account_type: {error}")))?
-            .ok_or_else(|| KoloError::NotFound(format!("account {account_id}")))?;
+            .ok_or_else(|| KoloError::NotFound(format!("Account {account_id} not found.")))?;
         account_type_from_text(&text)
             .ok_or_else(|| KoloError::Store(format!("unknown account type {text:?}")))
     }

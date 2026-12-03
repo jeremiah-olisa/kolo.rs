@@ -88,9 +88,10 @@ impl KoloStore for PostgresStore {
         updated_by_user_id: Option<String>,
     ) -> Result<(), KoloError> {
         if let Some(requested) = allow_negative_balance {
-            let current: Option<(bool, i64)> = sqlx::query_as(&format!(
+            let current: Option<(bool, i64, String)> = sqlx::query_as(&format!(
                 r#"SELECT a."AllowNegativeBalance",
-                          (SELECT COUNT(*) FROM {schema}."JournalLines" l WHERE l."AccountId" = a."Id")::bigint
+                          (SELECT COUNT(*) FROM {schema}."JournalLines" l WHERE l."AccountId" = a."Id")::bigint,
+                          a."Code"
                    FROM {schema}."Accounts" a
                    WHERE a."Id" = $1::uuid
                      AND a."OrganisationId" IS NOT DISTINCT FROM $2::uuid"#,
@@ -101,13 +102,16 @@ impl KoloStore for PostgresStore {
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| KoloError::Store(format!("update_account: {error}")))?;
-            let Some((existing, lines)) = current else {
-                return Err(KoloError::NotFound(format!("account {account_id}")));
+            let Some((existing, lines, code)) = current else {
+                return Err(KoloError::NotFound(format!(
+                    "Account {account_id} not found."
+                )));
             };
             if requested != existing && lines > 0 {
-                return Err(KoloError::Validation(
-                    "AllowNegativeBalance cannot change after the account has postings".to_owned(),
-                ));
+                return Err(KoloError::Validation(format!(
+                    "Account '{code}' has journal postings; AllowNegativeBalance cannot be \
+                     changed after the first posting."
+                )));
             }
         }
         let sql = format!(
@@ -136,7 +140,9 @@ impl KoloStore for PostgresStore {
             .await
             .map_err(|error| KoloError::Store(format!("update_account: {error}")))?;
         if result.rows_affected() == 0 {
-            return Err(KoloError::NotFound(format!("account {account_id}")));
+            return Err(KoloError::NotFound(format!(
+                "Account {account_id} not found."
+            )));
         }
         Ok(())
     }

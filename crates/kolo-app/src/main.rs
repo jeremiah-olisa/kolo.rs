@@ -44,10 +44,12 @@ async fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let allow_system_account_posting = parse_bool_env("KOLO_ALLOW_SYSTEM_ACCOUNT_POSTING", false)?;
+    let include_error_details = parse_bool_env("KOLO_INCLUDE_ERROR_DETAILS", true)?;
     let config = LedgerConfig {
         schema: schema.clone(),
         multi_tenant,
         allow_system_account_posting,
+        include_error_details,
         ..LedgerConfig::default()
     };
     config.validate()?;

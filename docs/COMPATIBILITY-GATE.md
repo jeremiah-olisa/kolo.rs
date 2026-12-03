@@ -263,3 +263,41 @@ a dedicated approval permission and is opt-in in C#, so the default behaviour
 above is what existing clients rely on.
 
 Single-command gate: **50 passed, 0 failed**.
+
+## Error-detail redaction batch (S24 / P-06)
+
+Error messages that embed account or entry identifiers are now opt-out, matching
+C# `LedgerOptions.IncludeErrorDetails` (default `true`):
+
+- `LedgerConfig.include_error_details` defaults to `true`;
+  `KOLO_INCLUDE_ERROR_DETAILS=false` redacts a door;
+- `KoloError::redact` replaces only the message and keeps the variant, so the
+  HTTP status and stable `code` are identical in both modes;
+- `/health` reports `policy.include_error_details`;
+- detailed messages were also brought back in line with C#:
+  `Account {id} not found.`, `Journal entry {id} not found.`,
+  `Accounts not found: {ids}. Create them before recording transactions.`,
+  `Account '{code}' has journal postings; AllowNegativeBalance cannot be
+  changed after the first posting.`
+
+`RustS24ErrorDetailTests` (7 cases) runs against a detailed door and a redacted
+door:
+
+- detailed account-not-found is byte-identical to C#
+  (`Account {id} not found.`, 404 / `not_found`);
+- redacted account-not-found is `Account not found.` with no GUID and the same
+  status/code;
+- redacted missing-accounts on post is `One or more accounts were not found.
+  Create them before recording transactions.`; the detailed door still names
+  both ids;
+- a posted-account `AllowNegativeBalance` change hides the code and id when
+  redacted, and names the code when detailed;
+- redacted journal-entry-not-found is `Journal entry not found.`
+
+Gate command now starts three doors: policy default (:18080), system-account
+opt-in (:18081) and redacted (:18082), selected by
+`KOLO_RUST_HTTP_BASE_URL`, `KOLO_RUST_HTTP_BASE_URL_SYSTEM_POSTING` and
+`KOLO_RUST_HTTP_BASE_URL_REDACTED`.
+
+Single-command gate: **57 passed, 0 failed**. Rust workspace with a live
+Postgres: **163 passed, 0 failed**.

@@ -20,7 +20,8 @@ impl Action for EntryDetailQuery {
             .read_store()?
             .get_journal_entry(ctx.tenant_id(), entry_id)
             .await?
-            .ok_or_else(|| KoloError::NotFound(format!("journal entry {entry_id}")))?;
+            .ok_or_else(|| KoloError::NotFound(format!("Journal entry {entry_id} not found.")))
+            .map_err(|error| ctx.redact(error, "Journal entry not found."))?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(entry)
     }

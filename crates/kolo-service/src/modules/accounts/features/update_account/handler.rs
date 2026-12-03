@@ -29,7 +29,15 @@ impl Action for UpdateAccountCommand {
                 validated.minimum_balance,
                 Some(ctx.principal.actor_id.to_string()),
             )
-            .await?;
+            .await
+            .map_err(|error| match &error {
+                KoloError::NotFound(_) => ctx.redact(error, "Account not found."),
+                KoloError::Validation(_) => ctx.redact(
+                    error,
+                    "The account has journal postings; AllowNegativeBalance cannot be changed after the first posting.",
+                ),
+                _ => error,
+            })?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(UpdateAccountResponse { updated: true })
     }

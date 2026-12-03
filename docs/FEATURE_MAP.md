@@ -160,6 +160,12 @@ on each line stay tenant-wide for audit recomputation. Reversals bypass the
 contra-normal mode but still honour the negative and floor guards, matching the
 correction path.
 
+Failure messages are also policy-driven: `include_error_details` (default true,
+`KOLO_INCLUDE_ERROR_DETAILS=false` to redact) keeps the C# detailed text while
+redacting account, entry and account-code identifiers to a fixed, actionable
+message of the same error kind. `RustS24ErrorDetailTests` asserts both modes and
+that the status/code never change.
+
 `RustS27S28ContraAndFloorTests` extends that coverage to the opt-in being per
 account, negative contra balances with the recorded before/after, symmetric
 asset contra postings plus reversal, floors that report both the projected

@@ -129,6 +129,7 @@ fn health_body(config: &LedgerConfig, operations: Vec<&'static str>) -> Value {
         "features": config.feature_status(),
         "policy": {
             "allow_system_account_posting": config.allow_system_account_posting,
+            "include_error_details": config.include_error_details,
         },
         "operations": operations,
     })

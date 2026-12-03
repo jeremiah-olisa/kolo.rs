@@ -38,7 +38,11 @@ impl Action for GeneralLedgerQuery {
                 self.from_sequence,
                 self.to_sequence,
             )
-            .await?;
+            .await
+            .map_err(|error| match &error {
+                KoloError::NotFound(_) => ctx.redact(error, "Account not found."),
+                _ => error,
+            })?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(GeneralLedgerResponse { lines })
     }

@@ -23,7 +23,8 @@ impl Action for ReverseEntryCommand {
             .read_store()?
             .get_journal_entry(ctx.tenant_id(), entry_id)
             .await?
-            .ok_or_else(|| KoloError::NotFound(format!("journal entry {entry_id}")))?;
+            .ok_or_else(|| KoloError::NotFound(format!("Journal entry {entry_id} not found.")))
+            .map_err(|error| ctx.redact(error, "Journal entry not found."))?;
         if original.is_reversal {
             return Err(KoloError::Validation(
                 "a reversal entry cannot itself be reversed".to_owned(),
@@ -75,7 +76,17 @@ impl Action for ReverseEntryCommand {
                 .collect(),
         };
 
-        let entry = ctx.journal_store()?.record_entry(request, &key).await?;
+        let entry = ctx
+            .journal_store()?
+            .record_entry(request, &key)
+            .await
+            .map_err(|error| match &error {
+                KoloError::NotFound(_) => ctx.redact(
+                    error,
+                    "The original entry references accounts that no longer exist.",
+                ),
+                _ => error,
+            })?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(entry)
     }
