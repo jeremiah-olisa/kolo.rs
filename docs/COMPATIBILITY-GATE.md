@@ -66,3 +66,24 @@ KOLO_RUST_HTTP_BASE_URL=... KOLO_RUST_AUTH_SECRET=... \
   KOLO_FFI_DATABASE_URL=... KOLO_LEGACY_HMAC_KEY=... \
   dotnet test kolo.net/tests/Kolo.Ledger.Tests --filter "FullyQualifiedName~Migrated|FullyQualifiedName~Rust"
 ```
+
+## First unchanged EF class + schema parity
+
+`MigrationRoundTripTests` was run **unchanged**:
+
+```text
+dotnet test --filter FullyQualifiedName~MigrationRoundTripTests
+Passed: 1, Failed: 0
+```
+
+This validates the C# up/down/up migration oracle. It does not exercise Rust
+internals, so it is combined with a direct schema comparison:
+
+- Database A: real C# EF migrations (`dotnet ef database update`).
+- Database B: Rust `migrations/postgres/0001_init.sql`.
+- `pg_dump --schema=finance --schema-only` diff.
+- Result: **identical except `__EFMigrationsHistory`**.
+
+That is the strongest available schema-parity proof without an EF provider:
+the Rust DDL and the C# migration result produce the same `finance` schema.
+Rust additions `0002`-`0004` are intentional append-only/read-path extras.
