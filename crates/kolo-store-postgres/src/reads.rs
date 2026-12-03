@@ -232,14 +232,19 @@ impl LedgerReadStore for PostgresStore {
         &self,
         organisation_id: Option<LedgerId>,
         book_id: Option<LedgerId>,
+        period: Option<(Timestamp, Timestamp)>,
     ) -> Result<Vec<TrialBalanceRow>, KoloError> {
         let sql = format!(
             "SELECT a.\"Id\"::text, a.\"Code\", a.\"Name\", a.\"Type\", \
                     COALESCE(SUM(CASE WHEN e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
                                        AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
+                                       AND ($3::timestamptz IS NULL OR (e.\"EntryDate\" >= $3::timestamptz \
+                                            AND e.\"EntryDate\" < $4::timestamptz)) \
                                        AND l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
                     COALESCE(SUM(CASE WHEN e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
                                        AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
+                                       AND ($3::timestamptz IS NULL OR (e.\"EntryDate\" >= $3::timestamptz \
+                                            AND e.\"EntryDate\" < $4::timestamptz)) \
                                        AND l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::text \
              FROM {schema}.\"Accounts\" a \
              LEFT JOIN {schema}.\"JournalLines\" l ON l.\"AccountId\" = a.\"Id\" \
@@ -252,6 +257,8 @@ impl LedgerReadStore for PostgresStore {
         let rows = sqlx::query(sql.as_str())
             .bind(organisation_id.map(|id| id.to_string()))
             .bind(book_id.map(|id| id.to_string()))
+            .bind(period.map(|(start, _)| start.format_dotnet_o()))
+            .bind(period.map(|(_, end)| end.format_dotnet_o()))
             .fetch_all(&self.pool)
             .await
             .map_err(|error| KoloError::Store(format!("trial_balance: {error}")))?;
@@ -278,18 +285,25 @@ impl LedgerReadStore for PostgresStore {
     async fn list_accounts(
         &self,
         organisation_id: Option<LedgerId>,
+        metadata_filter: Option<&str>,
     ) -> Result<Vec<AccountRow>, KoloError> {
         let sql = format!(
             "SELECT a.\"Id\"::text, a.\"OrganisationId\"::text, a.\"Code\", a.\"Name\", a.\"Type\", \
                     a.\"Currency\", a.\"IsSystem\", \
-                    (extract(epoch from a.\"CreatedAt\")*1000000)::bigint \
+                    (extract(epoch from a.\"CreatedAt\")*1000000)::bigint, \
+                    a.\"ParentAccountId\"::text, a.\"MetadataJson\"::text, \
+                    a.\"AllowNegativeBalance\", a.\"AllowContraNormalPosting\", a.\"MinimumBalance\"::text, \
+                    (extract(epoch from a.\"UpdatedAt\")*1000000)::bigint \
              FROM {schema}.\"Accounts\" a \
-             WHERE a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\" \
+             WHERE (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
+               AND ($2::text IS NULL OR (a.\"MetadataJson\" IS NOT NULL \
+                    AND a.\"MetadataJson\"::jsonb @> $2::text::jsonb)) \
              ORDER BY a.\"Code\"",
             schema = self.schema
         );
         let rows = sqlx::query(sql.as_str())
             .bind(organisation_id.map(|id| id.to_string()))
+            .bind(metadata_filter)
             .fetch_all(&self.pool)
             .await
             .map_err(|error| KoloError::Store(format!("list_accounts: {error}")))?;
@@ -305,6 +319,15 @@ impl LedgerReadStore for PostgresStore {
                     currency: row.get(5),
                     is_system: row.get(6),
                     created_at: micros_to_timestamp(row.get(7)),
+                    updated_at: micros_to_timestamp(row.get(13)),
+                    parent_account_id: parse_optional_id(row.get(8))?,
+                    metadata_json: row.get(9),
+                    allow_negative_balance: row.get(10),
+                    allow_contra_normal_posting: row.get(11),
+                    minimum_balance: match row.get::<Option<String>, _>(12) {
+                        Some(value) => Some(Money::parse(&value)?),
+                        None => None,
+                    },
                 })
             })
             .collect()
@@ -416,10 +439,10 @@ impl LedgerReadStore for PostgresStore {
         target_book_id: LedgerId,
     ) -> Result<ReconciliationReport, KoloError> {
         let source = self
-            .trial_balance(organisation_id, Some(source_book_id))
+            .trial_balance(organisation_id, Some(source_book_id), None)
             .await?;
         let target = self
-            .trial_balance(organisation_id, Some(target_book_id))
+            .trial_balance(organisation_id, Some(target_book_id), None)
             .await?;
         let source_map: std::collections::HashMap<_, _> = source
             .iter()

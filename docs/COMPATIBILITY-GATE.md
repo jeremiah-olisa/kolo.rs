@@ -455,6 +455,12 @@ switches its registration and changes no call site:
 | `IReverseEntryCommand` | `journal.reverse_entry` | `JournalEntry` |
 | `IGetBalanceQuery` | `accounts.get_balance` | `decimal` |
 | `IGetBookBalanceQuery` | `accounts.get_book_balance` (null book → aggregate) | `decimal` |
+| `IGetAccountsQuery` | `accounts.list_accounts` (+ metadata filter) | `List<Account>` |
+| `IGetTrialBalanceQuery` | `reporting.trial_balance` (year/month) | `TrialBalanceReport` |
+| `ICreateAccountCommand` | `accounts.create_account` | `Account` |
+| `IUpdateAccountCommand` | `accounts.update_account` (+ reload) | `Account` |
+| `IPeriodService` | ensure / ensure_future / lock / unlock / is_locked | `Task` / `bool` |
+| `IClosePeriodCommand` | — (throws) | — |
 
 Entities are rehydrated inside `Kolo.Ledger` (`internal` factories behind
 `InternalsVisibleTo`) so the returned `JournalEntry` keeps the persisted id,
@@ -488,3 +494,42 @@ eight times and the first write on each colliding door returned a 500. The
 prefix is now a 64-bit digest of the pid, the start instant and a
 `RandomState` (OS-entropy) seed, with a regression test that creates two
 sources back to back and requires 128 distinct ids.
+
+## Second adapter batch
+
+- `reporting.trial_balance` accepts optional `year` + `month` and filters on
+  `EntryDate` with a UTC `[month start, next month start)` window, matching
+  `GetTrialBalanceQuery`'s boundaries. Omitting both keeps the all-time report.
+  The reconciliation report still uses the all-time rows.
+- `accounts.list_accounts` returns `parent_account_id`, `metadata_json`,
+  `allow_negative_balance`, `allow_contra_normal_posting`, `minimum_balance`
+  and `updated_at`, and accepts a `metadataFilter` JSON object applied with
+  `@>` (the Postgres operator behind `EF.Functions.JsonContains`). Without that
+  the adapter could not honour `IGetAccountsQuery`'s filters or populate the
+  `Account` entity.
+- `accounts.create_account` now carries `currency`, `parentAccountId`,
+  `metadataJson`, `allowNegativeBalance`, `allowContraNormalPosting` and
+  `minimumBalance`. Field names stay snake_case with camelCase aliases, so the
+  original wire contract keeps working.
+- `accounts.update_account` gains `clearMinimumBalance`: `minimumBalance: null`
+  cannot be distinguished from an omitted field, and
+  `IUpdateAccountCommand.SetMinimumBalanceAsync(id, null)` must clear the floor.
+
+`RustRemainingInterfaceTests` (5 cases):
+
+- April and May postings produce different April/May trial balances while the
+  unfiltered report still totals both;
+- the chart query filters by type and metadata and maps every field;
+- account creation carries currency, parent, metadata and both opt-ins, and the
+  stored row agrees with the response;
+- the minimum floor is set to 5 and then cleared;
+- periods ensure/lock/unlock/is-locked round-trip, and close-period throws
+  `NotSupportedException` in both entry points.
+
+**Known gap:** `closing.close_period` locks the period and reports the lock
+state; it does not generate the closing journal entries that
+`IClosePeriodCommand` returns. Throwing was chosen over returning an empty list,
+which a caller would read as "nothing to close".
+
+Single-command gate: **83 passed, 0 failed**. Rust workspace with a live
+Postgres: **170 passed, 0 failed**.

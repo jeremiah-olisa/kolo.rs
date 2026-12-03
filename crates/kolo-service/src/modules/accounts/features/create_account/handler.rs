@@ -16,7 +16,14 @@ pub struct CreateAccountResponse {
     pub code: String,
     pub name: String,
     pub account_type: AccountType,
+    pub currency: String,
     pub is_system: bool,
+    #[serde(with = "kolo_core::records::serde_guid_opt")]
+    pub parent_account_id: Option<LedgerId>,
+    pub metadata_json: Option<String>,
+    pub allow_negative_balance: bool,
+    pub allow_contra_normal_posting: bool,
+    pub minimum_balance: Option<kolo_core::Money>,
     pub created_at: Timestamp,
 }
 
@@ -49,6 +56,17 @@ impl CreateAccountCommand {
             name: self.name,
             account_type: self.account_type,
             created_by_user_id: Some(ctx.principal.actor_id.to_string()),
+            currency: self.currency,
+            parent_account_id: self
+                .parent_account_id
+                .as_deref()
+                .map(LedgerId::parse_dotnet_str)
+                .transpose()
+                .map_err(|_| KoloError::Validation("invalid parentAccountId".to_owned()))?,
+            metadata_json: self.metadata_json,
+            allow_negative_balance: self.allow_negative_balance,
+            allow_contra_normal_posting: self.allow_contra_normal_posting,
+            minimum_balance: self.minimum_balance,
         };
 
         ctx.store.create_account(new).await

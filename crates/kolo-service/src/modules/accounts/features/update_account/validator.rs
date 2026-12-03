@@ -3,6 +3,7 @@ use kolo_core::{KoloError, LedgerId, Money};
 pub struct ValidatedUpdate {
     pub account_id: LedgerId,
     pub minimum_balance: Option<Money>,
+    pub clear_minimum_balance: bool,
 }
 
 pub fn validate(c: &UpdateAccountCommand) -> Result<ValidatedUpdate, KoloError> {
@@ -19,8 +20,14 @@ pub fn validate(c: &UpdateAccountCommand) -> Result<ValidatedUpdate, KoloError> 
             "minimum_balance must have at most 8 decimals".into(),
         ));
     }
+    if minimum_balance.is_some() && c.clear_minimum_balance {
+        return Err(KoloError::Validation(
+            "minimumBalance and clearMinimumBalance cannot both be supplied".into(),
+        ));
+    }
     Ok(ValidatedUpdate {
         account_id,
         minimum_balance,
+        clear_minimum_balance: c.clear_minimum_balance,
     })
 }

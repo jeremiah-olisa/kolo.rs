@@ -27,6 +27,7 @@ impl Action for UpdateAccountCommand {
                 self.allow_negative_balance,
                 self.allow_contra_normal_posting,
                 validated.minimum_balance,
+                validated.clear_minimum_balance,
                 Some(ctx.principal.actor_id.to_string()),
             )
             .await

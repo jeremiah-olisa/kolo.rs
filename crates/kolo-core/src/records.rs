@@ -65,6 +65,16 @@ pub struct Account {
     pub account_type: AccountType,
     pub currency: String,
     pub is_system: bool,
+    #[serde(default)]
+    pub parent_account_id: Option<LedgerId>,
+    #[serde(default)]
+    pub metadata_json: Option<String>,
+    #[serde(default)]
+    pub allow_negative_balance: bool,
+    #[serde(default)]
+    pub allow_contra_normal_posting: bool,
+    #[serde(default)]
+    pub minimum_balance: Option<Money>,
     pub created_at: Timestamp,
 }
 
@@ -78,6 +88,12 @@ pub struct NewAccount {
     /// Attribution copied from the authenticated principal, never from a
     /// request DTO.
     pub created_by_user_id: Option<String>,
+    pub currency: String,
+    pub parent_account_id: Option<LedgerId>,
+    pub metadata_json: Option<String>,
+    pub allow_negative_balance: bool,
+    pub allow_contra_normal_posting: bool,
+    pub minimum_balance: Option<Money>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -106,7 +122,7 @@ pub(crate) mod serde_guid {
     }
 }
 
-pub(crate) mod serde_guid_opt {
+pub mod serde_guid_opt {
     use super::*;
 
     pub fn serialize<S: Serializer>(

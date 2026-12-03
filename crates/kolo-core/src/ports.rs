@@ -259,6 +259,7 @@ pub trait KoloStore: Send + Sync {
         _allow_negative_balance: Option<bool>,
         _allow_contra_normal_posting: Option<bool>,
         _minimum_balance: Option<crate::Money>,
+        _clear_minimum_balance: bool,
         _updated_by_user_id: Option<String>,
     ) -> Result<(), KoloError> {
         Err(KoloError::Config("account update not supported".to_owned()))
@@ -293,18 +294,24 @@ pub trait LedgerReadStore: Send + Sync {
         Ok(None)
     }
 
-    /// Trial balance per account for a tenant, optionally scoped to a book.
+    /// Trial balance per account for a tenant, optionally scoped to a book and a
+    /// period. `period` is `[start, end)` in UTC; `None` is all-time.
     async fn trial_balance(
         &self,
         _organisation_id: Option<LedgerId>,
         _book_id: Option<LedgerId>,
+        _period: Option<(Timestamp, Timestamp)>,
     ) -> Result<Vec<TrialBalanceRow>, KoloError> {
         Ok(Vec::new())
     }
 
+    /// Chart of accounts for a tenant. `metadata_filter` is a JSON object that
+    /// the account's metadata must contain (`@>`), matching the C#
+    /// `EF.Functions.JsonContains` filter.
     async fn list_accounts(
         &self,
         _organisation_id: Option<LedgerId>,
+        _metadata_filter: Option<&str>,
     ) -> Result<Vec<AccountRow>, KoloError> {
         Ok(Vec::new())
     }

@@ -8,7 +8,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 1 | W | `CreateAccountCommand` | `accounts.create_account` | accounts | **built (exemplar)** |
 | 2 | W | `UpdateAccountCommand` | `accounts.update_account` | accounts | **built** |
 | 3 | R | `GetAccountBalanceQuery` | `accounts.get_account_balance` | accounts | **built** |
-| 4 | R | `GetAccountsQuery` | `accounts.list_accounts` | accounts | **built** |
+| 4 | R | `GetAccountsQuery` | `accounts.list_accounts` | accounts | **built (metadata filter)** |
 | 5 | R | `GetBalanceQuery` | `accounts.get_balance` | accounts | **built (authoritative + snapshot)** |
 | 6 | R | `GetBookBalanceQuery` | `accounts.get_book_balance` | accounts | **built** |
 | 7 | W | `RecordEntryCommand` | `journal.record_entry` | journal_entries | **built (atomic write path)** |
@@ -18,7 +18,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 11 | R | `JournalEntryReferenceQuery` | `journal.entry_reference` | journal_entries | **built** |
 | 12 | R | `GetGeneralLedgerQuery` | `reporting.general_ledger` | reporting | **built** |
 | 13 | R | `GetJournalEntryDetailQuery` | `reporting.journal_entry_detail` | reporting | **built** |
-| 14 | R | `GetTrialBalanceQuery` | `reporting.trial_balance` | reporting | **built** |
+| 14 | R | `GetTrialBalanceQuery` | `reporting.trial_balance` | reporting | **built (all-time or year/month)** |
 | 15 | R | `ListJournalEntriesQuery` | `reporting.list_journal_entries` | reporting | **built (filtered keyset)** |
 | 16 | W | `EnsureFuturePeriodsExistCommand` | `periods.ensure_future` | periods | **built** |
 | 17 | W | `EnsurePeriodExistsCommand` | `periods.ensure` | periods | **built** |

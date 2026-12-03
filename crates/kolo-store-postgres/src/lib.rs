@@ -85,6 +85,7 @@ impl KoloStore for PostgresStore {
         allow_negative_balance: Option<bool>,
         allow_contra_normal_posting: Option<bool>,
         minimum_balance: Option<Money>,
+        clear_minimum_balance: bool,
         updated_by_user_id: Option<String>,
     ) -> Result<(), KoloError> {
         if let Some(requested) = allow_negative_balance {
@@ -125,7 +126,7 @@ impl KoloStore for PostgresStore {
                    "MetadataJson" = COALESCE($4::jsonb, "MetadataJson"),
                    "AllowNegativeBalance" = COALESCE($5::bool, "AllowNegativeBalance"),
                    "AllowContraNormalPosting" = COALESCE($6::bool, "AllowContraNormalPosting"),
-                   "MinimumBalance" = COALESCE($8::numeric, "MinimumBalance"),
+                   "MinimumBalance" = CASE WHEN $9::bool THEN NULL ELSE COALESCE($8::numeric, "MinimumBalance") END,
                    "UpdatedAt" = clock_timestamp(),
                    "UpdatedByUserId" = $7
                WHERE "Id" = $1::uuid
@@ -141,6 +142,7 @@ impl KoloStore for PostgresStore {
             .bind(allow_contra_normal_posting)
             .bind(updated_by_user_id)
             .bind(minimum_balance.map(|value| value.format_f8()))
+            .bind(clear_minimum_balance)
             .execute(&self.pool)
             .await
             .map_err(|error| KoloError::Store(format!("update_account: {error}")))?;
@@ -160,9 +162,12 @@ impl KoloStore for PostgresStore {
         let insert = format!(
             "INSERT INTO {schema}.\"Accounts\" \
              (\"Id\", \"Code\", \"Name\", \"Type\", \"Currency\", \"OrganisationId\", \
-              \"IsSystem\", \"AllowNegativeBalance\", \"CreatedAt\", \"UpdatedAt\", \"CreatedByUserId\") \
+              \"IsSystem\", \"AllowNegativeBalance\", \"AllowContraNormalPosting\", \
+              \"MinimumBalance\", \"ParentAccountId\", \"MetadataJson\", \
+              \"CreatedAt\", \"UpdatedAt\", \"CreatedByUserId\") \
              VALUES \
-             ($1::uuid, $2, $3, $4, $5, $6::uuid, false, false, \
+             ($1::uuid, $2, $3, $4, $5, $6::uuid, false, $8::bool, $9::bool, \
+              $10::numeric, $11::uuid, $12::jsonb, \
               clock_timestamp(), clock_timestamp(), $7) \
              RETURNING \"Id\"::text, \"OrganisationId\"::text, \
               (extract(epoch FROM \"CreatedAt\") * 1000000000)::bigint",
@@ -179,9 +184,14 @@ impl KoloStore for PostgresStore {
                 .bind(new.code.as_str())
                 .bind(new.name.as_str())
                 .bind(account_type)
-                .bind("NGN")
+                .bind(new.currency.as_str())
                 .bind(organisation_id.as_deref())
                 .bind(new.created_by_user_id.as_deref())
+                .bind(new.allow_negative_balance)
+                .bind(new.allow_contra_normal_posting)
+                .bind(new.minimum_balance.map(|value| value.format_f8()))
+                .bind(new.parent_account_id.map(|id| id.to_string()))
+                .bind(new.metadata_json.as_deref())
                 .fetch_one(&self.pool)
                 .await
                 .map_err(|error| {
@@ -200,8 +210,13 @@ impl KoloStore for PostgresStore {
             code: new.code,
             name: new.name,
             account_type: new.account_type,
-            currency: "NGN".to_owned(),
+            currency: new.currency,
             is_system: false,
+            parent_account_id: new.parent_account_id,
+            metadata_json: new.metadata_json,
+            allow_negative_balance: new.allow_negative_balance,
+            allow_contra_normal_posting: new.allow_contra_normal_posting,
+            minimum_balance: new.minimum_balance,
             created_at: Timestamp::from_unix_nanos(i128::from(created_at_nanos)),
         })
     }

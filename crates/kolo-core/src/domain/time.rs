@@ -44,6 +44,24 @@ impl Timestamp {
         format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{fractional:07}Z")
     }
 
+    /// Midnight UTC on the first day of `year`/`month`.
+    ///
+    /// Used by reporting windows: a month is `[start, next_month_start)` in UTC,
+    /// which is exactly the C# `new DateTime(y, m, 1, 0, 0, 0, DateTimeKind.Utc)`
+    /// plus `AddMonths(1)` boundary.
+    pub fn month_start_utc(year: i64, month: u32) -> Result<Self, String> {
+        if !(1..=9999).contains(&year) || !(1..=12).contains(&month) {
+            return Err(format!("invalid period {year:04}-{month:02}"));
+        }
+        let days = days_from_civil(year, month, 1);
+        if civil_from_days(days) != (year, month, 1) {
+            return Err(format!("invalid period {year:04}-{month:02}"));
+        }
+        Ok(Self {
+            unix_nanos: days as i128 * 86_400 * 1_000_000_000,
+        })
+    }
+
     /// Parse .NET's round-trip "O" shape into exact 100 ns ticks.
     ///
     /// Accepts `YYYY-MM-DDTHH:MM:SS[.fffffff]Z` (the UTC form produced by the

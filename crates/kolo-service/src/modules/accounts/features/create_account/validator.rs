@@ -1,4 +1,4 @@
-use kolo_core::KoloError;
+use kolo_core::{KoloError, LedgerId};
 
 use super::command::CreateAccountCommand;
 
@@ -41,6 +41,41 @@ pub fn validate(command: &CreateAccountCommand) -> Result<(), KoloError> {
         return Err(KoloError::Validation(format!(
             "account name must be at most {MAX_NAME_LEN} characters"
         )));
+    }
+
+    if command.currency.len() != 3
+        || !command
+            .currency
+            .bytes()
+            .all(|byte| byte.is_ascii_uppercase())
+    {
+        return Err(KoloError::Validation(
+            "currency must be a three-letter uppercase ISO 4217 code".into(),
+        ));
+    }
+
+    if let Some(parent) = command.parent_account_id.as_deref() {
+        LedgerId::parse_dotnet_str(parent)
+            .map_err(|_| KoloError::Validation("invalid parentAccountId".into()))?;
+    }
+
+    if let Some(metadata) = command.metadata_json.as_deref() {
+        let parsed: serde_json::Value = serde_json::from_str(metadata).map_err(|error| {
+            KoloError::Validation(format!("metadataJson must be JSON: {error}"))
+        })?;
+        if !parsed.is_object() {
+            return Err(KoloError::Validation(
+                "metadataJson must be a JSON object".into(),
+            ));
+        }
+    }
+
+    if let Some(minimum) = command.minimum_balance {
+        if minimum.scale() > kolo_core::Money::DEFAULT_SCALE {
+            return Err(KoloError::Validation(
+                "minimumBalance must have at most 8 decimals".into(),
+            ));
+        }
     }
 
     Ok(())

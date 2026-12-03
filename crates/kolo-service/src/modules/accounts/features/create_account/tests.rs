@@ -26,8 +26,13 @@ impl KoloStore for MockStore {
             code: new.code.clone(),
             name: new.name.clone(),
             account_type: new.account_type,
-            currency: "NGN".to_owned(),
+            currency: new.currency.clone(),
             is_system: false,
+            parent_account_id: new.parent_account_id,
+            metadata_json: new.metadata_json.clone(),
+            allow_negative_balance: new.allow_negative_balance,
+            allow_contra_normal_posting: new.allow_contra_normal_posting,
+            minimum_balance: new.minimum_balance,
             created_at: Timestamp::from_unix_nanos(CREATED_AT_NANOS),
         };
 
@@ -67,6 +72,12 @@ fn command(code: &str, name: &str, account_type: AccountType) -> CreateAccountCo
         code: code.to_owned(),
         name: name.to_owned(),
         account_type,
+        currency: "NGN".to_owned(),
+        parent_account_id: None,
+        metadata_json: None,
+        allow_negative_balance: false,
+        allow_contra_normal_posting: false,
+        minimum_balance: None,
     }
 }
 
