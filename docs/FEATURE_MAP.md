@@ -184,3 +184,11 @@ sequence index, immutability/truncate triggers).
 `MigratedMinimumBalanceConcurrencyTests` sets a floor through
 `accounts.update_account` and proves concurrent contra postings cannot breach
 it.
+
+## Migration round-trip and contra concurrency
+
+`crates/kolo-store-postgres/tests/migration_roundtrip.rs` creates a disposable
+database, applies `0001`-`0004`, verifies tables/index/triggers, drops the
+schema and reapplies. `MigratedContraNormalConcurrencyTests` proves two
+concurrent contra postings on an opted-in account both succeed with the
+expected aggregate balances.
