@@ -87,6 +87,29 @@ impl KoloStore for PostgresStore {
         minimum_balance: Option<Money>,
         updated_by_user_id: Option<String>,
     ) -> Result<(), KoloError> {
+        if let Some(requested) = allow_negative_balance {
+            let current: Option<(bool, i64)> = sqlx::query_as(&format!(
+                r#"SELECT a."AllowNegativeBalance",
+                          (SELECT COUNT(*) FROM {schema}."JournalLines" l WHERE l."AccountId" = a."Id")::bigint
+                   FROM {schema}."Accounts" a
+                   WHERE a."Id" = $1::uuid
+                     AND a."OrganisationId" IS NOT DISTINCT FROM $2::uuid"#,
+                schema = self.schema
+            ))
+            .bind(account_id.to_string())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("update_account: {error}")))?;
+            let Some((existing, lines)) = current else {
+                return Err(KoloError::NotFound(format!("account {account_id}")));
+            };
+            if requested != existing && lines > 0 {
+                return Err(KoloError::Validation(
+                    "AllowNegativeBalance cannot change after the account has postings".to_owned(),
+                ));
+            }
+        }
         let sql = format!(
             r#"UPDATE {schema}."Accounts"
                SET "Name" = COALESCE($3, "Name"),

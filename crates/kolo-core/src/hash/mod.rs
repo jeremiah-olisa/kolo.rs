@@ -38,6 +38,27 @@ pub fn compute_v3(preimage: &str, key: &[u8]) -> [u8; 32] {
     out
 }
 
+/// Deterministic C# reversal reference:
+/// `reverse-{kept original prefix}-{first 8 hex of SHA256(original)}`, capped at 255.
+pub fn reversal_reference(original_reference: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(original_reference.as_bytes());
+    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    let digest = &hex[..8];
+    let prefix = "reverse-";
+    let room = 255 - prefix.len() - digest.len() - 1;
+    let kept = if original_reference.len() <= room {
+        original_reference
+    } else {
+        &original_reference[..room]
+    };
+    if kept.is_empty() {
+        format!("{prefix}{digest}")
+    } else {
+        format!("{prefix}{kept}-{digest}")
+    }
+}
+
 /// Audit-table hash (`audit-v2` preimage), same HMAC-SHA256 primitive.
 pub fn compute_audit_hex(preimage: &str, key: &[u8]) -> String {
     compute_v3_hex(preimage, key)

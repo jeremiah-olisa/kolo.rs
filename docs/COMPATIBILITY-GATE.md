@@ -107,3 +107,11 @@ this layer**: two tenant tokens, tenant B cannot reverse tenant A's entry,
 tenant A can, and the resulting chain verifies. This validates the approach:
 emulate the command/query intents, keep DTOs, and let the Rust dispatcher own
 persistence.
+
+## Ported batches on the repository layer
+
+- `RustS05ReversalTenancyTests` — cross-tenant reversal rejection, own reversal, clean audit.
+- `RustS06ReversalGuardsTests` — double reversal, reversal-of-reversal, deterministic
+  `reverse-{prefix}-{hash}` reference, `Reversal:` line descriptions.
+- `RustS04AccountMutationTests` — tenant ownership, account-manage permission,
+  and `AllowNegativeBalance` frozen after the first posting.

@@ -32,8 +32,7 @@ impl Action for ReverseEntryCommand {
 
         let (key_id, key) = ctx.hash_keys.resolve(None)?;
         let created_at = ctx.clock.now();
-        let reference = format!("REV-{}", original.reference);
-        let reference = reference.chars().take(255).collect::<String>();
+        let reference = kolo_core::hash::reversal_reference(&original.reference);
         let request = NewJournalEntry {
             organisation_id: ctx.tenant_id(),
             book_id: original.book_id,
@@ -64,7 +63,9 @@ impl Action for ReverseEntryCommand {
                     currency: line.currency.clone(),
                     description: Some(format!(
                         "Reversal: {}",
-                        line.description.as_deref().unwrap_or("")
+                        line.description
+                            .as_deref()
+                            .unwrap_or(original.description.as_str())
                     )),
                     metadata_json: None,
                 })
