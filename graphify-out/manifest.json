@@ -84,9 +84,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-core/src/hash/mod.rs": {
-    "mtime": 1796298137.52695,
-    "seen": 1796298232.608761,
-    "ast_hash": "63d380f8f7165feac6ec2e0203c1adc8",
+    "mtime": 1796299237.02094,
+    "seen": 1796299382.57844,
+    "ast_hash": "aa03fbcb00b7057746f37f9354bcb1dc",
     "semantic_hash": ""
   },
   "crates/kolo-core/src/lib.rs": {
@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/lib.rs": {
-    "mtime": 1796298524.1003401,
-    "seen": 1796298681.165304,
-    "ast_hash": "c11fb94e78e7520ca405837c6fd7b5b8",
+    "mtime": 1796299286.4123008,
+    "seen": 1796299382.586754,
+    "ast_hash": "a797a82de13b58f78b7d41507b6c0947",
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
@@ -558,9 +558,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/journal_entries/features/reverse_entry/handler.rs": {
-    "mtime": 1796293228.6206136,
-    "seen": 1796293614.256705,
-    "ast_hash": "09f3e3f645ebcf7f409dc8500618d05a",
+    "mtime": 1796299237.021339,
+    "seen": 1796299382.583479,
+    "ast_hash": "2223470693b2fc747fe6c31a2cdfeaca",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/journal_entries/features/reverse_entry/mod.rs": {
@@ -1047,6 +1047,12 @@
     "mtime": 1796298770.3517773,
     "seen": 1796298861.692727,
     "ast_hash": "c4a841b77ae0503dc02a3bcd5583573b",
+    "semantic_hash": ""
+  },
+  "docs/COMPATIBILITY-GATE.md": {
+    "mtime": 1796299325.7252927,
+    "seen": 1796299382.587405,
+    "ast_hash": "7cd322dc3d5d1831fa864e79fe27c46f",
     "semantic_hash": ""
   }
 }
