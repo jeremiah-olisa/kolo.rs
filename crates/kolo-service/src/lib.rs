@@ -84,5 +84,8 @@ pub fn default_ledger(context: ActionContext) -> Result<Ledger, KoloError> {
     #[cfg(feature = "closing")]
     modules::closing::ClosingModule::register(&mut ledger);
 
+    #[cfg(feature = "books")]
+    modules::books::BooksModule::register(&mut ledger);
+
     Ok(ledger)
 }

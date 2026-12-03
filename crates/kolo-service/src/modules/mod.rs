@@ -24,3 +24,6 @@ pub mod periods;
 
 #[cfg(feature = "closing")]
 pub mod closing;
+
+#[cfg(feature = "books")]
+pub mod books;

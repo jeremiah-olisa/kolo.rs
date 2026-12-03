@@ -6,11 +6,11 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | # | Kind | C# operation | Rust operation | Module | Scaffold status |
 |---|---|---|---|---|---|
 | 1 | W | `CreateAccountCommand` | `accounts.create_account` | accounts | **built (exemplar)** |
-| 2 | W | `UpdateAccountCommand` | `accounts.update_account` | accounts | Day 3 |
-| 3 | R | `GetAccountBalanceQuery` | `accounts.get_account_balance` | accounts | Day 3 |
+| 2 | W | `UpdateAccountCommand` | `accounts.update_account` | accounts | **built** |
+| 3 | R | `GetAccountBalanceQuery` | `accounts.get_account_balance` | accounts | **built** |
 | 4 | R | `GetAccountsQuery` | `accounts.list_accounts` | accounts | **built** |
 | 5 | R | `GetBalanceQuery` | `accounts.get_balance` | accounts | **built (authoritative + snapshot)** |
-| 6 | R | `GetBookBalanceQuery` | `accounts.get_book_balance` | accounts | Day 3 |
+| 6 | R | `GetBookBalanceQuery` | `accounts.get_book_balance` | accounts | **built** |
 | 7 | W | `RecordEntryCommand` | `journal.record_entry` | journal_entries | **built (atomic write path)** |
 | 8 | W | `ReverseEntryCommand` | `journal.reverse_entry` | journal_entries | **built** |
 | 9 | W | `ValidateEntryCommand` | `journal.validate_entry` | journal_entries | **built** |
@@ -21,18 +21,18 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 14 | R | `GetTrialBalanceQuery` | `reporting.trial_balance` | reporting | **built** |
 | 15 | R | `ListJournalEntriesQuery` | `reporting.list_journal_entries` | reporting | **built (filtered keyset)** |
 | 16 | W | `EnsureFuturePeriodsExistCommand` | `periods.ensure_future` | periods | **built** |
-| 17 | W | `EnsurePeriodExistsCommand` | `periods.ensure` | periods | Day 5 |
-| 18 | W | `LockPeriodCommand` | `periods.lock` | periods | Day 5 |
-| 19 | W | `UnlockPeriodCommand` | `periods.unlock` | periods | Day 5 |
-| 20 | R | `IsPeriodLockedQuery` | `periods.is_locked` | periods | Day 5 |
-| 21 | W | `CreateBookCommand` | `books.create` | books | Day 5 |
-| 22 | R | `ListBooksQuery` | `books.list` | books | Day 5 |
+| 17 | W | `EnsurePeriodExistsCommand` | `periods.ensure` | periods | **built** |
+| 18 | W | `LockPeriodCommand` | `periods.lock` | periods | **built** |
+| 19 | W | `UnlockPeriodCommand` | `periods.unlock` | periods | **built** |
+| 20 | R | `IsPeriodLockedQuery` | `periods.is_locked` | periods | **built** |
+| 21 | W | `CreateBookCommand` | `books.create` | books | **built** |
+| 22 | R | `ListBooksQuery` | `books.list` | books | **built** |
 | 23 | R | `ReconcileBooksQuery` | `books.reconcile` | books | Day 5 |
 | 24 | W | `VerifyAuditChainCommand` | `audit.verify_chain` | audit | **built (read-only)** |
 | 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | **built (read-only)** |
 | 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | **built** |
 
-Counts: 26 operations — 13 write, 13 read. **15 built** (accounts create/list/balance, journal record/reverse/validate/next-sequence, reporting list/detail/trial-balance/general-ledger, audit chain/integrity, periods ensure and close).
+Counts: 26 operations — 13 write, 13 read. **24 built**; only `journal.entry_reference` and `books.reconcile` remain.
 
 ## Module rule
 

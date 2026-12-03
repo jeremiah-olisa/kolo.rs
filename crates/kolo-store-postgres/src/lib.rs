@@ -75,6 +75,45 @@ impl PostgresStore {
 
 #[async_trait]
 impl KoloStore for PostgresStore {
+    async fn update_account(
+        &self,
+        account_id: LedgerId,
+        organisation_id: Option<LedgerId>,
+        name: Option<String>,
+        metadata_json: Option<String>,
+        allow_negative_balance: Option<bool>,
+        allow_contra_normal_posting: Option<bool>,
+        updated_by_user_id: Option<String>,
+    ) -> Result<(), KoloError> {
+        let sql = format!(
+            r#"UPDATE {schema}."Accounts"
+               SET "Name" = COALESCE($3, "Name"),
+                   "MetadataJson" = COALESCE($4::jsonb, "MetadataJson"),
+                   "AllowNegativeBalance" = COALESCE($5::bool, "AllowNegativeBalance"),
+                   "AllowContraNormalPosting" = COALESCE($6::bool, "AllowContraNormalPosting"),
+                   "UpdatedAt" = clock_timestamp(),
+                   "UpdatedByUserId" = $7
+               WHERE "Id" = $1::uuid
+                 AND "OrganisationId" IS NOT DISTINCT FROM $2::uuid"#,
+            schema = self.schema
+        );
+        let result = sqlx::query(sql.as_str())
+            .bind(account_id.to_string())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .bind(name)
+            .bind(metadata_json)
+            .bind(allow_negative_balance)
+            .bind(allow_contra_normal_posting)
+            .bind(updated_by_user_id)
+            .execute(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("update_account: {error}")))?;
+        if result.rows_affected() == 0 {
+            return Err(KoloError::NotFound(format!("account {account_id}")));
+        }
+        Ok(())
+    }
+
     async fn create_account(&self, new: NewAccount) -> Result<Account, KoloError> {
         // The schema is validated in `connect`; every caller-supplied value
         // below is bound, never interpolated. Column names are the C# EF Core

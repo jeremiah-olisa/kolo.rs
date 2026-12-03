@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 use crate::audit::AuditReport;
 use crate::domain::{ids::LedgerId, money::Money, time::Timestamp};
 use crate::reads::{
-    AccountRow, BalanceQuery, BalanceReading, BalanceSnapshot, GeneralLedgerRow, JournalPage,
-    JournalPageRequest, TrialBalanceRow,
+    AccountRow, BalanceQuery, BalanceReading, BalanceSnapshot, BookRow, GeneralLedgerRow,
+    JournalPage, JournalPageRequest, TrialBalanceRow,
 };
 use crate::records::{Account, AuditEvent, JournalEntryV3, NewAccount, Principal};
 use crate::KoloError;
@@ -168,6 +168,29 @@ pub trait PeriodStore: Send + Sync {
         year: i32,
         month: i32,
     ) -> Result<bool, KoloError>;
+
+    async fn set_period_locked(
+        &self,
+        organisation_id: Option<LedgerId>,
+        year: i32,
+        month: i32,
+        locked: bool,
+        actor: &str,
+    ) -> Result<bool, KoloError>;
+
+    async fn list_books(
+        &self,
+        organisation_id: Option<LedgerId>,
+    ) -> Result<Vec<BookRow>, KoloError>;
+
+    async fn create_book(
+        &self,
+        organisation_id: Option<LedgerId>,
+        code: String,
+        name: String,
+        currency: String,
+        actor: &str,
+    ) -> Result<BookRow, KoloError>;
 }
 
 #[async_trait]
@@ -213,6 +236,20 @@ pub trait AuditSink: Send + Sync {
 #[async_trait]
 pub trait KoloStore: Send + Sync {
     async fn create_account(&self, new: NewAccount) -> Result<Account, KoloError>;
+
+    #[allow(clippy::too_many_arguments)]
+    async fn update_account(
+        &self,
+        _account_id: LedgerId,
+        _organisation_id: Option<LedgerId>,
+        _name: Option<String>,
+        _metadata_json: Option<String>,
+        _allow_negative_balance: Option<bool>,
+        _allow_contra_normal_posting: Option<bool>,
+        _updated_by_user_id: Option<String>,
+    ) -> Result<(), KoloError> {
+        Err(KoloError::Config("account update not supported".to_owned()))
+    }
 }
 
 /// Read-side port. Providers implement both this and [`KoloStore`]; keeping
