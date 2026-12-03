@@ -136,3 +136,11 @@ The EF-based test suite itself still cannot run unchanged: its commands take a
 `FinanceDbContext` and query EF directly. A full adapter would require an EF
 Core provider or a command-interface rewrite; the typed client is the practical
 compatibility layer today.
+
+## Migrated C# test classes
+
+`MigratedS02PeriodLifecycleTests` is the first existing EF test class ported to
+`Kolo.Rust.Client`: lock/unlock persistence, create-missing-period-then-lock,
+and rejection of a backdated posting into a locked period. `TenantChainTests`
+is represented by the adapter chain scenario; true multi-tenant HTTP isolation
+still needs per-request tenant selection.
