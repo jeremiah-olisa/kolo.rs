@@ -88,9 +88,14 @@ impl KoloStore for PostgresStore {
         updated_by_user_id: Option<String>,
     ) -> Result<(), KoloError> {
         if let Some(requested) = allow_negative_balance {
-            let current: Option<(bool, i64, String)> = sqlx::query_as(&format!(
+            // EXISTS stops at the first posting; COUNT had to walk every line
+            // on an account that may carry millions of them just to answer
+            // "has anything been posted?".
+            let current: Option<(bool, bool, String)> = sqlx::query_as(&format!(
                 r#"SELECT a."AllowNegativeBalance",
-                          (SELECT COUNT(*) FROM {schema}."JournalLines" l WHERE l."AccountId" = a."Id")::bigint,
+                          EXISTS (
+                              SELECT 1 FROM {schema}."JournalLines" l WHERE l."AccountId" = a."Id"
+                          ),
                           a."Code"
                    FROM {schema}."Accounts" a
                    WHERE a."Id" = $1::uuid
@@ -102,12 +107,12 @@ impl KoloStore for PostgresStore {
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| KoloError::Store(format!("update_account: {error}")))?;
-            let Some((existing, lines, code)) = current else {
+            let Some((existing, has_postings, code)) = current else {
                 return Err(KoloError::NotFound(format!(
                     "Account {account_id} not found."
                 )));
             };
-            if requested != existing && lines > 0 {
+            if requested != existing && has_postings {
                 return Err(KoloError::Validation(format!(
                     "Account '{code}' has journal postings; AllowNegativeBalance cannot be \
                      changed after the first posting."

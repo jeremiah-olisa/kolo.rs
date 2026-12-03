@@ -2,7 +2,7 @@
 
 ## Proven today
 
-- 26/26 ledger operations implemented in Rust.
+- 27/27 ledger operations implemented in Rust.
 - 160 Rust tests, 10,240/10,240 hash corpus, 200/200 C# golden fixture.
 - Scale-8 money, banker's arithmetic, rusty-money cross-check.
 - Mandatory `BalanceBefore`/`BalanceAfter`, drift audit, snapshot+delta reads.
@@ -332,3 +332,40 @@ Four doors now back the gate: policy default (:18080), system-account opt-in
 
 Single-command gate: **63 passed, 0 failed**. Rust workspace with a live
 Postgres: **163 passed, 0 failed**.
+
+## CSV export batch (S16 / F-16)
+
+`reporting.export_csv` renders rows for a package without any provider
+involvement: `columns` (library-owned headers), `rows` (rendered cells) and
+`neutralise` (default `true`, mirroring `LedgerOptions.NeutraliseCsvFormulas`).
+It is the 27th operation; `/health` lists it.
+
+Rules ported from `ExportService`:
+
+- a leading `=`, `+`, `-`, `@`, tab or carriage return is prefixed with `'`;
+- headers are escaped but never neutralised;
+- RFC 4180 quoting for `,`, `"`, `\n` and `\r`, with `"` doubled;
+- `neutralise=false` returns the raw cell;
+- lines are `\n`-terminated, matching `AppendLine` on the oracle's hosts.
+
+Validation edge cases: empty or duplicated-shape input is refused before any
+CSV is produced — empty `columns`, more than 256 columns, a header outside
+1..=255 characters, more than 50k rows, a ragged row (the message names the
+row index and the declared column count), a cell over 32 KiB, or more than 1M
+cells in total.
+
+`RustS16CsvExportTests` (10 cases) ports the S16 theory table plus header and
+ragged-row cases through `RustLedgerRepositories.Reporting.ExportCsvAsync`.
+
+## Query shape: existence is not a count
+
+The posted-account check and the genesis-hash check asked `COUNT(*)` to learn
+whether *any* row exists. Both now use `EXISTS (SELECT 1 ...)`, which stops at
+the first matching row instead of walking every entry for a long-lived account.
+`COUNT(id)` was not the fix: in Postgres `COUNT(*)` never reads a column while
+`COUNT(id)` must test each value for NULL, so it is equal at best. The one
+remaining count, `count_entries`, is a real pagination total and cannot be an
+existence test.
+
+Single-command gate: **73 passed, 0 failed**. Rust workspace with a live
+Postgres: **169 passed, 0 failed**.

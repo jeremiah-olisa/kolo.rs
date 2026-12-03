@@ -298,16 +298,17 @@ impl PostgresStore {
         sequence_number: i64,
     ) -> Result<String, KoloError> {
         if sequence_number == 1 {
-            let exists = sqlx::query_scalar::<_, i64>(&format!(
-                "SELECT COUNT(*)::bigint FROM {schema}.\"JournalEntries\" e \
-                 WHERE e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid",
+            // Existence, not a total: EXISTS returns on the first row.
+            let exists = sqlx::query_scalar::<_, bool>(&format!(
+                "SELECT EXISTS (SELECT 1 FROM {schema}.\"JournalEntries\" e \
+                 WHERE e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid)",
                 schema = self.schema
             ))
             .bind(request.organisation_id.map(|id| id.to_string()))
             .fetch_one(&mut **tx)
             .await
             .map_err(|error| KoloError::Store(format!("previous_hash: {error}")))?;
-            if exists == 0 {
+            if !exists {
                 return Ok(GENESIS_HASH.to_owned());
             }
         }

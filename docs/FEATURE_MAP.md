@@ -1,4 +1,4 @@
-# Feature map — 26 operations
+# Feature map — 27 operations
 
 Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 `crates/kolo-service/src/modules/<module>/features/<action>/`.
@@ -31,8 +31,9 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 24 | W | `VerifyAuditChainCommand` | `audit.verify_chain` | audit | **built (read-only)** |
 | 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | **built (read-only)** |
 | 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | **built** |
+| 27 | W | `ExportService` | `reporting.export_csv` | reporting | **built (CSV neutralisation)** |
 
-Counts: 26 operations — 13 write, 13 read. **26/26 built.**
+Counts: 27 operations — 14 write, 13 read. **27/27 built.**
 
 ## Module rule
 

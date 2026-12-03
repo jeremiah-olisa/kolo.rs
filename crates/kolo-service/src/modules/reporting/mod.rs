@@ -4,6 +4,7 @@ pub mod features;
 
 use crate::Ledger;
 
+use self::features::export_csv::ExportCsvQuery;
 use self::features::get_entry_detail::EntryDetailQuery;
 use self::features::get_general_ledger::GeneralLedgerQuery;
 use self::features::get_trial_balance::TrialBalanceQuery;
@@ -18,6 +19,7 @@ impl ReportingModule {
         ledger.register::<EntryDetailQuery>();
         ledger.register::<GeneralLedgerQuery>();
         ledger.register::<TrialBalanceQuery>();
+        ledger.register::<ExportCsvQuery>();
     }
 }
 
