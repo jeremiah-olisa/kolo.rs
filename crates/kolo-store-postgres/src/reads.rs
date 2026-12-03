@@ -317,7 +317,7 @@ impl PostgresStore {
         Ok(snapshot)
     }
 
-    fn entry_select(&self) -> String {
+    pub(crate) fn entry_select(&self) -> String {
         format!(
             "SELECT e.\"Id\"::text, e.\"SequenceNumber\", e.\"Reference\", e.\"Description\", \
              e.\"PreviousHash\", e.\"Source\", e.\"SignatureVersion\", e.\"OrganisationId\"::text, \
@@ -461,7 +461,7 @@ impl PostgresStore {
         Ok(count as usize)
     }
 
-    async fn lines_by_entry(
+    pub(crate) async fn lines_by_entry(
         &self,
         ids: &[String],
     ) -> Result<HashMap<String, Vec<JournalLineV3>>, KoloError> {
@@ -597,7 +597,10 @@ fn push_filters(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter
     }
 }
 
-fn entry_from_row(row: &PgRow, lines: Vec<JournalLineV3>) -> Result<JournalEntryV3, KoloError> {
+pub(crate) fn entry_from_row(
+    row: &PgRow,
+    lines: Vec<JournalLineV3>,
+) -> Result<JournalEntryV3, KoloError> {
     Ok(JournalEntryV3 {
         id: Some(parse_ledger_id(row.get::<String, _>(0).as_str())?),
         hash: Some(row.get::<String, _>(22)),

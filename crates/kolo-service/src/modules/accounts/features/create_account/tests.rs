@@ -56,6 +56,7 @@ fn context(principal: Principal, store: Arc<dyn KoloStore>, granted: &[&str]) ->
         store,
         reads: None,
         journals: None,
+        audits: None,
         hash_keys: Arc::new(kolo_core::ports::StaticHashKeyProvider::dev()),
     }
 }

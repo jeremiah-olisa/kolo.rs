@@ -4,6 +4,7 @@
 //! Exactly one implementation of the hash chain lives here.
 
 pub mod action;
+pub mod audit;
 pub mod config;
 pub mod domain;
 pub mod error;
@@ -17,6 +18,7 @@ pub mod records;
 pub const MAX_PAGE_SIZE: usize = 100;
 
 pub use action::{Action, ActionContext, ActionHandler, Handler};
+pub use audit::{AuditFailure, AuditFailureKind, AuditReport};
 pub use config::{LedgerConfig, LedgerFeatures};
 pub use domain::{ids::LedgerId, money::Money, time::Timestamp};
 pub use error::KoloError;

@@ -13,7 +13,7 @@ thiserror.workspace = true
 kolo-core = { path = "../kolo-core" }
 sqlx.workspace = true
 uuid.workspace = true
-tokio = { workspace = true, features = ["time"] }
+tokio = { workspace = true, features = ["time", "sync"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

@@ -120,6 +120,7 @@ fn context(
         store: Arc::new(NoopStore) as Arc<dyn KoloStore>,
         reads: None,
         journals,
+        audits: None,
         hash_keys,
     }
 }

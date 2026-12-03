@@ -13,7 +13,18 @@ use kolo_core::reads::{
 };
 use kolo_core::LedgerId;
 use kolo_store_postgres::PostgresStore;
+use std::sync::OnceLock;
+
 use uuid::Uuid;
+
+static DB_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+
+async fn serial() -> tokio::sync::MutexGuard<'static, ()> {
+    DB_LOCK
+        .get_or_init(|| tokio::sync::Mutex::new(()))
+        .lock()
+        .await
+}
 
 struct Fixture {
     tenant: String,
@@ -28,6 +39,7 @@ fn id(value: &str) -> LedgerId {
 
 #[tokio::test]
 async fn snapshot_and_authoritative_balances_agree() {
+    let _guard = serial().await;
     let Ok(url) = std::env::var("KOLO_TEST_DATABASE_URL") else {
         eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
         return;
@@ -96,6 +108,7 @@ async fn snapshot_and_authoritative_balances_agree() {
 
 #[tokio::test]
 async fn filtered_keyset_query_returns_lines_and_count() {
+    let _guard = serial().await;
     let Ok(url) = std::env::var("KOLO_TEST_DATABASE_URL") else {
         eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
         return;

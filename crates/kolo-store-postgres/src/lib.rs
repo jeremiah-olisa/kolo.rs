@@ -16,6 +16,7 @@ use kolo_core::{KoloError, LedgerId, Timestamp};
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use sqlx::Executor;
 
+mod audit;
 mod journal;
 mod reads;
 

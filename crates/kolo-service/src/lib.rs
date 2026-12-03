@@ -75,5 +75,8 @@ pub fn default_ledger(context: ActionContext) -> Result<Ledger, KoloError> {
     #[cfg(feature = "reporting")]
     modules::reporting::ReportingModule::register(&mut ledger);
 
+    #[cfg(feature = "audit")]
+    modules::audit::AuditModule::register(&mut ledger);
+
     Ok(ledger)
 }

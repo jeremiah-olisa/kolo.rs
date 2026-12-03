@@ -8,14 +8,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine as _;
+use kolo_core::audit::AuditReport;
 use kolo_core::ports::{HashKeyProvider, NoopAuditSink, StaticAuthz};
 use kolo_core::KoloError;
 use kolo_core::{LedgerConfig, LedgerId, Principal};
 use kolo_jobs::{oneshot, run_worker, Job, JobHandler, JobKind, PostgresJobQueue};
 use kolo_server::{build_context, router};
-use kolo_service::{default_ledger, feature_warnings};
+use kolo_service::{default_ledger, feature_warnings, Ledger};
 use kolo_store_postgres::PostgresStore;
-use serde_json::Value;
+use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
 const DEFAULT_SCHEMA: &str = "finance";
@@ -58,6 +59,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let hash_keys = Arc::new(load_hash_key()?);
     let reads_store = Arc::new(store.clone());
     let journal_store = Arc::new(store.clone());
+    let audit_store = Arc::new(store.clone());
     let context = build_context(
         config,
         principal,
@@ -67,8 +69,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
         hash_keys,
     )
     .with_reads(reads_store)
-    .with_journal_store(journal_store);
-    let ledger = default_ledger(context)?;
+    .with_journal_store(journal_store)
+    .with_audit_store(audit_store);
+    let ledger = Arc::new(default_ledger(context)?);
 
     for warning in feature_warnings(ledger.context().config.as_ref()) {
         eprintln!("{warning}");
@@ -82,10 +85,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
             Ok(queue) => {
                 let worker_queue = Arc::new(queue);
                 let worker_shutdown = jobs_shutdown_rx;
+                let worker_ledger = ledger.clone();
                 tokio::spawn(async move {
                     if let Err(error) = run_worker(
                         worker_queue,
-                        job_handlers(worker_store),
+                        job_handlers(worker_store, worker_ledger),
                         Duration::from_secs(2),
                         worker_shutdown,
                     )
@@ -102,7 +106,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    let app = router(Arc::new(ledger));
+    let app = router(ledger.clone());
     let listener = TcpListener::bind(bind.as_str()).await?;
     eprintln!("kolo-server listening on {bind}");
 
@@ -368,7 +372,7 @@ impl JobHandler for UnwiredJobHandler {
     }
 }
 
-fn job_handlers(store: Arc<PostgresStore>) -> Vec<Arc<dyn JobHandler>> {
+fn job_handlers(store: Arc<PostgresStore>, ledger: Arc<Ledger>) -> Vec<Arc<dyn JobHandler>> {
     let mut handlers: Vec<Arc<dyn JobHandler>> = Vec::new();
     for kind in [JobKind::SnapshotRebuild, JobKind::SnapshotVerify] {
         handlers.push(Arc::new(SnapshotJobHandler {
@@ -376,10 +380,53 @@ fn job_handlers(store: Arc<PostgresStore>) -> Vec<Arc<dyn JobHandler>> {
             store: store.clone(),
         }));
     }
+    for kind in [JobKind::IntegrityVerify, JobKind::AuditChainVerify] {
+        handlers.push(Arc::new(AuditJobHandler {
+            kind,
+            ledger: ledger.clone(),
+        }));
+    }
     for kind in JobKind::ALL {
-        if !matches!(kind, JobKind::SnapshotRebuild | JobKind::SnapshotVerify) {
+        if !matches!(
+            kind,
+            JobKind::SnapshotRebuild
+                | JobKind::SnapshotVerify
+                | JobKind::IntegrityVerify
+                | JobKind::AuditChainVerify
+        ) {
             handlers.push(Arc::new(UnwiredJobHandler { kind }));
         }
     }
     handlers
+}
+
+struct AuditJobHandler {
+    kind: JobKind,
+    ledger: Arc<Ledger>,
+}
+
+#[async_trait::async_trait]
+impl JobHandler for AuditJobHandler {
+    fn kind(&self) -> JobKind {
+        self.kind
+    }
+
+    async fn handle(&self, _job: Job) -> Result<(), KoloError> {
+        let operation = match self.kind {
+            JobKind::IntegrityVerify => "audit.verify_integrity",
+            JobKind::AuditChainVerify => "audit.verify_chain",
+            _ => return Err(KoloError::Config("not an audit job".to_owned())),
+        };
+        let value = self.ledger.call(operation, json!({})).await?;
+        let report: AuditReport = serde_json::from_value(value)?;
+        if report.ok() {
+            Ok(())
+        } else {
+            Err(KoloError::Integrity(format!(
+                "{operation} found {} failure(s) across {} entries",
+                report.failures.len(),
+                report.entries_checked
+            )))
+        }
+    }
 }

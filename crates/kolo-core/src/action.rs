@@ -9,7 +9,8 @@ use serde_json::Value;
 use crate::config::LedgerConfig;
 use crate::domain::ids::LedgerId;
 use crate::ports::{
-    AuditSink, Authz, Clock, HashKeyProvider, IdSource, JournalStore, KoloStore, LedgerReadStore,
+    AuditSink, Authz, Clock, HashKeyProvider, IdSource, JournalStore, KoloStore, LedgerAuditStore,
+    LedgerReadStore,
 };
 use crate::records::{AuditEvent, Principal};
 use crate::KoloError;
@@ -31,6 +32,8 @@ pub struct ActionContext {
     pub reads: Option<Arc<dyn LedgerReadStore>>,
     /// Optional journal write port.
     pub journals: Option<Arc<dyn JournalStore>>,
+    /// Optional audit port.
+    pub audits: Option<Arc<dyn LedgerAuditStore>>,
     /// HMAC key authority. There is no ambient key and no key in the request.
     pub hash_keys: Arc<dyn HashKeyProvider>,
 }
@@ -47,6 +50,11 @@ impl ActionContext {
         self
     }
 
+    pub fn with_audit_store(mut self, audits: Arc<dyn LedgerAuditStore>) -> Self {
+        self.audits = Some(audits);
+        self
+    }
+
     pub fn read_store(&self) -> Result<&Arc<dyn LedgerReadStore>, KoloError> {
         self.reads
             .as_ref()
@@ -57,6 +65,12 @@ impl ActionContext {
         self.journals
             .as_ref()
             .ok_or_else(|| KoloError::Config("journal store is not configured".to_owned()))
+    }
+
+    pub fn audit_store(&self) -> Result<&Arc<dyn LedgerAuditStore>, KoloError> {
+        self.audits
+            .as_ref()
+            .ok_or_else(|| KoloError::Config("audit store is not configured".to_owned()))
     }
     pub fn tenant_id(&self) -> Option<LedgerId> {
         self.principal.organisation_id

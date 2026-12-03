@@ -7,6 +7,7 @@ use async_trait::async_trait;
 
 use std::collections::BTreeMap;
 
+use crate::audit::AuditReport;
 use crate::domain::{ids::LedgerId, money::Money, time::Timestamp};
 use crate::reads::{
     BalanceQuery, BalanceReading, BalanceSnapshot, JournalPage, JournalPageRequest,
@@ -100,6 +101,22 @@ pub trait JournalStore: Send + Sync {
         request: NewJournalEntry,
         key: &[u8],
     ) -> Result<JournalEntryV3, KoloError>;
+}
+
+/// Read-only audit port. Both methods are pure over persisted rows; they never
+/// repair a hash, balance or link.
+#[async_trait]
+pub trait LedgerAuditStore: Send + Sync {
+    async fn audit_chain(
+        &self,
+        organisation_id: Option<LedgerId>,
+    ) -> Result<AuditReport, KoloError>;
+
+    async fn audit_integrity(
+        &self,
+        organisation_id: Option<LedgerId>,
+        key: &[u8],
+    ) -> Result<AuditReport, KoloError>;
 }
 
 /// Wall clock. Handlers must receive time from this port, never call

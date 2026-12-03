@@ -28,11 +28,11 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 21 | W | `CreateBookCommand` | `books.create` | books | Day 5 |
 | 22 | R | `ListBooksQuery` | `books.list` | books | Day 5 |
 | 23 | R | `ReconcileBooksQuery` | `books.reconcile` | books | Day 5 |
-| 24 | W | `VerifyAuditChainCommand` | `audit.verify_chain` | audit | Day 1/6 |
-| 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | Day 1/6 |
+| 24 | W | `VerifyAuditChainCommand` | `audit.verify_chain` | audit | **built (read-only)** |
+| 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | **built (read-only)** |
 | 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | Day 6 |
 
-Counts: 26 operations — 13 write, 13 read. **4 built** (`create_account`, `get_balance`, `list_journal_entries`, `record_entry`).
+Counts: 26 operations — 13 write, 13 read. **6 built** (`create_account`, `get_balance`, `list_journal_entries`, `record_entry`, `verify_chain`, `verify_integrity`).
 
 ## Module rule
 
@@ -93,3 +93,12 @@ Verified against PostgreSQL 16: 200 persisted entries recompute to their stored
 hashes and `recompute_entry_balances` reports no drift. A 50,000-entry read
 benchmark measured authoritative balance at ~256 ms and snapshot+delta at
 ~5 ms after `0004_read_indexes.sql`.
+
+## Audit
+
+`audit.verify_chain` checks sequence continuity and every `PreviousHash`
+link. `audit.verify_integrity` additionally recomputes each v3 hash and runs
+`recompute_entry_balances`, returning failures with the exact sequence number.
+Both are read-only: a failure is reported, never repaired. The
+`integrity_verify` and `audit_chain_verify` durable jobs call these through
+the dispatcher, so a non-ok report retries and eventually dead-letters.

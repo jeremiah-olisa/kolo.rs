@@ -152,7 +152,8 @@ registers handlers as follows:
 | Kind | Handler |
 |---|---|
 | `snapshot_rebuild`, `snapshot_verify` | real: `PostgresStore::build_balance_snapshot` / `verify_balance_snapshot` |
-| `integrity_verify`, `audit_chain_verify`, `period_rollover`, `close_period`, `outbound_webhook`, others | explicit `configuration_invalid`: the job is retried then dead-lettered instead of silently succeeding |
+| `integrity_verify`, `audit_chain_verify` | real: dispatches `audit.verify_integrity` / `audit.verify_chain`; a non-ok report retries then dead-letters |
+| `period_rollover`, `close_period`, `outbound_webhook`, others | explicit `configuration_invalid`: the job is retried then dead-lettered instead of silently succeeding |
 
 A failure never touches the ledger. Set `KOLO_JOBS_ENABLED=false` to keep the
 HTTP server unchanged and run no background work.

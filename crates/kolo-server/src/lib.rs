@@ -58,6 +58,7 @@ pub fn build_context(
         store,
         reads: None,
         journals: None,
+        audits: None,
         hash_keys,
     }
 }

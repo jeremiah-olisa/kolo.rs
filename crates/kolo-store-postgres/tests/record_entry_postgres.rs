@@ -6,14 +6,26 @@
 //! ```
 
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use kolo_core::hash::{compute_entry_hash_v3, GENESIS_HASH};
-use kolo_core::ports::{JournalStore, LedgerReadStore, NewJournalEntry, NewJournalLine};
+use kolo_core::ports::{
+    JournalStore, LedgerAuditStore, LedgerReadStore, NewJournalEntry, NewJournalLine,
+};
 use kolo_core::reads::{JournalFilter, JournalPageRequest, JournalSortField, SortDirection};
 use kolo_core::records::recompute_entry_balances;
 use kolo_core::{LedgerId, Money, Timestamp};
 use kolo_store_postgres::PostgresStore;
 use uuid::Uuid;
+
+static DB_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+
+async fn serial() -> tokio::sync::MutexGuard<'static, ()> {
+    DB_LOCK
+        .get_or_init(|| tokio::sync::Mutex::new(()))
+        .lock()
+        .await
+}
 
 fn id(text: &str) -> LedgerId {
     LedgerId::parse_dotnet_str(text).expect("valid fixture GUID")
@@ -25,6 +37,7 @@ fn money(text: &str) -> Money {
 
 #[tokio::test]
 async fn record_entry_allocates_sequence_chains_hash_and_writes_balances() {
+    let _guard = serial().await;
     let Ok(url) = std::env::var("KOLO_TEST_DATABASE_URL") else {
         eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
         return;
@@ -87,13 +100,72 @@ async fn record_entry_allocates_sequence_chains_hash_and_writes_balances() {
     assert_eq!(cash_line.balance_before.format_f8(), "10.00000000");
     assert_eq!(cash_line.balance_after.format_f8(), "15.00000000");
 
-    let report = recompute_entry_balances(&[first, second]).expect("recompute");
+    let report = recompute_entry_balances(&[first.clone(), second.clone()]).expect("recompute");
     assert_eq!(report.lines_checked, 4);
     assert!(report.drift.is_empty());
+
+    let audit = store
+        .audit_integrity(Some(id(&tenant)), key)
+        .await
+        .expect("audit integrity");
+    assert!(audit.ok(), "{audit:?}");
+    assert_eq!(audit.entries_checked, 2);
+    assert_eq!(audit.lines_checked, 4);
+}
+
+#[tokio::test]
+async fn audit_integrity_detects_a_tampered_hash() {
+    let _guard = serial().await;
+    let Ok(url) = std::env::var("KOLO_TEST_DATABASE_URL") else {
+        eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let store = PostgresStore::connect(&url, "finance")
+        .await
+        .expect("connect");
+    let tenant = Uuid::now_v7().to_string();
+    let book = Uuid::now_v7().to_string();
+    let cash = Uuid::now_v7().to_string();
+    let payable = Uuid::now_v7().to_string();
+    seed(store.pool(), &tenant, &book, &cash, &payable).await;
+
+    let key = b"kolo-integration-hmac-key-000000";
+    store
+        .record_entry(posting(&tenant, &book, &cash, &payable, "10.00", 1), key)
+        .await
+        .expect("entry");
+
+    // Simulate an out-of-band mutation with triggers bypassed; the audit must
+    // detect it rather than silently trusting the stored hash.
+    let mut tx = store.pool().begin().await.expect("tamper tx");
+    sqlx::query("SET LOCAL session_replication_role = replica")
+        .execute(&mut *tx)
+        .await
+        .expect("bypass triggers");
+    sqlx::query(
+        r#"UPDATE finance."JournalEntries" SET "Hash" = repeat('f',64)
+           WHERE "OrganisationId" = $1::uuid AND "SequenceNumber" = 1"#,
+    )
+    .bind(&tenant)
+    .execute(&mut *tx)
+    .await
+    .expect("tamper hash");
+    tx.commit().await.expect("commit tamper");
+
+    let audit = store
+        .audit_integrity(Some(id(&tenant)), key)
+        .await
+        .expect("audit");
+    assert!(!audit.ok());
+    assert!(audit
+        .failures
+        .iter()
+        .any(|failure| failure.kind == kolo_core::audit::AuditFailureKind::HashMismatch));
 }
 
 #[tokio::test]
 async fn two_hundred_persisted_rows_recompute_to_the_same_hash() {
+    let _guard = serial().await;
     let Ok(url) = std::env::var("KOLO_TEST_DATABASE_URL") else {
         eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
         return;
@@ -147,6 +219,7 @@ async fn two_hundred_persisted_rows_recompute_to_the_same_hash() {
 
 #[tokio::test]
 async fn nine_decimal_place_amounts_are_rejected_by_the_store() {
+    let _guard = serial().await;
     let Ok(url) = std::env::var("KOLO_TEST_DATABASE_URL") else {
         eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
         return;

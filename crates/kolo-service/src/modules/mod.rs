@@ -15,3 +15,6 @@ pub mod journal_entries;
 
 #[cfg(feature = "reporting")]
 pub mod reporting;
+
+#[cfg(feature = "audit")]
+pub mod audit;

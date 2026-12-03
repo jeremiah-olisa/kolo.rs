@@ -163,4 +163,8 @@ WHERE e."OrganisationId" = '{tenant}'::uuid AND e."BookId" = '{book}'::uuid
     .await
     .expect("insert credit lines");
     tx.commit().await.expect("commit seed");
+    sqlx::raw_sql(r#"ANALYZE finance."JournalEntries"; ANALYZE finance."JournalLines";"#)
+        .execute(pool)
+        .await
+        .expect("analyze seed");
 }
