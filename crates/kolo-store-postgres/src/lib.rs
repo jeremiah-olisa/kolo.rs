@@ -12,7 +12,7 @@
 use async_trait::async_trait;
 use kolo_core::ports::KoloStore;
 use kolo_core::records::{Account, AccountType, NewAccount};
-use kolo_core::{KoloError, LedgerId, Timestamp};
+use kolo_core::{KoloError, LedgerId, Money, Timestamp};
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use sqlx::Executor;
 
@@ -84,6 +84,7 @@ impl KoloStore for PostgresStore {
         metadata_json: Option<String>,
         allow_negative_balance: Option<bool>,
         allow_contra_normal_posting: Option<bool>,
+        minimum_balance: Option<Money>,
         updated_by_user_id: Option<String>,
     ) -> Result<(), KoloError> {
         let sql = format!(
@@ -92,6 +93,7 @@ impl KoloStore for PostgresStore {
                    "MetadataJson" = COALESCE($4::jsonb, "MetadataJson"),
                    "AllowNegativeBalance" = COALESCE($5::bool, "AllowNegativeBalance"),
                    "AllowContraNormalPosting" = COALESCE($6::bool, "AllowContraNormalPosting"),
+                   "MinimumBalance" = COALESCE($8::numeric, "MinimumBalance"),
                    "UpdatedAt" = clock_timestamp(),
                    "UpdatedByUserId" = $7
                WHERE "Id" = $1::uuid
@@ -106,6 +108,7 @@ impl KoloStore for PostgresStore {
             .bind(allow_negative_balance)
             .bind(allow_contra_normal_posting)
             .bind(updated_by_user_id)
+            .bind(minimum_balance.map(|value| value.format_f8()))
             .execute(&self.pool)
             .await
             .map_err(|error| KoloError::Store(format!("update_account: {error}")))?;

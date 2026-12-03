@@ -17,15 +17,16 @@ impl Action for UpdateAccountCommand {
     const NAME: &'static str = "accounts.update_account";
     async fn execute(self, ctx: &ActionContext) -> Result<Self::Output, KoloError> {
         ctx.require(REALM_ACCOUNT_MANAGE)?;
-        let account_id = validate(&self)?;
+        let validated = validate(&self)?;
         ctx.store
             .update_account(
-                account_id,
+                validated.account_id,
                 ctx.tenant_id(),
                 self.name.map(|v| v.trim().to_owned()),
                 self.metadata_json,
                 self.allow_negative_balance,
                 self.allow_contra_normal_posting,
+                validated.minimum_balance,
                 Some(ctx.principal.actor_id.to_string()),
             )
             .await?;

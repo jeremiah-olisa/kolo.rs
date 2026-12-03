@@ -12,4 +12,6 @@ pub struct UpdateAccountCommand {
     pub allow_negative_balance: Option<bool>,
     #[serde(default, alias = "allow_contra_normal_posting")]
     pub allow_contra_normal_posting: Option<bool>,
+    #[serde(default, alias = "minimum_balance")]
+    pub minimum_balance: Option<String>,
 }

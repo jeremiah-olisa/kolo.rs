@@ -175,3 +175,12 @@ path; Rust still writes v3 only.
 `MigratedTenantAndReversalRaceTests` covers per-tenant reference uniqueness
 (same reference in two tenants succeeds; replay in one tenant returns the same
 entry) and concurrent reversal uniqueness (exactly one reversal is appended).
+
+## Migrated schema and minimum-balance gate
+
+`MigratedSchemaShapeTests` checks the Rust-applied migration shape (journal
+columns, numeric balance columns, audit/snapshot tables, unique tenant
+sequence index, immutability/truncate triggers).
+`MigratedMinimumBalanceConcurrencyTests` sets a floor through
+`accounts.update_account` and proves concurrent contra postings cannot breach
+it.

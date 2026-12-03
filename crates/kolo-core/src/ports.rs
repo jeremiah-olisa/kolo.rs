@@ -255,6 +255,7 @@ pub trait KoloStore: Send + Sync {
         _metadata_json: Option<String>,
         _allow_negative_balance: Option<bool>,
         _allow_contra_normal_posting: Option<bool>,
+        _minimum_balance: Option<crate::Money>,
         _updated_by_user_id: Option<String>,
     ) -> Result<(), KoloError> {
         Err(KoloError::Config("account update not supported".to_owned()))
