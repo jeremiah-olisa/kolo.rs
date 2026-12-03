@@ -1,0 +1,131 @@
+//! FinanceAuditEntries append + verification.
+
+use kolo_core::audit::{AuditFailure, AuditFailureKind, AuditReport};
+use kolo_core::hash::compute_audit_hex;
+use kolo_core::records::AuditEvent;
+use kolo_core::{KoloError, LedgerId};
+use sqlx::Row;
+use uuid::Uuid;
+
+use crate::PostgresStore;
+
+const GENESIS: &str = "GENESIS";
+const VERSION: &str = "audit-v2";
+
+impl PostgresStore {
+    /// Append one audit row, chaining from the tenant's current audit tail.
+    pub async fn append_audit(&self, event: &AuditEvent, key: &[u8]) -> Result<(), KoloError> {
+        let previous: Option<String> = sqlx::query_scalar(&format!(
+            r#"SELECT "Hash" FROM {schema}."FinanceAuditEntries"
+               WHERE "OrganisationId" IS NOT DISTINCT FROM $1::uuid
+               ORDER BY "ChangedAt" DESC, "Id" DESC LIMIT 1"#,
+            schema = self.schema
+        ))
+        .bind(event.organisation_id.map(|id| id.to_string()))
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|error| KoloError::Store(format!("audit tail: {error}")))?;
+        let previous = previous.unwrap_or_else(|| GENESIS.to_owned());
+        let preimage = format!(
+            "{VERSION}|{table}|{operation}|{record}|{by}|{ip}|{description}|{before}|{after}|{previous}",
+            table = "Kolo",
+            operation = event.operation,
+            record = event.actor_id,
+            by = event.actor_id,
+            ip = "",
+            description = event.outcome,
+            before = "",
+            after = "",
+        );
+        let hash = compute_audit_hex(&preimage, key);
+        let sql = format!(
+            r#"INSERT INTO {schema}."FinanceAuditEntries"
+               ("Id","TableName","OperationType","RecordId","ChangedBy","ChangedAt",
+                "Description","Hash","PreviousAuditEntryHash","OrganisationId")
+               VALUES ($1::uuid,$2,$3,$4,$5,$6::timestamptz,$7,$8,$9,$10::uuid)"#,
+            schema = self.schema
+        );
+        sqlx::query(sql.as_str())
+            .bind(Uuid::now_v7().to_string())
+            .bind("Kolo")
+            .bind(&event.operation)
+            .bind(event.actor_id.to_string())
+            .bind(event.actor_id.to_string())
+            .bind(event.at.format_dotnet_o())
+            .bind(&event.outcome)
+            .bind(&hash)
+            .bind(&previous)
+            .bind(event.organisation_id.map(|id| id.to_string()))
+            .execute(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("append_audit: {error}")))?;
+        Ok(())
+    }
+}
+
+impl PostgresStore {
+    pub async fn audit_access_chain(
+        &self,
+        organisation_id: Option<LedgerId>,
+        key: &[u8],
+    ) -> Result<AuditReport, KoloError> {
+        let rows = sqlx::query(&format!(
+            r#"SELECT "TableName","OperationType","RecordId","ChangedBy","ChangedByIp",
+                      "Description","BeforeSnapshot"::text,"AfterSnapshot"::text,
+                      "Hash","PreviousAuditEntryHash","ChangedAt"
+               FROM {schema}."FinanceAuditEntries"
+               WHERE "OrganisationId" IS NOT DISTINCT FROM $1::uuid
+               ORDER BY "ChangedAt" ASC, "Id" ASC"#,
+            schema = self.schema
+        ))
+        .bind(organisation_id.map(|id| id.to_string()))
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|error| KoloError::Store(format!("audit_access_chain: {error}")))?;
+
+        let mut report = AuditReport {
+            entries_checked: rows.len(),
+            ..AuditReport::default()
+        };
+        let mut previous = GENESIS.to_owned();
+        for (index, row) in rows.iter().enumerate() {
+            let stored_previous: String = row.get("PreviousAuditEntryHash");
+            if stored_previous != previous {
+                report.failures.push(AuditFailure {
+                    sequence_number: index as i64 + 1,
+                    kind: AuditFailureKind::PreviousHashMismatch,
+                    expected: Some(previous.clone()),
+                    actual: Some(stored_previous),
+                });
+            }
+            let preimage = format!(
+                "{VERSION}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
+                row.get::<String, _>("TableName"),
+                row.get::<String, _>("OperationType"),
+                row.get::<String, _>("RecordId"),
+                row.get::<String, _>("ChangedBy"),
+                row.get::<Option<String>, _>("ChangedByIp")
+                    .unwrap_or_default(),
+                row.get::<Option<String>, _>("Description")
+                    .unwrap_or_default(),
+                row.get::<Option<String>, _>("BeforeSnapshot")
+                    .unwrap_or_default(),
+                row.get::<Option<String>, _>("AfterSnapshot")
+                    .unwrap_or_default(),
+                previous,
+            );
+            let expected = compute_audit_hex(&preimage, key);
+            let stored: String = row.get("Hash");
+            if !expected.eq_ignore_ascii_case(&stored) {
+                report.failures.push(AuditFailure {
+                    sequence_number: index as i64 + 1,
+                    kind: AuditFailureKind::HashMismatch,
+                    expected: Some(expected),
+                    actual: Some(stored),
+                });
+            }
+            previous = row.get::<String, _>("Hash");
+        }
+        Ok(report)
+    }
+}

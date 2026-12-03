@@ -59,6 +59,19 @@ impl LedgerAuditStore for MockAudit {
             }],
         })
     }
+
+    async fn audit_access_chain(
+        &self,
+        _organisation_id: Option<LedgerId>,
+        _key: &[u8],
+    ) -> Result<AuditReport, KoloError> {
+        *self.seen.lock().unwrap() += 1;
+        Ok(AuditReport {
+            entries_checked: 1,
+            lines_checked: 0,
+            failures: Vec::new(),
+        })
+    }
 }
 
 struct FixedClock;

@@ -15,13 +15,15 @@ use std::collections::BTreeMap;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
-use crate::domain::{ids::LedgerId, time::fmt_bool};
+use crate::domain::{ids::LedgerId, money::Money, time::fmt_bool};
 use crate::records::compare_money_value;
 
 // The conformance crate refers to the protocol types through this module.
 pub use crate::records::{JournalEntryV3, JournalLineV3};
 
 pub const SIGNATURE_VERSION: &str = "HMAC-SHA256-v3";
+pub const SIGNATURE_VERSION_V1: &str = "HMAC-SHA256";
+pub const SIGNATURE_VERSION_V2: &str = "HMAC-SHA256-v2";
 
 /// Genesis previous-hash for a new tenant chain. Matches
 /// `FinanceConstants.GenesisHash` in C#.
@@ -34,6 +36,11 @@ pub fn compute_v3(preimage: &str, key: &[u8]) -> [u8; 32] {
     let mut out = [0u8; 32];
     out.copy_from_slice(&bytes);
     out
+}
+
+/// Audit-table hash (`audit-v2` preimage), same HMAC-SHA256 primitive.
+pub fn compute_audit_hex(preimage: &str, key: &[u8]) -> String {
+    compute_v3_hex(preimage, key)
 }
 
 pub fn compute_v3_hex(preimage: &str, key: &[u8]) -> String {
@@ -98,6 +105,95 @@ pub fn build_v3_preimage(entry: &JournalEntryV3) -> String {
         metadata,
     ]
     .join("|")
+}
+
+/// Frozen legacy v1/v2 preimage. Verification only: the Rust writer never
+/// emits these versions, but migrated rows must still re-hash identically.
+pub fn build_legacy_preimage(entry: &JournalEntryV3, amount_format: u8) -> String {
+    let mut lines: Vec<&JournalLineV3> = entry.lines.iter().collect();
+    lines.sort_by(|left, right| left.account_id.compare_dotnet(&right.account_id));
+    let lines_part = lines
+        .into_iter()
+        .map(|line| {
+            format!(
+                "{}:{}:{}:{}:{}:{}",
+                line.account_id,
+                legacy_amount(line.amount, amount_format),
+                fmt_bool(line.is_debit),
+                line.currency,
+                legacy_amount(line.balance_before, amount_format),
+                legacy_amount(line.balance_after, amount_format),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(";");
+    let metadata = entry
+        .metadata
+        .as_ref()
+        .map(format_metadata_json)
+        .unwrap_or_default();
+    [
+        entry.sequence_number.to_string(),
+        entry.reference.clone(),
+        entry.description.clone(),
+        entry.previous_hash.clone(),
+        entry.source.clone(),
+        entry.signature_version.clone(),
+        lines_part,
+        metadata,
+        entry.reversal_reason.clone().unwrap_or_default(),
+        entry.correlation_id.clone().unwrap_or_default(),
+        entry.request_ip.clone().unwrap_or_default(),
+        entry.user_agent.clone().unwrap_or_default(),
+        entry.entry_date.format_dotnet_o(),
+        entry.created_at.format_dotnet_o(),
+    ]
+    .join("|")
+}
+
+/// Legacy amount rendering: F2 for v1, F8 for v2/v3, invariant, half away.
+fn legacy_amount(value: Money, scale: u8) -> String {
+    let negative = value.units() < 0;
+    let source_scale = value.scale();
+    let units = if source_scale > scale {
+        let factor = 10i128.pow(u32::from(source_scale - scale));
+        let quotient = value.units() / factor;
+        let remainder = value.units() % factor;
+        if remainder.abs() * 2 >= factor {
+            if value.units() < 0 {
+                quotient - 1
+            } else {
+                quotient + 1
+            }
+        } else {
+            quotient
+        }
+    } else {
+        value.units() * 10i128.pow(u32::from(scale - source_scale))
+    };
+    let digits = units.unsigned_abs().to_string();
+    let scale = scale as usize;
+    let body = if digits.len() <= scale {
+        format!("0.{}{}", "0".repeat(scale - digits.len()), digits)
+    } else {
+        let split = digits.len() - scale;
+        format!("{}.{}", &digits[..split], &digits[split..])
+    };
+    if negative {
+        format!("-{body}")
+    } else {
+        body
+    }
+}
+
+/// Choose the frozen preimage by signature version.
+pub fn compute_legacy_entry_hash(entry: &JournalEntryV3, key: &[u8]) -> String {
+    let scale = if entry.signature_version == "HMAC-SHA256" {
+        2
+    } else {
+        8
+    };
+    compute_v3_hex(&build_legacy_preimage(entry, scale), key)
 }
 
 /// HMAC-SHA256 over the exact v3 preimage, lowercase hex (64 chars).

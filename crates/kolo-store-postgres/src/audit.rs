@@ -30,6 +30,14 @@ impl LedgerAuditStore for PostgresStore {
             keys.resolve(key_id).map(|(_, key)| key)
         }))
     }
+
+    async fn audit_access_chain(
+        &self,
+        organisation_id: Option<LedgerId>,
+        key: &[u8],
+    ) -> Result<AuditReport, KoloError> {
+        PostgresStore::audit_access_chain(self, organisation_id, key).await
+    }
 }
 
 impl PostgresStore {

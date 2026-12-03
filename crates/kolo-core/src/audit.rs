@@ -18,6 +18,7 @@ pub enum AuditFailureKind {
     MissingHash,
     MissingKey,
     HashMismatch,
+    UnsupportedVersion,
     BalanceDrift,
 }
 
@@ -99,7 +100,22 @@ where
         match &entry.hash {
             Some(stored) => match resolve(entry.key_id.as_deref()) {
                 Ok(key) => {
-                    let expected = compute_entry_hash_v3(entry, &key);
+                    let expected = match entry.signature_version.as_str() {
+                        crate::hash::SIGNATURE_VERSION => Some(compute_entry_hash_v3(entry, &key)),
+                        crate::hash::SIGNATURE_VERSION_V1 | crate::hash::SIGNATURE_VERSION_V2 => {
+                            Some(crate::hash::compute_legacy_entry_hash(entry, &key))
+                        }
+                        _ => None,
+                    };
+                    let Some(expected) = expected else {
+                        report.failures.push(AuditFailure {
+                            sequence_number: entry.sequence_number,
+                            kind: AuditFailureKind::UnsupportedVersion,
+                            expected: None,
+                            actual: Some(entry.signature_version.clone()),
+                        });
+                        continue;
+                    };
                     if !expected.eq_ignore_ascii_case(stored) {
                         report.failures.push(AuditFailure {
                             sequence_number: entry.sequence_number,

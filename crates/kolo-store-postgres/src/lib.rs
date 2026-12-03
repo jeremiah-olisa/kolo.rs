@@ -17,6 +17,7 @@ use sqlx::postgres::{PgPool, PgPoolOptions};
 use sqlx::Executor;
 
 mod audit;
+mod audit_log;
 mod journal;
 mod periods;
 mod reads;

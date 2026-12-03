@@ -21,7 +21,11 @@ impl Action for VerifyChainCommand {
         if ctx.require(REALM_REPORT_READ).is_err() {
             ctx.require(REALM_JOURNAL_READ)?;
         }
-        let report = ctx.audit_store()?.audit_chain(ctx.tenant_id()).await?;
+        let (_, key) = ctx.hash_keys.resolve(None)?;
+        let report = ctx
+            .audit_store()?
+            .audit_access_chain(ctx.tenant_id(), &key)
+            .await?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(report)
     }

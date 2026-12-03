@@ -206,6 +206,14 @@ pub trait LedgerAuditStore: Send + Sync {
         organisation_id: Option<LedgerId>,
         keys: &dyn HashKeyProvider,
     ) -> Result<AuditReport, KoloError>;
+
+    async fn audit_access_chain(
+        &self,
+        _organisation_id: Option<LedgerId>,
+        _key: &[u8],
+    ) -> Result<AuditReport, KoloError> {
+        Ok(AuditReport::default())
+    }
 }
 
 /// Wall clock. Handlers must receive time from this port, never call

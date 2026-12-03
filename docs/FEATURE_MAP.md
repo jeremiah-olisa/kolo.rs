@@ -161,3 +161,11 @@ replay: it rolls back, loads the existing entry by reference, and returns it.
 A concurrent race with the same reference therefore yields one entry and both
 callers receive the same id/hash. `MigratedIdempotentRecordRaceTests` covers
 the race and a later replay.
+
+## Audit table and legacy verification
+
+`FinanceAuditEntries` is now written by the Rust access-log sink and verified
+by `audit.verify_chain`: per-row `PreviousAuditEntryHash` links and the
+`audit-v2` HMAC preimage are recomputed. `audit.verify_integrity` also accepts
+legacy v1 (`HMAC-SHA256`, F2) and v2 (`HMAC-SHA256-v2`, F8) rows on the read
+path; Rust still writes v3 only.

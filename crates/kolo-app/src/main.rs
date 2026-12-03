@@ -10,8 +10,9 @@ use std::time::Duration;
 use base64::Engine as _;
 use kolo_core::audit::AuditReport;
 use kolo_core::ports::{
-    HashKeyProvider, MapHashKeyProvider, NoopAuditSink, StaticAuthz, StaticHashKeyProvider,
+    AuditSink, HashKeyProvider, MapHashKeyProvider, StaticAuthz, StaticHashKeyProvider,
 };
+use kolo_core::records::AuditEvent;
 use kolo_core::KoloError;
 use kolo_core::{LedgerConfig, LedgerId, Principal};
 use kolo_jobs::{oneshot, run_worker, Job, JobHandler, JobKind, PostgresJobQueue};
@@ -66,6 +67,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
     };
 
     let hash_keys = load_hash_key()?;
+    let (_, audit_key) = hash_keys.resolve(None)?;
+    let audit_sink = Arc::new(PostgresAuditSink {
+        store: store.clone(),
+        key: audit_key,
+    });
     let reads_store = Arc::new(store.clone());
     let journal_store = Arc::new(store.clone());
     let audit_store = Arc::new(store.clone());
@@ -74,7 +80,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         config,
         principal,
         Arc::new(authz),
-        Arc::new(NoopAuditSink),
+        audit_sink,
         Arc::new(store.clone()),
         hash_keys,
     )
@@ -547,5 +553,17 @@ impl JobHandler for WebhookJobHandler {
                 response.status()
             )))
         }
+    }
+}
+
+struct PostgresAuditSink {
+    store: PostgresStore,
+    key: Vec<u8>,
+}
+
+#[async_trait::async_trait]
+impl AuditSink for PostgresAuditSink {
+    async fn record(&self, event: AuditEvent) -> Result<(), KoloError> {
+        self.store.append_audit(&event, &self.key).await
     }
 }
