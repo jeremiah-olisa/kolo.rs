@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "docs/FEATURE_MAP.md": {
-    "mtime": 1796298577.3328424,
-    "seen": 1796298681.166822,
-    "ast_hash": "a9e3ba5dcd5bf3b93a3e909d2b5bfa34",
+    "mtime": 1796298819.8321261,
+    "seen": 1796298861.6931798,
+    "ast_hash": "83c5cce1d7a14a1f2f2a408fe683da3c",
     "semantic_hash": ""
   },
   "docs/SETUP_DECISIONS.md": {
@@ -1041,6 +1041,12 @@
     "mtime": 1796297838.0874047,
     "seen": 1796298232.616791,
     "ast_hash": "2672600e0cd3fc02deffd98307e847b7",
+    "semantic_hash": ""
+  },
+  "crates/kolo-store-postgres/tests/migration_roundtrip.rs": {
+    "mtime": 1796298770.3517773,
+    "seen": 1796298861.692727,
+    "ast_hash": "c4a841b77ae0503dc02a3bcd5583573b",
     "semantic_hash": ""
   }
 }
