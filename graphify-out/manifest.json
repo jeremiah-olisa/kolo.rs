@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/reads.rs": {
-    "mtime": 1796291251.636608,
-    "seen": 1796291374.525119,
-    "ast_hash": "a9d025cc19dda91dcc320194133480d3",
+    "mtime": 1796291409.154291,
+    "seen": 1796291566.8925598,
+    "ast_hash": "a336357e314f77c3090f323652addb92",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/tests/reads_postgres.rs": {
@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/tests/record_entry_postgres.rs": {
-    "mtime": 1796290910.9751742,
-    "seen": 1796291374.5251222,
-    "ast_hash": "42b19895b97ad08fe70b67f2a0c41507",
+    "mtime": 1796291419.3342948,
+    "seen": 1796291566.892622,
+    "ast_hash": "a38e2373222a2dd3db39b10794aede46",
     "semantic_hash": ""
   }
 }
