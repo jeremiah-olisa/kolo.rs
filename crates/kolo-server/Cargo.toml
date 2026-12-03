@@ -10,6 +10,7 @@ async-trait.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+jsonwebtoken.workspace = true
 kolo-core = { path = "../kolo-core" }
 kolo-service = { path = "../kolo-service" }
 axum.workspace = true

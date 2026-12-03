@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 base64.workspace = true
 kolo-core = { path = "../kolo-core" }
 kolo-service = { path = "../kolo-service" }
+kolo-server = { path = "../kolo-server" }
 kolo-store-postgres = { path = "../kolo-store-postgres" }
 serde_json.workspace = true
 tokio.workspace = true

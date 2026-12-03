@@ -44,6 +44,18 @@ impl Ledger {
             .insert(A::NAME, Arc::new(ActionHandler::<A>::default()));
     }
 
+    /// Clone the registry with a different trusted principal. Used by the
+    /// transport after it verifies a bearer token; the request body is never
+    /// consulted for tenant or identity.
+    pub fn with_principal(&self, principal: kolo_core::Principal) -> Self {
+        let mut context = self.context.clone();
+        context.principal = principal;
+        Self {
+            handlers: self.handlers.clone(),
+            context,
+        }
+    }
+
     pub fn operations(&self) -> Vec<&'static str> {
         self.handlers.keys().copied().collect()
     }

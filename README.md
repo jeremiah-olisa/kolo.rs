@@ -22,6 +22,7 @@ green; the write path is still intentionally incomplete.
 - The v3 preimage is the exact 22-part C# layout, proven against a 10,240-case
   C# oracle corpus at **100.000%**. Probe hashes were deleted, not persisted.
   See `docs/HASH-SPEC-v3.md` and `docs/HASH-STATUS.md`.
+- Multi-tenant HTTP/FFI: HS256 bearer tokens select the tenant; `kolo_call_as` mirrors it.
 - Interop: the axum door is exercised by a Rust v2 `PostBuilder` transport test,
   by C# `HttpClient`/`DllImport` tests, and by `Kolo.Rust.Client` — a typed C#
   adapter that returns the existing `Kolo.Ledger` DTOs.

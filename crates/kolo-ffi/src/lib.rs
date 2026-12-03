@@ -125,6 +125,60 @@ pub unsafe extern "C" fn kolo_call(
     leak(&value.to_string())
 }
 
+/// Run one operation as the principal in a verified HS256 bearer token.
+/// The tenant is taken only from the signed claims.
+///
+/// # Safety
+/// All pointers must be valid NUL-terminated UTF-8 strings.
+#[no_mangle]
+pub unsafe extern "C" fn kolo_call_as(
+    token: *const c_char,
+    auth_secret: *const c_char,
+    operation: *const c_char,
+    request_json: *const c_char,
+) -> *mut c_char {
+    let (token, secret, operation, request_json) = match (
+        read_string(token),
+        read_string(auth_secret),
+        read_string(operation),
+        read_string(request_json),
+    ) {
+        (Ok(token), Ok(secret), Ok(operation), Ok(request_json)) => {
+            (token, secret, operation, request_json)
+        }
+        _ => return leak("{\"code\":\"unauthorized\",\"message\":\"invalid C string\"}"),
+    };
+    let Some(state) = STATE.get() else {
+        return leak("{\"code\":\"configuration_invalid\",\"message\":\"not initialised\"}");
+    };
+    let auth = kolo_server::AuthConfig::hs256(secret.as_bytes());
+    let Some(principal) = auth.principal_from_token(&token) else {
+        return leak("{\"code\":\"unauthorized\",\"message\":\"invalid bearer token\"}");
+    };
+    let request: serde_json::Value = match serde_json::from_str(&request_json) {
+        Ok(value) => value,
+        Err(error) => {
+            return leak(&format!(
+                "{{\"code\":\"validation_failed\",\"message\":{}}}",
+                serde_json::to_string(&error.to_string()).unwrap_or_default()
+            ))
+        }
+    };
+    let value = match state.runtime.block_on(
+        state
+            .ledger
+            .with_principal(principal)
+            .call(&operation, request),
+    ) {
+        Ok(value) => value,
+        Err(error) => serde_json::json!({
+            "code": error.code(),
+            "message": error.to_string(),
+        }),
+    };
+    leak(&value.to_string())
+}
+
 /// Free a string returned by [`kolo_call`].
 ///
 /// # Safety

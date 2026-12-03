@@ -8,20 +8,67 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use kolo_core::ports::{
     AuditSink, Authz, HashKeyProvider, KoloStore, MonotonicIdSource, SystemClock,
 };
-use kolo_core::{ActionContext, KoloError, LedgerConfig, Principal};
+use kolo_core::{ActionContext, KoloError, LedgerConfig, LedgerId, Principal};
 use kolo_service::Ledger;
 use serde_json::{json, Value};
 
 #[derive(Clone)]
 struct AppState {
     ledger: Arc<Ledger>,
+    auth: Option<Arc<AuthConfig>>,
+}
+
+/// Trusted bearer-token verifier. The tenant and actor come only from the
+/// signed claims, never from the request body.
+pub struct AuthConfig {
+    decoding_key: jsonwebtoken::DecodingKey,
+    validation: jsonwebtoken::Validation,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+struct Claims {
+    sub: String,
+    org: String,
+    #[serde(default)]
+    permissions: Vec<String>,
+    exp: usize,
+}
+
+impl AuthConfig {
+    pub fn hs256(secret: &[u8]) -> Self {
+        let mut validation = jsonwebtoken::Validation::new(jsonwebtoken::Algorithm::HS256);
+        validation.validate_exp = true;
+        Self {
+            decoding_key: jsonwebtoken::DecodingKey::from_secret(secret),
+            validation,
+        }
+    }
+
+    fn principal(&self, headers: &HeaderMap) -> Result<Principal, ApiError> {
+        let value = headers
+            .get(axum::http::header::AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .ok_or_else(ApiError::unauthorized)?;
+        self.principal_from_token(value)
+            .ok_or_else(ApiError::unauthorized)
+    }
+
+    /// Verify a compact HS256 token and return its trusted principal.
+    pub fn principal_from_token(&self, value: &str) -> Option<Principal> {
+        let token =
+            jsonwebtoken::decode::<Claims>(value, &self.decoding_key, &self.validation).ok()?;
+        let actor = LedgerId::parse_dotnet_str(&token.claims.sub).ok()?;
+        let organisation = LedgerId::parse_dotnet_str(&token.claims.org).ok()?;
+        Some(Principal::new(actor, Some(organisation)).with_permissions(token.claims.permissions))
+    }
 }
 
 /// Build the axum router.
@@ -29,10 +76,16 @@ struct AppState {
 /// Both routes are intentionally thin: `/health` reads only the ledger's
 /// context/registry, and `/ops/{operation}` delegates to the dispatcher.
 pub fn router(ledger: Arc<Ledger>) -> Router {
+    router_with_auth(ledger, None)
+}
+
+/// Router with trusted per-request tenant resolution. When `auth` is set,
+/// every operation requires a valid HS256 bearer token.
+pub fn router_with_auth(ledger: Arc<Ledger>, auth: Option<Arc<AuthConfig>>) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/ops/{operation}", post(run_operation))
-        .with_state(AppState { ledger })
+        .with_state(AppState { ledger, auth })
 }
 
 /// Assemble the dispatcher context used by the server.
@@ -81,14 +134,21 @@ fn health_body(config: &LedgerConfig, operations: Vec<&'static str>) -> Value {
 async fn run_operation(
     State(state): State<AppState>,
     Path(operation): Path<String>,
+    headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, ApiError> {
-    state
-        .ledger
-        .call(&operation, body)
-        .await
-        .map(Json)
-        .map_err(ApiError::from_kolo)
+    let result = match &state.auth {
+        Some(auth) => {
+            let principal = auth.principal(&headers)?;
+            state
+                .ledger
+                .with_principal(principal)
+                .call(&operation, body)
+                .await
+        }
+        None => state.ledger.call(&operation, body).await,
+    };
+    result.map(Json).map_err(ApiError::from_kolo)
 }
 
 struct ApiError {
@@ -97,6 +157,16 @@ struct ApiError {
 }
 
 impl ApiError {
+    fn unauthorized() -> Self {
+        Self {
+            status: StatusCode::UNAUTHORIZED,
+            body: json!({
+                "code": "unauthorized",
+                "message": "a valid bearer token is required",
+            }),
+        }
+    }
+
     fn from_kolo(error: KoloError) -> Self {
         Self {
             status: error_status(&error),

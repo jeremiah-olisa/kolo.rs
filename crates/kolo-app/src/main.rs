@@ -15,7 +15,7 @@ use kolo_core::ports::{
 use kolo_core::KoloError;
 use kolo_core::{LedgerConfig, LedgerId, Principal};
 use kolo_jobs::{oneshot, run_worker, Job, JobHandler, JobKind, PostgresJobQueue};
-use kolo_server::{build_context, router};
+use kolo_server::{build_context, router_with_auth, AuthConfig};
 use kolo_service::{default_ledger, feature_warnings, Ledger};
 use kolo_store_postgres::PostgresStore;
 use serde_json::{json, Value};
@@ -110,7 +110,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    let app = router(ledger.clone());
+    let auth = env_or_none("KOLO_AUTH_JWT_SECRET")
+        .map(|secret| Arc::new(AuthConfig::hs256(secret.as_bytes())));
+    let app = router_with_auth(ledger.clone(), auth);
     let listener = TcpListener::bind(bind.as_str()).await?;
     eprintln!("kolo-server listening on {bind}");
 

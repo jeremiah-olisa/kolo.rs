@@ -268,3 +268,11 @@ balance through `POST /ops/accounts.get_balance`. It asserts:
 against the Rust HTTP door when `KOLO_RUST_HTTP_BASE_URL` and
 `KOLO_RUST_BOOK_ID` are set. It creates accounts, posts an entry, and reads the
 balance. The normal C# suite stays offline when those variables are absent.
+
+## Trusted tenant resolution
+
+`kolo-server` supports HS256 bearer tokens via `KOLO_AUTH_JWT_SECRET`. Claims
+carry `sub`, `org`, `permissions` and `exp`; the tenant comes only from the
+verified token, never from the body. `kolo_call_as(token, secret, op, json)`
+provides the same resolution through the C ABI. When no secret is configured
+the door keeps the single fixed principal for local/single-tenant use.

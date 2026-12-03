@@ -139,8 +139,8 @@ compatibility layer today.
 
 ## Migrated C# test classes
 
-`MigratedS02PeriodLifecycleTests` is the first existing EF test class ported to
-`Kolo.Rust.Client`: lock/unlock persistence, create-missing-period-then-lock,
-and rejection of a backdated posting into a locked period. `TenantChainTests`
-is represented by the adapter chain scenario; true multi-tenant HTTP isolation
-still needs per-request tenant selection.
+`MigratedS02PeriodLifecycleTests` ports lock/unlock persistence,
+create-missing-period-then-lock, and rejection of a backdated posting into a
+locked period. `MigratedTenantChainTests` ports the two-tenant chain proof using
+trusted bearer tokens: each tenant starts at sequence 1 with GENESIS, and both
+chains verify independently.
