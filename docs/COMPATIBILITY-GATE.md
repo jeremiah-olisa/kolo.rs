@@ -142,3 +142,10 @@ persistence.
   and unlock restores it.
 - Repository `Journal` surface now includes `ensure/lock/unlock period`.
 - Migrated trusted-token suite in one command: **29 passed**.
+
+## Chain / replay / audit-tenancy batch
+
+- `RustS10S12S19Tests` — entries stamp tenant and key id, chains restart at 1
+  per tenant, cross-tenant replay creates that tenant's own entry, same-tenant
+  replay returns the existing one, and each tenant's audit chain verifies.
+- Migrated trusted-token suite in one command: **30 passed**.
