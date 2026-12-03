@@ -134,3 +134,11 @@ persistence.
 - `RustS17ReadAuthorizationTests` — no-permission reads denied; journal-only
   read allowed on trial balance but not books; audit-only cannot list accounts.
 - Migrated trusted-token suite in one command: **27 passed**.
+
+## Write-path and attribution batch
+
+- `RustS21S22WritePathTests` — attribution fields round-trip in the detail
+  DTO; `next_sequence_number` does not consume; a locked month blocks reversal
+  and unlock restores it.
+- Repository `Journal` surface now includes `ensure/lock/unlock period`.
+- Migrated trusted-token suite in one command: **29 passed**.
