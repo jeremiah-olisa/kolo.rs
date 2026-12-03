@@ -318,9 +318,11 @@ impl PostgresStore {
              (\"Id\",\"EntryDate\",\"Reference\",\"Description\",\"SequenceNumber\",\"PreviousHash\",\
               \"Hash\",\"SignatureVersion\",\"IsReversal\",\"BookId\",\"OrganisationId\",\"KeyId\",\
               \"CreatedByUserId\",\"CreatedByUserName\",\"CorrelationId\",\"RequestIp\",\"UserAgent\",\
-              \"Metadata\",\"CreatedAt\",\"ApprovedByUserId\",\"ApprovedAt\",\"Source\") \
-             VALUES ($1::uuid,$2::timestamptz,$3,$4,$5::bigint,$6,$7,$8,false,$9::uuid,$10::uuid,$11,\
-                     $12,$13,$14,$15,$16,$17::jsonb,$18::timestamptz,$19,$20::timestamptz,$21)",
+              \"Metadata\",\"CreatedAt\",\"ApprovedByUserId\",\"ApprovedAt\",\"Source\",\
+              \"ReversedEntryId\",\"ReversalReason\") \
+             VALUES ($1::uuid,$2::timestamptz,$3,$4,$5::bigint,$6,$7,$8,$22::bool,$9::uuid,$10::uuid,$11,\
+                     $12,$13,$14,$15,$16,$17::jsonb,$18::timestamptz,$19,$20::timestamptz,$21,\
+                     $23::uuid,$24)",
             schema = self.schema
         );
         let metadata = entry
@@ -351,6 +353,8 @@ impl PostgresStore {
             .bind(entry.approved_at.map(|ts| ts.format_dotnet_o()))
             .bind(&entry.source)
             .bind(entry.reversed_entry_id.is_some())
+            .bind(entry.reversed_entry_id.map(|id| id.to_string()))
+            .bind(&entry.reversal_reason)
             .execute(&mut **tx)
             .await
             .map_err(map_write_error)?;

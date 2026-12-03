@@ -141,6 +141,6 @@ compatibility layer today.
 
 `MigratedS02PeriodLifecycleTests` ports lock/unlock persistence,
 create-missing-period-then-lock, and rejection of a backdated posting into a
-locked period. `MigratedTenantChainTests` ports the two-tenant chain proof using
-trusted bearer tokens: each tenant starts at sequence 1 with GENESIS, and both
-chains verify independently.
+locked period. `MigratedTenantChainTests` ports the two-tenant chain proof using trusted
+bearer tokens. `MigratedReversalBalanceTrialAuditTests` ports the S05 reversal
+tenancy, S18 aggregate/per-book balance, trial balance and S14 audit scenarios.
