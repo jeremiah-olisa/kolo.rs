@@ -460,7 +460,7 @@ switches its registration and changes no call site:
 | `ICreateAccountCommand` | `accounts.create_account` | `Account` |
 | `IUpdateAccountCommand` | `accounts.update_account` (+ reload) | `Account` |
 | `IPeriodService` | ensure / ensure_future / lock / unlock / is_locked | `Task` / `bool` |
-| `IClosePeriodCommand` | — (throws) | — |
+| `IClosePeriodCommand` | `closing.close_period` | `List<JournalEntry>` |
 
 Entities are rehydrated inside `Kolo.Ledger` (`internal` factories behind
 `InternalsVisibleTo`) so the returned `JournalEntry` keeps the persisted id,
@@ -526,10 +526,57 @@ sources back to back and requires 128 distinct ids.
 - periods ensure/lock/unlock/is-locked round-trip, and close-period throws
   `NotSupportedException` in both entry points.
 
-**Known gap:** `closing.close_period` locks the period and reports the lock
-state; it does not generate the closing journal entries that
-`IClosePeriodCommand` returns. Throwing was chosen over returning an empty list,
-which a caller would read as "nothing to close".
+`IClosePeriodCommand` and `IPeriodService.ClosePeriodAsync` are now adapted; see
+the closing-entry batch below.
 
 Single-command gate: **83 passed, 0 failed**. Rust workspace with a live
+Postgres: **170 passed, 0 failed**.
+
+## Closing-entry batch
+
+`closing.close_period` is now a generator, matching
+`Features/Closing/Commands/ClosePeriodCommand`:
+
+1. ensures the accounting period exists and locks it (so no ordinary posting can
+   land while the books are being closed);
+2. reads the month's trial balance for **one book**;
+3. for every non-system revenue account with a positive period balance, posts
+   `debit revenue / credit 3000`; for every expense account,
+   `debit 3000 / credit expense`;
+4. if the net `revenue - expense` is non-zero, posts the Income Summary to
+   Retained Earnings in the profit or loss direction;
+5. returns every entry it recorded.
+
+References, descriptions, source (`closing`) and entry date (the first of the
+month) match `JournalEntryNamingService` and `FinanceConstants`; the codes
+`3000`/`3100` are looked up by code and their absence fails with the C#
+message (`Income Summary account (3000) not found. Run ChartOfAccountsSeeder
+first.`).
+
+Two prerequisite fixes the generator exposed:
+
+- **Closing is exempt from the period lock.** Closing entries are dated inside
+  the month they close, so the store skips the lock check for
+  `source = "closing"`, exactly like C# `PeriodScope`'s
+  `closingEntryIsExempt`.
+- **The contra-normal refusal now applies to system accounts only.** C#
+  `BalanceGuard.CheckContraNormal` throws for a shared system account and merely
+  warns for a tenant's own account; the Rust guard was stricter than the oracle
+  and would have refused every closing revenue debit. The S27 port was corrected
+  to match: a system account without the opt-in is refused, a tenant account is
+  accepted as long as the ordinary non-negative guard passes.
+
+`RustClosingEntriesTests` (3 cases): April revenue 100 / expense 40 produces
+three balanced entries (references `close-2026-04-revenue-4000`,
+`close-2026-04-expense-5000`, `close-2026-04-income-summary`), zeroes revenue,
+expense and Income Summary, puts 60 in Retained Earnings, verifies every digest
+and the audit chain, and leaves April locked; re-closing May writes nothing; a
+closed month refuses a normal posting while another month still posts.
+
+Divergence from C#: C# *requires* an already-locked period and throws
+otherwise; Rust locks as part of the call. That is a superset of the client
+behaviour (the lock-first flow still works) but it is not byte-identical error
+behaviour for a client that deliberately closes an unlocked month.
+
+Single-command gate: **87 passed, 0 failed**. Rust workspace with a live
 Postgres: **170 passed, 0 failed**.

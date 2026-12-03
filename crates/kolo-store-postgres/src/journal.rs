@@ -154,7 +154,14 @@ impl PostgresStore {
                 .balance
                 .checked_add(net_change)?
                 .round_to(Money::DEFAULT_SCALE)?;
-            if !request.is_reversal && net_change.units() < 0 && !state.allow_contra_normal_posting
+            // C# `BalanceGuard.CheckContraNormal` refuses a contra-normal posting
+            // only for a shared system account; an ordinary account is warned
+            // about (no logger here) and accepted. Closing revenue/expense
+            // entries depend on that distinction.
+            if !request.is_reversal
+                && net_change.units() < 0
+                && !state.allow_contra_normal_posting
+                && state.is_system
             {
                 return Err(KoloError::Validation(format!(
                     "account {account_id} does not permit contra-normal posting"
@@ -257,6 +264,11 @@ impl PostgresStore {
                AND p.\"PeriodEnd\" >= $2::timestamptz LIMIT 1",
             schema = self.schema
         );
+        // Closing entries are dated inside the month they close, exactly like
+        // C# `FinanceConstants.SourceClosing`, so they must bypass the lock.
+        if request.source == "closing" {
+            return Ok(());
+        }
         let locked = sqlx::query_scalar::<_, i32>(sql.as_str())
             .bind(request.organisation_id.map(|id| id.to_string()))
             .bind(request.entry_date.format_dotnet_o())

@@ -30,7 +30,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 23 | R | `ReconcileBooksQuery` | `books.reconcile` | books | **built** |
 | 24 | W | `VerifyAuditChainCommand` | `audit.verify_chain` | audit | **built (read-only)** |
 | 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | **built (read-only)** |
-| 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | **built** |
+| 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | **built (generates closing entries)** |
 | 27 | W | `ExportService` | `reporting.export_csv` | reporting | **built (CSV neutralisation)** |
 
 Counts: 27 operations — 14 write, 13 read. **27/27 built.**
