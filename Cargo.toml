@@ -9,6 +9,7 @@ members = [
     "crates/kolo-archtests",
     "crates/kolo-conformance",
     "crates/kolo-jobs",
+    "crates/kolo-ffi",
 ]
 
 [workspace.package]

@@ -145,6 +145,7 @@ impl PostgresStore {
             description: request.description.clone(),
             previous_hash,
             source: request.source.clone(),
+            is_reversal: request.is_reversal,
             signature_version: SIGNATURE_VERSION.to_owned(),
             organisation_id: request.organisation_id,
             book_id: request.book_id,
@@ -153,8 +154,8 @@ impl PostgresStore {
             created_by_user_name: request.created_by_user_name.clone(),
             approved_by_user_id: request.approved_by_user_id.clone(),
             approved_at: request.approved_at.map(truncate_microseconds),
-            reversed_entry_id: None,
-            reversal_reason: None,
+            reversed_entry_id: request.reversed_entry_id,
+            reversal_reason: request.reversal_reason.clone(),
             correlation_id: request.correlation_id.clone(),
             request_ip: request.request_ip.clone(),
             user_agent: request.user_agent.clone(),
@@ -349,6 +350,7 @@ impl PostgresStore {
             .bind(&entry.approved_by_user_id)
             .bind(entry.approved_at.map(|ts| ts.format_dotnet_o()))
             .bind(&entry.source)
+            .bind(entry.reversed_entry_id.is_some())
             .execute(&mut **tx)
             .await
             .map_err(map_write_error)?;

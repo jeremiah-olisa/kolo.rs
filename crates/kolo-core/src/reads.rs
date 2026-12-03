@@ -327,6 +327,17 @@ impl JournalCursor {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrialBalanceRow {
+    pub account_id: LedgerId,
+    pub code: String,
+    pub name: String,
+    pub account_type: AccountType,
+    pub debit: Money,
+    pub credit: Money,
+    pub balance: Money,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JournalPage<T> {
     pub items: Vec<T>,
     pub total_count: usize,

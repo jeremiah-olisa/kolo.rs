@@ -68,6 +68,7 @@ fn entry(sequence: i64) -> JournalEntryV3 {
         description: "entry".into(),
         previous_hash: "GENESIS".into(),
         source: "API".into(),
+        is_reversal: false,
         signature_version: kolo_core::hash::SIGNATURE_VERSION.into(),
         organisation_id: None,
         book_id: LedgerId::ZERO,

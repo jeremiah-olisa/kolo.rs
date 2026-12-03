@@ -1,12 +1,12 @@
 use std::str::FromStr;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// UTC timestamp with nanosecond precision.
 ///
 /// PostgreSQL stores microseconds; .NET stores 100 ns ticks. Always quantise
 /// at the store boundary, never in the hash preimage formatter.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timestamp {
     pub unix_nanos: i128,
 }
@@ -126,6 +126,19 @@ impl Timestamp {
 
 fn parse_part(raw: &str, whole: &str) -> Result<u32, String> {
     u32::from_str(raw).map_err(|_| format!("invalid .NET \"O\" timestamp: {whole:?}"))
+}
+
+impl Serialize for Timestamp {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.format_dotnet_o())
+    }
+}
+
+impl<'de> Deserialize<'de> for Timestamp {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Self::parse_dotnet_o(&value).map_err(serde::de::Error::custom)
+    }
 }
 
 /// Howard Hinnant's civil_from_days, with Unix epoch at day 0.

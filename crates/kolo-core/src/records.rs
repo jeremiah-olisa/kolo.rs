@@ -202,6 +202,9 @@ pub struct JournalEntryV3 {
     pub description: String,
     pub previous_hash: String,
     pub source: String,
+    /// Persisted flag; the v3 preimage does not include it.
+    #[serde(default)]
+    pub is_reversal: bool,
     pub signature_version: String,
     #[serde(with = "serde_guid_opt")]
     pub organisation_id: Option<LedgerId>,
@@ -387,6 +390,7 @@ mod tests {
             description: "d".into(),
             previous_hash: "GENESIS".into(),
             source: "API".into(),
+            is_reversal: false,
             signature_version: "HMAC-SHA256-v3".into(),
             organisation_id: Some(id("00112233-4455-6677-8899-aabbccddeeff")),
             book_id: id("ffffffff-ffff-ffff-ffff-ffffffffffff"),

@@ -1,0 +1,78 @@
+use async_trait::async_trait;
+use kolo_core::action::{Action, ActionContext};
+use kolo_core::ports::{NewJournalEntry, NewJournalLine};
+use kolo_core::records::{JournalEntryV3, REALM_JOURNAL_POST};
+use kolo_core::{KoloError, LedgerId};
+
+use super::command::ReverseEntryCommand;
+use super::validator::validate_reason;
+
+#[async_trait]
+impl Action for ReverseEntryCommand {
+    type Output = JournalEntryV3;
+    const NAME: &'static str = "journal.reverse_entry";
+
+    async fn execute(self, ctx: &ActionContext) -> Result<Self::Output, KoloError> {
+        ctx.require(REALM_JOURNAL_POST)?;
+        validate_reason(&self.reason)?;
+        let reason = self.reason.trim();
+        let entry_id = LedgerId::parse_dotnet_str(&self.entry_id)
+            .map_err(|_| KoloError::Validation("invalid entry_id".to_owned()))?;
+
+        let original = ctx
+            .read_store()?
+            .get_journal_entry(ctx.tenant_id(), entry_id)
+            .await?
+            .ok_or_else(|| KoloError::NotFound(format!("journal entry {entry_id}")))?;
+        if original.is_reversal {
+            return Err(KoloError::Validation(
+                "a reversal entry cannot itself be reversed".to_owned(),
+            ));
+        }
+
+        let (key_id, key) = ctx.hash_keys.resolve(None)?;
+        let created_at = ctx.clock.now();
+        let reference = format!("REV-{}", original.reference);
+        let reference = reference.chars().take(255).collect::<String>();
+        let request = NewJournalEntry {
+            organisation_id: ctx.tenant_id(),
+            book_id: original.book_id,
+            reference,
+            description: format!("Reversal of {}", original.reference),
+            entry_date: created_at,
+            created_at,
+            source: "reversal".to_owned(),
+            created_by_user_id: ctx.principal.actor_id.to_string(),
+            created_by_user_name: None,
+            correlation_id: original.correlation_id.clone(),
+            request_ip: None,
+            user_agent: None,
+            metadata: None,
+            approved_by_user_id: None,
+            approved_at: None,
+            key_id,
+            is_reversal: true,
+            reversed_entry_id: Some(entry_id),
+            reversal_reason: Some(reason.to_owned()),
+            lines: original
+                .lines
+                .iter()
+                .map(|line| NewJournalLine {
+                    account_id: line.account_id,
+                    amount: line.amount,
+                    is_debit: !line.is_debit,
+                    currency: line.currency.clone(),
+                    description: Some(format!(
+                        "Reversal: {}",
+                        line.description.as_deref().unwrap_or("")
+                    )),
+                    metadata_json: None,
+                })
+                .collect(),
+        };
+
+        let entry = ctx.journal_store()?.record_entry(request, &key).await?;
+        ctx.record_audit(Self::NAME, "success").await?;
+        Ok(entry)
+    }
+}

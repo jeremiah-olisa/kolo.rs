@@ -1,5 +1,5 @@
-//! Reporting read features.
-
+pub mod get_entry_detail;
+pub mod get_trial_balance;
 pub mod list_journal_entries;
 
 #[cfg(test)]

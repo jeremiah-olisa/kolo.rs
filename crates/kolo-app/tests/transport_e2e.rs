@@ -64,6 +64,16 @@ async fn post_builder_to_record_entry_to_balance_over_http() {
 
     let response = app
         .clone()
+        .oneshot(json_request("/ops/journal.validate_entry", request.clone()))
+        .await
+        .expect("validate response");
+    assert_eq!(response.status(), StatusCode::OK);
+    let validated = body_json(response).await;
+    assert_eq!(validated["valid"], true);
+    assert_eq!(validated["lines"], 2);
+
+    let response = app
+        .clone()
         .oneshot(json_request("/ops/journal.record_entry", request))
         .await
         .expect("record_entry response");

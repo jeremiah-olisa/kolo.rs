@@ -275,6 +275,9 @@ fn posting(
         approved_by_user_id: None,
         approved_at: None,
         key_id: Some("dev-key".to_owned()),
+        is_reversal: false,
+        reversed_entry_id: None,
+        reversal_reason: None,
         lines: vec![
             NewJournalLine {
                 account_id: id(cash),

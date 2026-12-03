@@ -837,6 +837,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kolo-ffi"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "kolo-core",
+ "kolo-service",
+ "kolo-store-postgres",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "kolo-jobs"
 version = "0.1.0"
 dependencies = [

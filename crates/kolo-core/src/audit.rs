@@ -213,6 +213,7 @@ mod tests {
             description: "d".into(),
             previous_hash: previous_hash.into(),
             source: "API".into(),
+            is_reversal: false,
             signature_version: crate::hash::SIGNATURE_VERSION.into(),
             organisation_id: None,
             book_id: LedgerId::ZERO,

@@ -9,7 +9,7 @@ use kolo_core::ports::LedgerReadStore;
 use kolo_core::reads::{
     balance_from_snapshot, natural_balance, BalanceDelta, BalanceMode, BalanceQuery,
     BalanceReading, BalanceSnapshot, BalanceSource, JournalFilter, JournalPage, JournalPageRequest,
-    JournalSortField, SortDirection,
+    JournalSortField, SortDirection, TrialBalanceRow,
 };
 use kolo_core::records::{AccountType, JournalEntryV3, JournalLineV3};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
@@ -201,6 +201,77 @@ impl LedgerReadStore for PostgresStore {
         })
     }
 
+    async fn get_journal_entry(
+        &self,
+        organisation_id: Option<LedgerId>,
+        entry_id: LedgerId,
+    ) -> Result<Option<JournalEntryV3>, KoloError> {
+        let mut builder = QueryBuilder::<Postgres>::new(self.entry_select());
+        builder
+            .push(" AND e.\"OrganisationId\" IS NOT DISTINCT FROM ")
+            .push_bind(organisation_id.map(|id| id.to_string()))
+            .push("::uuid AND e.\"Id\" = ")
+            .push_bind(entry_id.to_string())
+            .push("::uuid");
+        let row = builder
+            .build()
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("get_journal_entry: {error}")))?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let id: String = row.get(0);
+        let mut lines = self.lines_by_entry(&[id]).await?;
+        let lines = lines.remove(&row.get::<String, _>(0)).unwrap_or_default();
+        entry_from_row(&row, lines).map(Some)
+    }
+
+    async fn trial_balance(
+        &self,
+        organisation_id: Option<LedgerId>,
+        book_id: Option<LedgerId>,
+    ) -> Result<Vec<TrialBalanceRow>, KoloError> {
+        let sql = format!(
+            "SELECT a.\"Id\"::text, a.\"Code\", a.\"Name\", a.\"Type\", \
+                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
+                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::text \
+             FROM {schema}.\"Accounts\" a \
+             LEFT JOIN {schema}.\"JournalLines\" l ON l.\"AccountId\" = a.\"Id\" \
+             LEFT JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
+                    AND e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+                    AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
+             WHERE (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
+             GROUP BY a.\"Id\", a.\"Code\", a.\"Name\", a.\"Type\" \
+             ORDER BY a.\"Code\"",
+            schema = self.schema
+        );
+        let rows = sqlx::query(sql.as_str())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .bind(book_id.map(|id| id.to_string()))
+            .fetch_all(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("trial_balance: {error}")))?;
+        rows.into_iter()
+            .map(|row| {
+                let account_type = account_type_from_text(&row.get::<String, _>(3))
+                    .ok_or_else(|| KoloError::Store("unknown account type".to_owned()))?;
+                let debit = Money::parse(row.get::<String, _>(4).as_str())?;
+                let credit = Money::parse(row.get::<String, _>(5).as_str())?;
+                let net = debit.checked_sub(credit)?;
+                Ok(TrialBalanceRow {
+                    account_id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
+                    code: row.get(1),
+                    name: row.get(2),
+                    account_type,
+                    debit,
+                    credit,
+                    balance: natural_balance(account_type, net)?,
+                })
+            })
+            .collect()
+    }
+
     async fn upsert_balance_snapshot(&self, snapshot: BalanceSnapshot) -> Result<(), KoloError> {
         let sql = format!(
             "INSERT INTO {schema}.\"BalanceSnapshots\" \
@@ -326,7 +397,7 @@ impl PostgresStore {
              e.\"ReversedEntryId\"::text, \
              e.\"ReversalReason\", e.\"CorrelationId\", e.\"RequestIp\", e.\"UserAgent\", \
              (extract(epoch from e.\"EntryDate\")*1000000)::bigint, \
-             (extract(epoch from e.\"CreatedAt\")*1000000)::bigint, e.\"Metadata\"::text, e.\"Hash\" \
+             (extract(epoch from e.\"CreatedAt\")*1000000)::bigint, e.\"Metadata\"::text, e.\"Hash\", e.\"IsReversal\" \
              FROM {schema}.\"JournalEntries\" e WHERE 1=1",
             schema = self.schema
         )
@@ -609,6 +680,7 @@ pub(crate) fn entry_from_row(
         description: row.get(3),
         previous_hash: row.get(4),
         source: row.get(5),
+        is_reversal: row.get(23),
         signature_version: row.get(6),
         organisation_id: parse_optional_id(row.get(7))?,
         book_id: parse_ledger_id(row.get::<String, _>(8).as_str())?,

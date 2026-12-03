@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use crate::audit::AuditReport;
 use crate::domain::{ids::LedgerId, money::Money, time::Timestamp};
 use crate::reads::{
-    BalanceQuery, BalanceReading, BalanceSnapshot, JournalPage, JournalPageRequest,
+    BalanceQuery, BalanceReading, BalanceSnapshot, JournalPage, JournalPageRequest, TrialBalanceRow,
 };
 use crate::records::{Account, AuditEvent, JournalEntryV3, NewAccount, Principal};
 use crate::KoloError;
@@ -114,6 +114,9 @@ pub struct NewJournalEntry {
     pub approved_at: Option<Timestamp>,
     pub key_id: Option<String>,
     pub lines: Vec<NewJournalLine>,
+    pub is_reversal: bool,
+    pub reversed_entry_id: Option<LedgerId>,
+    pub reversal_reason: Option<String>,
 }
 
 /// Write-side journal port. `record_entry` must be atomic: sequence
@@ -229,6 +232,24 @@ pub trait LedgerReadStore: Send + Sync {
     /// Upsert an immutable prefix. Snapshots are derived data: callers may
     /// discard a drifted row, never rewrite ledger history.
     async fn upsert_balance_snapshot(&self, snapshot: BalanceSnapshot) -> Result<(), KoloError>;
+
+    /// Load one entry with its lines.
+    async fn get_journal_entry(
+        &self,
+        _organisation_id: Option<LedgerId>,
+        _entry_id: LedgerId,
+    ) -> Result<Option<JournalEntryV3>, KoloError> {
+        Ok(None)
+    }
+
+    /// Trial balance per account for a tenant, optionally scoped to a book.
+    async fn trial_balance(
+        &self,
+        _organisation_id: Option<LedgerId>,
+        _book_id: Option<LedgerId>,
+    ) -> Result<Vec<TrialBalanceRow>, KoloError> {
+        Ok(Vec::new())
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]

@@ -218,6 +218,7 @@ mod tests {
             description: "v3 test".into(),
             previous_hash: GENESIS_HASH.into(),
             source: "API".into(),
+            is_reversal: false,
             signature_version: SIGNATURE_VERSION.into(),
             organisation_id: Some(guid("11111111-2222-3333-4444-555555555555")),
             book_id: guid("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),

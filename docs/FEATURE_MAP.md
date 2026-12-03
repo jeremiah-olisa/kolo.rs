@@ -12,13 +12,13 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 5 | R | `GetBalanceQuery` | `accounts.get_balance` | accounts | **built (authoritative + snapshot)** |
 | 6 | R | `GetBookBalanceQuery` | `accounts.get_book_balance` | accounts | Day 3 |
 | 7 | W | `RecordEntryCommand` | `journal.record_entry` | journal_entries | **built (atomic write path)** |
-| 8 | W | `ReverseEntryCommand` | `journal.reverse_entry` | journal_entries | Day 4 |
-| 9 | W | `ValidateEntryCommand` | `journal.validate_entry` | journal_entries | Day 3 |
+| 8 | W | `ReverseEntryCommand` | `journal.reverse_entry` | journal_entries | **built** |
+| 9 | W | `ValidateEntryCommand` | `journal.validate_entry` | journal_entries | **built** |
 | 10 | R | `GetNextSequenceNumberQuery` | `journal.next_sequence_number` | journal_entries | Day 3 |
 | 11 | R | `JournalEntryReferenceQuery` | `journal.entry_reference` | journal_entries | Day 3 |
 | 12 | R | `GetGeneralLedgerQuery` | `reporting.general_ledger` | reporting | Day 4 |
-| 13 | R | `GetJournalEntryDetailQuery` | `reporting.journal_entry_detail` | reporting | Day 4 |
-| 14 | R | `GetTrialBalanceQuery` | `reporting.trial_balance` | reporting | Day 4 |
+| 13 | R | `GetJournalEntryDetailQuery` | `reporting.journal_entry_detail` | reporting | **built** |
+| 14 | R | `GetTrialBalanceQuery` | `reporting.trial_balance` | reporting | **built** |
 | 15 | R | `ListJournalEntriesQuery` | `reporting.list_journal_entries` | reporting | **built (filtered keyset)** |
 | 16 | W | `EnsureFuturePeriodsExistCommand` | `periods.ensure_future` | periods | **built** |
 | 17 | W | `EnsurePeriodExistsCommand` | `periods.ensure` | periods | Day 5 |
@@ -32,7 +32,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | **built (read-only)** |
 | 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | **built** |
 
-Counts: 26 operations — 13 write, 13 read. **8 built** (`create_account`, `get_balance`, `list_journal_entries`, `record_entry`, `verify_chain`, `verify_integrity`, `periods.ensure_future`, `closing.close_period`).
+Counts: 26 operations — 13 write, 13 read. **12 built** (accounts create/balance, journal record/reverse/validate, reporting list/detail/trial-balance, audit chain/integrity, periods ensure/future and close).
 
 ## Module rule
 
@@ -116,3 +116,10 @@ flag inside its `SERIALIZABLE` transaction and rejects a locked period.
 The `period_rollover` job calls `periods.ensure_future`; `close_period` calls
 `closing.close_period` with `{year, month}`. The `outbound_webhook` job POSTs
 the job body to the supplied URL and retries on non-2xx.
+
+## C ABI shim
+
+`crates/kolo-ffi` exports `kolo_init`, `kolo_call(op, json)` and `kolo_free`.
+It builds the same dispatcher/context as the HTTP door and never exposes SQL or
+store handles. The C# test project loads it with `DllImport` and exercises
+create -> record -> balance; see `RustFfiInteropTests.cs`.

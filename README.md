@@ -9,10 +9,9 @@ providers/transports.
 This is an **early port**, not a parity-complete ledger. The Day-1 hash gate is
 green; the write path is still intentionally incomplete.
 
-- `accounts.create_account`, `accounts.get_balance`,
-  `reporting.list_journal_entries`, `journal.record_entry`,
-  `audit.verify_chain`, `audit.verify_integrity`, `periods.ensure_future` and
-  `closing.close_period` are implemented.
+- 12 operations are implemented: accounts create/balance, journal
+  record/reverse/validate, reporting list/detail/trial-balance, audit
+  chain/integrity, and periods ensure/close.
 - `record_entry` allocates the per-tenant sequence, computes mandatory
   before/after balances, links the v3 hash chain and inserts atomically.
 - The Postgres schema in `migrations/postgres/0001_init.sql` is generated from
@@ -39,6 +38,7 @@ crates/kolo-store-postgres/    KoloStore provider, SQL, append-only triggers
 crates/kolo-server/            axum door; routes call the dispatcher only
 crates/kolo-app/               binary composition root (store + server + dispatcher)
 crates/kolo-jobs/              Postgres outbox + durable worker (no ledger writes)
+crates/kolo-ffi/               C ABI shim: kolo_init / kolo_call / kolo_free
 crates/kolo-archtests/         source-level architecture rules A1–A13
 crates/kolo-conformance/       differential corpus runner
 migrations/postgres/           Day-2 schema scaffold

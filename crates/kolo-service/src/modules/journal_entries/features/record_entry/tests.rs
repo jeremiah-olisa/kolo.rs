@@ -66,6 +66,7 @@ impl JournalStore for MockJournals {
             description: request.description,
             previous_hash: "GENESIS".into(),
             source: request.source,
+            is_reversal: request.is_reversal,
             signature_version: kolo_core::hash::SIGNATURE_VERSION.into(),
             organisation_id: request.organisation_id,
             book_id: request.book_id,

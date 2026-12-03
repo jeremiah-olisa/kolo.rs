@@ -37,6 +37,9 @@ impl Action for RecordEntryCommand {
             approved_by_user_id: self.approved_by_user_id,
             approved_at: validated.approved_at,
             key_id,
+            is_reversal: false,
+            reversed_entry_id: None,
+            reversal_reason: None,
             lines: validated
                 .lines
                 .into_iter()
