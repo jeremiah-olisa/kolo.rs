@@ -369,3 +369,74 @@ existence test.
 
 Single-command gate: **73 passed, 0 failed**. Rust workspace with a live
 Postgres: **169 passed, 0 failed**.
+
+## Decision record: what "backward compatible" means
+
+**Status: awaiting the package owner's confirmation.** Everything below is
+measured evidence; the choice itself is a product decision, not a technical one.
+
+### The two things that are currently true
+
+1. **Consumers do not use `FinanceDbContext`.** It is the library's internal
+   persistence. A consumer calls `IRecordEntryCommand`, `IGetBalanceQuery`,
+   `IGetTrialBalanceQuery`, `ILockPeriodCommand` and reads the DTOs.
+2. **The tests do use it.** 43 of 96 files under `tests/Kolo.Ledger.Tests`
+   construct a `FinanceDbContext` to arrange or assert state.
+
+So "the EF suite runs unchanged" and "existing clients run unchanged" are
+different requirements. Only the first needs an EF Core provider.
+
+### Measured EF surface in those 43 files
+
+```
+Add/AddRange/Remove        154
+SaveChanges(Async)          85
+Single/SingleOrDefault      52
+CountAsync                  34
+AsNoTracking                38
+ToListAsync                 14
+BeginTransaction/CurrentTx  10
+Include                      5
+ChangeTracker               37
+GroupBy / FromSql            0
+```
+
+### Option A — EF Core provider over the dispatcher
+
+An EF provider is not a thin adapter: it must translate LINQ expression trees
+(`db.Accounts.Where(a => a.OrganisationId == org)`,
+`JournalEntries.Include(e => e.Lines).SingleAsync(e => e.Id == id)`) and
+materialise change-tracked entities, then map `SaveChanges` back onto write
+operations. The dispatcher is intent-level (27 operations, no row queries
+beyond balance/report/entry-by-id), so this also requires adding row-level read
+operations to Rust for every entity the tests query. Cost: a new query
+subsystem in Rust plus an EF provider, duplicating the repository surface.
+Benefit: the 43 files run byte-for-byte unchanged, but no *consumer* gains
+anything, because consumers never referenced `FinanceDbContext`.
+
+### Option B — repository + DTO parity (current state)
+
+`RustLedgerRepositories` covers every operation and returns the existing DTO
+types. All behaviour-level classes reachable through it are ported and green
+(S01, S02, S04–S08, S10–S12, S13, S16–S19, S21–S25, S27, S28, plus the
+concurrency/chain/race/migration-shape integrations). Cost: the 43 test files
+are rewritten once against the repository (they are the C# oracle, not shipped
+code). Benefit: one persistence path, no ORM to maintain — which matches the
+stated "we will not maintain C#".
+
+### Option C — original command/query interfaces over Rust
+
+Implement `IRecordEntryCommand`, `IGetBalanceQuery`, `IGetTrialBalanceQuery`,
+`ILockPeriodCommand`, … over `call(op, json)` and register them behind the
+existing `AddKoloLedger`-style entry point. Consumer code then compiles and runs
+unchanged, and only the 43 DB-touching test files still need rewriting. Cost:
+about one adapter class per public interface (~20), no EF, no Rust query
+language. Benefit: the strongest defensible reading of "existing C# clients keep
+working".
+
+### Recommendation
+
+Option C, with Option B's repository as its implementation detail: it delivers
+the compatibility claim consumers actually depend on, without an EF provider
+that no consumer uses. Option A only makes sense if "the EF test suite must run
+unmodified" is a contractual acceptance test.
