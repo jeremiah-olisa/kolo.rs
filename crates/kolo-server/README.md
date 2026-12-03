@@ -171,24 +171,41 @@ crates/kolo-server/
 ├── Cargo.toml          # axum, jsonwebtoken, kolo-core, kolo-service
 ├── README.md           # this file
 └── src/
-    └── lib.rs          # router, auth, error mapping, health, tests
+    ├── lib.rs          # crate docs, modules, public re-exports
+    ├── app_state.rs    # AppState: ledger plus optional auth
+    ├── auth_config.rs  # AuthConfig: HS256 decode and claims → principal
+    ├── claims.rs       # Claims wire shape
+    ├── api_error.rs    # ApiError and KoloError → HTTP mapping
+    ├── router.rs       # router, router_with_auth, build_context, run_operation
+    ├── health.rs       # GET /health
+    ├── constants.rs    # headers, routes, statuses, claim names
+    └── tests.rs        # unit tests
 ```
+
+### Structure conventions
+
+- One top-level type per file; `lib.rs` is a facade (A14).
+- Routes, headers, status and claim strings live in `constants.rs` (A16), and
+  every function stays at 30 AST statements or fewer (A18).
+- Unit tests live in `src/tests.rs`, not inline (A17). The crate reads no
+  environment (A15); composition belongs to `kolo-app`.
 
 ## Key types and entry points
 
 | Type or symbol | File | Responsibility |
 |---|---|---|
-| `router(Arc<Ledger>)` | `src/lib.rs` | Router with no bearer auth; one fixed principal. |
-| `router_with_auth(Arc<Ledger>, Option<Arc<AuthConfig>>)` | `src/lib.rs` | Router that resolves a principal per request when auth is set. |
-| `build_context(...)` | `src/lib.rs` | Assembles `ActionContext` with `SystemClock` and `MonotonicIdSource`; leaves optional ports unset. |
-| `AuthConfig` / `AuthConfig::hs256` | `src/lib.rs` | HS256 decoder and expiry validation; reusable by `kolo-ffi`. |
-| `AuthConfig::principal_from_token` / `principal` | `src/lib.rs` | Claims → `Principal`; the latter reads the `Authorization` header. |
-| `Claims` | `src/lib.rs` | `sub`, `org`, `permissions` (default empty), `exp`. |
-| `AppState` | `src/lib.rs` | Cloned router state: ledger plus optional auth. |
-| `ApiError` | `src/lib.rs` | The only `KoloError` → HTTP response conversion, plus the 401 helper. |
-| `error_status`, `error_body`, `public_error_message` | `src/lib.rs` | Exhaustive status table, stable code, and internal-detail redaction. |
-| `health`, `health_body` | `src/lib.rs` | Builds the health JSON from config and registry only. |
-| `run_operation` | `src/lib.rs` | Principal selection, dispatch, error mapping. |
+| `router(Arc<Ledger>)` | `src/router.rs` | Router with no bearer auth; one fixed principal. |
+| `router_with_auth(Arc<Ledger>, Option<Arc<AuthConfig>>)` | `src/router.rs` | Router that resolves a principal per request when auth is set. |
+| `build_context(...)` | `src/router.rs` | Assembles `ActionContext` with `SystemClock` and `MonotonicIdSource`; leaves optional ports unset. |
+| `AuthConfig` / `AuthConfig::hs256` | `src/auth_config.rs` | HS256 decoder and expiry validation; reusable by `kolo-ffi`. |
+| `AuthConfig::principal_from_token` / `principal` | `src/auth_config.rs` | Claims → `Principal`; the latter reads the `Authorization` header. |
+| `Claims` | `src/claims.rs` | `sub`, `org`, `permissions` (default empty), `exp`. |
+| `AppState` | `src/app_state.rs` | Cloned router state: ledger plus optional auth. |
+| `ApiError` | `src/api_error.rs` | The only `KoloError` → HTTP response conversion, plus the 401 helper. |
+| `error_status`, `error_body`, `public_error_message` | `src/api_error.rs` | Exhaustive status table, stable code, and internal-detail redaction. |
+| `health`, `health_body` | `src/health.rs` | Builds the health JSON from config and registry only. |
+| `run_operation` | `src/router.rs` | Principal selection, dispatch, error mapping. |
+| `CLAIM_SUB`, `CLAIM_ORG`, `CLAIM_PERMISSIONS`, `CLAIM_EXP` | `src/constants.rs` | Public names of the bearer-token claims. |
 
 ## Conventions and invariants
 
@@ -245,7 +262,7 @@ is set; the bind address remains whatever `KOLO_BIND` says. See
 - [`kolo-core`](../kolo-core/README.md) — `Principal`, `ActionContext`, ports, `KoloError`.
 - [`kolo-app`](../kolo-app/README.md) — the binary that wires and serves this router.
 - [`kolo-ffi`](../kolo-ffi/README.md) — reuses `AuthConfig` for `kolo_call_as`.
-- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — rules A1–A13 and the layer diagram.
+- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — rules A1–A18 and the layer diagram.
 - [`docs/JOBS-AND-V2.md`](../../docs/JOBS-AND-V2.md) — trusted tenant resolution and transport proof.
 - [`docs/FEATURE_MAP.md`](../../docs/FEATURE_MAP.md) — the operation names accepted by `/ops`.
 - [`../../README.md`](../../README.md) — workspace overview.

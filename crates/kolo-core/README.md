@@ -119,32 +119,138 @@ kolo-ffi ────────────┘
 This crate has no executable runtime loop: it supplies the traits and pure
 functions, while `kolo-service` executes actions and a store crate supplies the
 ports. The only concrete "runtime" pieces here are the small adapters in
-`ports.rs` (`SystemClock`, `FixedClock`, `MonotonicIdSource`, `FixedIdSource`,
-`StaticAuthz`, `NoopAuditSink`, `RecordingAuditSink`, `StaticHashKeyProvider`,
-`MapHashKeyProvider`).
+`src/ports/` (one file each: `SystemClock`, `FixedClock`, `MonotonicIdSource`,
+`FixedIdSource`, `StaticAuthz`, `NoopAuditSink`, `RecordingAuditSink`,
+`StaticHashKeyProvider`, `MapHashKeyProvider`).
 
 ## Folder structure
 
 ```text
 crates/kolo-core/
-├── Cargo.toml              external dependencies only; no workspace crate deps
+├── Cargo.toml                  external dependencies only; no workspace crate deps
 └── src/
-    ├── lib.rs              public module tree, re-exports and MAX_PAGE_SIZE
-    ├── action.rs           Action/ActionContext/Handler traits and JSON adapter
-    ├── audit.rs            pure chain, hash and balance verification
-    ├── config.rs           LedgerConfig and LedgerFeatures runtime flags
-    ├── error.rs            KoloError variants, stable codes and redaction
-    ├── ports.rs            storage/read/audit/period/clock/id/authz/key traits
-    ├── reads.rs            balance modes, filters, keyset cursors, read rows
-    ├── records.rs          Principal, Account, JournalEntryV3/LineV3, balance audit
+    ├── lib.rs                  module tree and public re-exports only
+    ├── constants.rs            MAX_PAGE_SIZE, DEFAULT_SCHEMA, REALM_* permissions
+    ├── keys.rs                 DEV_KEY_ID and DEV_HASH_KEY development material
+    ├── error.rs                KoloError variants, stable codes and redaction
+    ├── error/
+    │   └── tests.rs
+    ├── action/
+    │   ├── mod.rs              re-export facade
+    │   ├── action_trait.rs     Action
+    │   ├── action_context.rs   ActionContext dependency bundle
+    │   ├── action_handler.rs   ActionHandler dispatcher adapter
+    │   └── handler.rs          object-safe Handler
+    ├── audit/
+    │   ├── mod.rs              re-export facade
+    │   ├── audit_failure.rs
+    │   ├── audit_failure_kind.rs
+    │   ├── audit_report.rs
+    │   ├── failures_by_sequence.rs
+    │   ├── ordered.rs
+    │   ├── verify_chain.rs
+    │   ├── verify_integrity.rs
+    │   ├── verify_integrity_with.rs
+    │   └── tests.rs
+    ├── config/
+    │   ├── mod.rs              re-export facade
+    │   ├── ledger_config.rs    LedgerConfig
+    │   └── ledger_features.rs  LedgerFeatures runtime flags
     ├── domain/
-    │   ├── mod.rs          domain module declarations
-    │   ├── ids.rs          128-bit LedgerId with .NET Guid field ordering
-    │   ├── money.rs        i128 fixed-point Money and F8 rendering
-    │   └── time.rs         UTC Timestamp and .NET "O" formatting
-    └── hash/
-        └── mod.rs          the only v3 preimage/HMAC implementation
+    │   ├── mod.rs
+    │   ├── ids.rs              128-bit LedgerId with .NET Guid ordering
+    │   ├── ids/
+    │   │   └── tests.rs
+    │   ├── money.rs            i128 fixed-point Money and F8 rendering
+    │   ├── money/
+    │   │   └── tests.rs        rounding, F8 vectors and rusty-money parity
+    │   ├── time.rs             UTC Timestamp and .NET "O" formatting
+    │   └── time/
+    │       └── tests.rs
+    ├── hash/
+    │   ├── mod.rs              the only v3 preimage/HMAC implementation
+    │   └── tests.rs
+    ├── ports/
+    │   ├── mod.rs              re-export facade
+    │   ├── actor.rs
+    │   ├── audit_sink.rs
+    │   ├── authz.rs
+    │   ├── clock.rs
+    │   ├── fixed_clock.rs
+    │   ├── fixed_id_source.rs
+    │   ├── hash_key_provider.rs
+    │   ├── id_source.rs
+    │   ├── journal_store.rs
+    │   ├── kolo_store.rs
+    │   ├── ledger_audit_store.rs
+    │   ├── ledger_read_store.rs
+    │   ├── map_hash_key_provider.rs
+    │   ├── monotonic_id_source.rs
+    │   ├── new_journal_entry.rs
+    │   ├── new_journal_line.rs
+    │   ├── noop_audit_sink.rs
+    │   ├── period_store.rs
+    │   ├── recording_audit_sink.rs
+    │   ├── static_authz.rs
+    │   ├── static_hash_key_provider.rs
+    │   ├── system_clock.rs
+    │   └── tests.rs
+    ├── reads/
+    │   ├── mod.rs              re-export facade
+    │   ├── account_row.rs
+    │   ├── balance_delta.rs
+    │   ├── balance_from_snapshot.rs
+    │   ├── balance_mode.rs
+    │   ├── balance_query.rs
+    │   ├── balance_reading.rs
+    │   ├── balance_snapshot.rs
+    │   ├── balance_source.rs
+    │   ├── book_row.rs
+    │   ├── default_page_size.rs
+    │   ├── general_ledger_row.rs
+    │   ├── journal_cursor.rs
+    │   ├── journal_entry_reference_info.rs
+    │   ├── journal_filter.rs
+    │   ├── journal_page.rs
+    │   ├── journal_page_request.rs
+    │   ├── journal_sort_field.rs
+    │   ├── natural_balance.rs
+    │   ├── reconciliation_difference.rs
+    │   ├── reconciliation_report.rs
+    │   ├── sort_direction.rs
+    │   ├── trial_balance_row.rs
+    │   └── tests.rs
+    └── records/
+        ├── mod.rs              re-export facade
+        ├── account.rs
+        ├── account_type.rs
+        ├── audit_event.rs
+        ├── balance_drift.rs
+        ├── balance_recompute_report.rs
+        ├── compare_money_value.rs
+        ├── journal_entry_v3.rs
+        ├── journal_line_v3.rs
+        ├── new_account.rs
+        ├── principal.rs
+        ├── recompute_entry_balances.rs
+        ├── serde_guid.rs
+        ├── serde_guid_opt.rs
+        ├── serde_timestamp.rs
+        ├── serde_timestamp_opt.rs
+        └── tests.rs
 ```
+
+### Structure conventions
+
+- One top-level type per file. Directories such as `action/`, `audit/`,
+  `config/`, `domain/`, `ports/`, `reads/` and `records/` use `mod.rs` only as
+  a re-export facade; A14 enforces this.
+- Unit tests live next to their module in `tests.rs` (`domain/money/tests.rs`,
+  `audit/tests.rs`) and are declared with `#[cfg(test)] mod tests;`, never
+  inline. A17 enforces this.
+- Literal configuration is centralised: page limits, schema and permission
+  names in `constants.rs`; development key material in `keys.rs`. A16 enforces
+  this.
 
 ## Key types and entry points
 
@@ -153,20 +259,23 @@ crates/kolo-core/
 | `Money` | `src/domain/money.rs` | Fixed-point `i128` value with explicit scale, banker's `round_to`, half-away-from-zero `format_f8`, decimal-string serde. |
 | `Timestamp` | `src/domain/time.rs` | UTC nanoseconds, .NET `"O"` parse/format, .NET tick conversion, `month_start_utc`. |
 | `LedgerId` | `src/domain/ids.rs` | 16-byte GUID with .NET `Guid.CompareTo` field ordering and canonical lowercase string form. |
-| `JournalEntryV3`, `JournalLineV3` | `src/records.rs` | The record shape consumed by the v3 preimage; line balances are mandatory. |
-| `Principal` | `src/records.rs` | Trusted actor, organisation and permissions; never populated from a request DTO. |
-| `Account`, `NewAccount`, `AccountType` | `src/records.rs` | Chart-of-accounts row/input types and the five account classes. |
-| `Action`, `ActionContext`, `Handler`, `ActionHandler` | `src/action.rs` | Typed use case, explicit dependency bundle, object-safe dispatcher boundary. |
-| `KoloStore`, `JournalStore`, `LedgerReadStore`, `LedgerAuditStore`, `PeriodStore` | `src/ports.rs` | Persistence, atomic journal append, read, audit and period/book contracts. |
-| `Clock`, `IdSource`, `Authz`, `AuditSink`, `HashKeyProvider` | `src/ports.rs` | Time, identity, permission, audit and HMAC-key ports plus reference adapters. |
+| `JournalEntryV3` | `src/records/journal_entry_v3.rs` | Header of the record shape consumed by the v3 preimage. |
+| `JournalLineV3` | `src/records/journal_line_v3.rs` | Line shape consumed by the v3 preimage; line balances are mandatory. |
+| `Principal` | `src/records/principal.rs` | Trusted actor, organisation and permissions; never populated from a request DTO. |
+| `Account`, `NewAccount`, `AccountType` | `src/records/account.rs`, `src/records/new_account.rs`, `src/records/account_type.rs` | Chart-of-accounts row/input types and the five account classes. |
+| `Action`, `ActionContext`, `Handler`, `ActionHandler` | `src/action/action_trait.rs`, `src/action/action_context.rs`, `src/action/handler.rs`, `src/action/action_handler.rs` | Typed use case, explicit dependency bundle, object-safe dispatcher boundary. |
+| `KoloStore`, `JournalStore`, `LedgerReadStore`, `LedgerAuditStore`, `PeriodStore` | `src/ports/kolo_store.rs`, `src/ports/journal_store.rs`, `src/ports/ledger_read_store.rs`, `src/ports/ledger_audit_store.rs`, `src/ports/period_store.rs` | Persistence, atomic journal append, read, audit and period/book contracts. |
+| `Clock`, `IdSource`, `Authz`, `AuditSink`, `HashKeyProvider` | `src/ports/clock.rs`, `src/ports/id_source.rs`, `src/ports/authz.rs`, `src/ports/audit_sink.rs`, `src/ports/hash_key_provider.rs` | Time, identity, permission, audit and HMAC-key ports plus reference adapters. |
 | `build_v3_preimage`, `compute_entry_hash_v3`, `compute_v3_hex`, `GENESIS_HASH` | `src/hash/mod.rs` | The single 22-part v3 preimage and HMAC-SHA256 implementation. |
-| `verify_chain`, `verify_integrity`, `AuditReport`, `AuditFailureKind` | `src/audit.rs` | Pure verification of sequence, `previous_hash`, stored hash and balance drift; never repairs. |
-| `BalanceQuery`, `BalanceReading`, `BalanceMode`, `JournalPageRequest`, `JournalFilter`, `JournalCursor` | `src/reads.rs` | Read contracts, keyset pagination and C#-compatible cursor shape. |
-| `balance_from_snapshot`, `natural_balance` | `src/reads.rs` | Pure snapshot+delta arithmetic and debit-positive to natural-balance conversion. |
-| `LedgerConfig`, `LedgerFeatures` | `src/config.rs` | Startup validation and runtime opt-out flags (all default on). |
+| `verify_chain`, `verify_integrity`, `AuditReport`, `AuditFailureKind` | `src/audit/verify_chain.rs`, `src/audit/verify_integrity.rs`, `src/audit/audit_report.rs`, `src/audit/audit_failure_kind.rs` | Pure verification of sequence, `previous_hash`, stored hash and balance drift; never repairs. |
+| `BalanceQuery`, `BalanceReading`, `BalanceMode`, `JournalPageRequest`, `JournalFilter`, `JournalCursor` | `src/reads/balance_query.rs`, `src/reads/balance_reading.rs`, `src/reads/balance_mode.rs`, `src/reads/journal_page_request.rs`, `src/reads/journal_filter.rs`, `src/reads/journal_cursor.rs` | Read contracts, keyset pagination and C#-compatible cursor shape. |
+| `balance_from_snapshot`, `natural_balance` | `src/reads/balance_from_snapshot.rs`, `src/reads/natural_balance.rs` | Pure snapshot+delta arithmetic and debit-positive to natural-balance conversion. |
+| `LedgerConfig`, `LedgerFeatures` | `src/config/ledger_config.rs`, `src/config/ledger_features.rs` | Startup validation and runtime opt-out flags (all default on). |
 | `KoloError` | `src/error.rs` | Stable error variants/codes and identifier redaction. |
-| `MAX_PAGE_SIZE` | `src/lib.rs` | Hard list-read cap of 100; deployments may lower it, never raise it. |
-| `recompute_entry_balances` | `src/records.rs` | Reports stored balance drift; does not write a repair. |
+| `MAX_PAGE_SIZE` | `src/constants.rs` | Hard list-read cap of 100; deployments may lower it, never raise it. |
+| `DEFAULT_SCHEMA`, `DEFAULT_APPROVER_PERMISSION`, `REALM_*` | `src/constants.rs` | Default schema/approver and the `finance.*` permission names. |
+| `DEV_KEY_ID`, `DEV_HASH_KEY` | `src/keys.rs` | Development-only key id and deterministic key bytes. |
+| `recompute_entry_balances` | `src/records/recompute_entry_balances.rs` | Reports stored balance drift; does not write a repair. |
 
 ## Conventions and invariants
 
@@ -183,17 +292,21 @@ crates/kolo-core/
   `previous_hash`/`signature_version`. `build_v3_preimage` is public for
   verification/diagnostics, not for callers to assemble hashes elsewhere.
 - **A10 — tenancy.** Tenant scope lives in `Principal`/`ActionContext`, never in
-  a request command DTO. `records.rs` repeats this rule for `Account` and
-  `NewAccount`.
+  a request command DTO. `records/account.rs` and `records/new_account.rs` repeat
+  this rule for `Account` and `NewAccount`.
 - **A11 — no ambient identity.** Pass `ActionContext` explicitly. Do not add
   thread-locals, `static mut`, or process-wide `OnceCell`/`OnceLock` holding a
   principal, tenant or pool.
 - **A13 — feature flags.** `LedgerFeatures` flags default on and may only
   disable non-invariants. `LedgerConfig::validate` refuses an empty schema, a
   zero page size, and multi-tenant permission bypass without delegated authz.
-  A13 checks the `Default` values in `config.rs`.
-- Rules A1–A5, A7 and A12 target the service/module layout and are not
-  separately enforced against core.
+  A13 checks the `Default` values in `config/ledger_features.rs`.
+- **A14–A18 — source shape.** One top-level type per file (A14), all env reads
+  in `env.rs` (A15), literals in `constants.rs`/`keys.rs` (A16), tests in
+  `tests.rs` (A17) and every function at 30 statements or fewer (A18). Core has
+  no env reader; it owns `constants.rs` and `keys.rs`.
+- Rules A1–A5 and A7 target the service/module layout and are not separately
+  enforced against core.
 
 Additional rules a contributor must keep:
 
@@ -210,8 +323,8 @@ Additional rules a contributor must keep:
   even), matching `Math.Round(..., ToEven)`. `Money::format_f8` rounds half
   away from zero, matching `decimal.ToString("F8")`. Do not swap them.
 - **Known gap: id source.** `MonotonicIdSource` is a process-local monotonic
-  scaffold, not UUIDv7; `ports.rs` says so explicitly. Hosts may supply another
-  `IdSource`.
+  scaffold, not UUIDv7; `ports/monotonic_id_source.rs` says so explicitly. Hosts
+  may supply another `IdSource`.
 - **Known gap: digit cap.** `Money::MAX_TOTAL_DIGITS = 20` is declared and
   documented, but `Money::parse` currently enforces only `scale <= 18` and the
   `i128` range; the 20-total-digit cap is not checked there.
@@ -228,7 +341,8 @@ cargo test -p kolo-core
 
 # The known-answer v3 vector and the money/time rules
 cargo test -p kolo-core known_answer_hmac_vector_matches_independent_python_hmac
-cargo test -p kolo-core money::tests
+cargo test -p kolo-core domain::money::tests
+cargo test -p kolo-core domain::money::tests::rusty_money
 cargo test -p kolo-core domain::time::tests
 
 # Workspace checks that cover this crate
@@ -242,7 +356,9 @@ KOLO_CORPUS_PATH="$PWD/tests/differential/corpus.jsonl" \
 ```
 
 The core unit tests are pure; `rusty-money` is a dev-dependency used only as a
-rounding cross-check. No database, network or environment is needed.
+rounding cross-check, including the `domain/money/tests.rs` parity test that
+replays a value/scale corpus against `rusty-money`'s `HalfEven` rounding. No
+database, network or environment is needed.
 
 ## Related crates and docs
 
@@ -252,7 +368,7 @@ rounding cross-check. No database, network or environment is needed.
   storage/read ports with Postgres.
 - [`kolo-conformance`](../kolo-conformance/README.md) — replays the C# oracle
   corpus against `kolo_core::hash`.
-- [`kolo-archtests`](../kolo-archtests/README.md) — source-level A1–A13/P1
+- [`kolo-archtests`](../kolo-archtests/README.md) — source-level A1–A18/P1
   enforcement.
 - [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layers, action shape
   and the architecture rules.

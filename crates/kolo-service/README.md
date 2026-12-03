@@ -140,91 +140,282 @@ kolo-server / kolo-app / kolo-ffi
 crates/kolo-service/
 ├── Cargo.toml                  module features; only workspace dep is kolo-core
 └── src/
-    ├── lib.rs                  Ledger registry, call dispatcher, feature_warnings,
-    │                           default_ledger
-    ├── v2.rs                   LedgerV2, LedgerStatus, LedgerReads, PostBuilder,
-    │                           keyset_request and stable OP_* names
-    └── modules/
-        ├── mod.rs              Module trait and feature-gated module declarations
-        ├── accounts/
-        │   ├── mod.rs          AccountsModule::register
-        │   └── features/
-        │       ├── mod.rs      account feature declarations
-        │       ├── create_account/     create a chart account; tenant from Principal
-        │       ├── update_account/     update name/metadata/limits; manage permission
-        │       ├── get_account_balance/ authoritative single-account balance
-        │       ├── get_balance/        balance with authoritative or snapshot mode
-        │       ├── get_book_balance/   authoritative balance scoped to one book
-        │       └── list_accounts/      chart listing with optional metadata filter
-        ├── journal_entries/
-        │   ├── mod.rs          JournalEntriesModule::register
-        │   └── features/
-        │       ├── mod.rs      journal feature declarations
-        │       ├── record_entry/       atomic journal append; the write gate
-        │       ├── reverse_entry/      append a reversal; original is untouched
-        │       ├── validate_entry/     validate a posting without writing
-        │       ├── get_next_sequence/  next per-tenant sequence number
-        │       └── get_entry_reference/ reference lookup and reversal state
-        ├── reporting/
-        │   ├── mod.rs          ReportingModule::register
-        │   └── features/
-        │       ├── mod.rs      reporting feature declarations + module tests
-        │       ├── list_journal_entries.rs  filtered keyset page (single file)
-        │       ├── get_entry_detail/    one entry with its lines
-        │       ├── get_general_ledger/  per-account ledger rows
-        │       ├── get_trial_balance/   per-account debit/credit/balance
-        │       ├── export_csv/          CSV export with formula neutralisation
-        │       └── tests.rs             cross-action reporting tests
-        ├── periods/
-        │   ├── mod.rs          PeriodsModule::register
-        │   └── features/
-        │       ├── mod.rs      period feature declarations
-        │       ├── ensure/             idempotently create one period
-        │       ├── ensure_future.rs    create N future months (single file)
-        │       ├── lock/               lock a period
-        │       ├── unlock/             unlock a period
-        │       └── get_is_locked/      query lock state
-        ├── books/
-        │   ├── mod.rs          BooksModule::register
-        │   └── features/
-        │       ├── mod.rs      book feature declarations
-        │       ├── create/             create a book
-        │       ├── list/               list books
-        │       └── get_reconcile/      reconcile two books
-        ├── audit/
-        │   ├── mod.rs          AuditModule::register
-        │   └── features/
-        │       ├── mod.rs      audit feature declarations + module tests
-        │       ├── verify_chain.rs     sequence + previous-hash checks (single file)
-        │       ├── verify_integrity.rs full hash + balance verification (single file)
-        │       └── tests.rs            cross-action audit tests
-        └── closing/
-            ├── mod.rs          ClosingModule::register
-            └── features/
-                ├── mod.rs      closing feature declarations
-                └── close_period.rs  ensure/lock a period and post closing entries
+    ├── modules
+    │   ├── accounts
+    │   │   ├── features
+    │   │   │   ├── create_account
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mapper.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   ├── get_account_balance
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── get_balance
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── get_book_balance
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── list_accounts
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── update_account
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   ├── validated_update.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   └── mod.rs
+    │   │   ├── accounts_module.rs
+    │   │   └── mod.rs
+    │   ├── audit
+    │   │   ├── features
+    │   │   │   ├── verify_chain
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── verify_chain_command.rs
+    │   │   │   ├── verify_integrity
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── verify_integrity_command.rs
+    │   │   │   └── mod.rs
+    │   │   ├── audit_module.rs
+    │   │   └── mod.rs
+    │   ├── books
+    │   │   ├── features
+    │   │   │   ├── create
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   ├── get_reconcile
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── list
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   └── mod.rs
+    │   │   ├── books_module.rs
+    │   │   └── mod.rs
+    │   ├── closing
+    │   │   ├── features
+    │   │   │   ├── close_period
+    │   │   │   │   ├── closing_line.rs
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── constants.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── posting_session.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   └── mod.rs
+    │   │   ├── closing_module.rs
+    │   │   └── mod.rs
+    │   ├── journal_entries
+    │   │   ├── features
+    │   │   │   ├── get_entry_reference
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── get_next_sequence
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── record_entry
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── constants.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── record_entry_line.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   ├── validated_entry.rs
+    │   │   │   │   ├── validated_line.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   ├── reverse_entry
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   ├── validate_entry
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   └── mod.rs
+    │   │   ├── journal_entries_module.rs
+    │   │   └── mod.rs
+    │   ├── periods
+    │   │   ├── features
+    │   │   │   ├── ensure
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   ├── ensure_future
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── constants.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   ├── get_is_locked
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── lock
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   ├── unlock
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   └── mod.rs
+    │   │   ├── mod.rs
+    │   │   └── periods_module.rs
+    │   ├── reporting
+    │   │   ├── features
+    │   │   │   ├── export_csv
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── constants.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   ├── tests.rs
+    │   │   │   │   ├── validated_export.rs
+    │   │   │   │   └── validator.rs
+    │   │   │   ├── get_entry_detail
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── get_general_ledger
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── get_trial_balance
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   ├── response.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   ├── list_journal_entries
+    │   │   │   │   ├── command.rs
+    │   │   │   │   ├── handler.rs
+    │   │   │   │   ├── mod.rs
+    │   │   │   │   └── tests.rs
+    │   │   │   └── mod.rs
+    │   │   ├── mod.rs
+    │   │   └── reporting_module.rs
+    │   ├── mod.rs
+    │   └── module.rs
+    ├── v2
+    │   ├── constants.rs
+    │   ├── keyset_request.rs
+    │   ├── ledger_reads.rs
+    │   ├── ledger_status.rs
+    │   ├── ledger_v2.rs
+    │   ├── mod.rs
+    │   ├── post_builder.rs
+    │   ├── post_entry_type.rs
+    │   ├── post_line.rs
+    │   └── tests.rs
+    ├── constants.rs
+    ├── ledger.rs
+    ├── lib.rs
+    └── wiring.rs
 ```
 
-Feature directories use the shape `command.rs`, `handler.rs`, `mod.rs` and
-`tests.rs`; writes add `validator.rs`, and a `mapper.rs` appears where a
-non-trivial response mapping exists (for example `create_account`). Single-file
-actions are exceptions to the directory shape.
+Every action is a directory. `command.rs` holds the request, `handler.rs` the
+`Action` impl, `response.rs` the local response type (when the output is not a
+`kolo-core` type), `validator.rs` the pure validation, `mapper.rs` a non-trivial
+row-to-DTO mapping, `constants.rs` action-owned literal limits, `mod.rs` the
+exports and `tests.rs` the unit tests. A write action always has a
+`validator.rs`, even when it only shapes a request. Validated intermediate
+values live in their own file (`validated_entry.rs`, `validated_line.rs`,
+`validated_update.rs`, `validated_export.rs`), as do multi-line posting helpers
+(`record_entry_line.rs`, `closing_line.rs`, `posting_session.rs`).
+
+Files hold at most one type. A file is named after its type
+(`ledger_status.rs`, `accounts_module.rs`, `record_entry_line.rs`) unless it is
+one of the role files above. `mod.rs` and `lib.rs` contain docs, `mod`/`pub mod`
+and `pub use` only.
+
+### Structure conventions
+
+- One top-level type per file, with `mod.rs` as a re-export facade (A14).
+- Unit tests are `tests.rs` in the action directory; shared audit fixtures are
+  `modules/audit/features/support_tests.rs` (A17).
+- Shared literals live in `src/constants.rs`; action-owned limits stay in that
+  action's `constants.rs` (A16).
+- Every function stays at 30 AST statements or fewer; `execute` keeps its
+  tighter 25-statement budget (A18/A4).
 
 ## Key types and entry points
 
 | Type / entry point | File | Responsibility |
 |---|---|---|
-| `Ledger` | `src/lib.rs` | Registry plus `new`, `register`, `with_principal`, `operations`, `context`, `call`. |
-| `default_ledger` | `src/lib.rs` | Build a registry from the Cargo-enabled modules. |
-| `feature_warnings` | `src/lib.rs` | One startup warning string per disabled `LedgerFeatures` flag. |
-| `modules::Module` | `src/modules/mod.rs` | Module registration trait; each module also exposes an inherent `register`. |
-| `AccountsModule`, `JournalEntriesModule`, `ReportingModule`, `AuditModule`, `PeriodsModule`, `ClosingModule`, `BooksModule` | `src/modules/*/mod.rs` | Register that module's action types with a `Ledger`. |
-| `LedgerV2` | `src/v2.rs` | Additive facade: `call`, `operations`, `ensure_ready`, `ensure_ready_strict`, `post`, `post_with_accounts`, `reads`, `void`. |
-| `LedgerStatus` | `src/v2.rs` | `status`, `ready`, `degraded`, `operations`, `missing_operations`, `warnings`. |
-| `PostBuilder` | `src/v2.rs` | Single-use builder for the v1 `journal.record_entry` JSON; NGN lines; no account auto-creation. |
-| `LedgerReads` | `src/v2.rs` | Passthrough reads for balance, statement, ledger, trial balance and verify, plus `*_page` helpers. |
-| `keyset_request` | `src/v2.rs` | Attach a cursor and reject `offset`, `page`, `pageSize`, `page_size`, `skip`, `take`. |
-| `REQUIRED_OPERATIONS`, `OP_*` | `src/v2.rs` | Stable v1 operation names the v2 facade expects; no invented v2 names. |
+| `Ledger` | `src/ledger.rs` | Registry plus `new`, `register`, `with_principal`, `operations`, `context`, `call`. |
+| `default_ledger` | `src/wiring.rs` | Build a registry from the Cargo-enabled modules. |
+| `feature_warnings` | `src/wiring.rs` | One startup warning string per disabled `LedgerFeatures` flag. |
+| `modules::Module` | `src/modules/module.rs` | Module registration trait; each module also exposes an inherent `register`. |
+| `AccountsModule`, `JournalEntriesModule`, `ReportingModule`, `AuditModule`, `PeriodsModule`, `ClosingModule`, `BooksModule` | `src/modules/*/<module>_module.rs` | Register that module's action types with a `Ledger`. |
+| `LedgerV2` | `src/v2/ledger_v2.rs` | Additive facade: `call`, `operations`, `ensure_ready`, `ensure_ready_strict`, `post`, `post_with_accounts`, `reads`, `void`. |
+| `LedgerStatus` | `src/v2/ledger_status.rs` | `status`, `ready`, `degraded`, `operations`, `missing_operations`, `warnings`. |
+| `PostBuilder` | `src/v2/post_builder.rs` | Single-use builder for the v1 `journal.record_entry` JSON; NGN lines; no account auto-creation. |
+| `LedgerReads` | `src/v2/ledger_reads.rs` | Passthrough reads for balance, statement, ledger, trial balance and verify, plus `*_page` helpers. |
+| `keyset_request` | `src/v2/keyset_request.rs` | Attach a cursor and reject `offset`, `page`, `pageSize`, `page_size`, `skip`, `take`. |
+| `REQUIRED_OPERATIONS`, `OP_*` | `src/v2/constants.rs` | Stable v1 operation names the v2 facade expects; no invented v2 names. |
 
 Registered modules and operation names (27 total):
 
@@ -244,6 +435,8 @@ Registered modules and operation names (27 total):
   `src/modules/` must be declared in `src/modules/mod.rs`, and every declared
   module must be referenced from `default_ledger`. A1 checks directory vs
   declaration; P1 cross-checks directory, declaration and `default_ledger`.
+  `default_ledger` lives in `src/wiring.rs`; P1 scans every top-level
+  `src/*.rs` file, so composition may live in `lib.rs` or `wiring.rs`.
 - **A2 — feature shape.** An action directory needs `command.rs`, `handler.rs`
   and `mod.rs`; a write action (any name not prefixed `get`, `list`, `find`,
   `report`, `verify` or `read`) also needs `validator.rs`.
@@ -281,22 +474,32 @@ Registered modules and operation names (27 total):
   call `ctx.record_audit(...)`. Never read `ctx.config.features.access_log`,
   `.permission_enforcement` or `.period_enforcement` directly. Every
   `LedgerFeatures` flag defaults on.
+- **A14 — one type per file.** Each file declares at most one top-level struct,
+  enum, trait or union; `mod.rs`/`lib.rs` are facades only.
+- **A15 — env locality.** `kolo-service` reads no process environment; no
+  `env.rs` exists here.
+- **A16 — constants and keys.** Shared literals live in `src/constants.rs` or
+  the action's own `constants.rs`; no key material is defined in this crate.
+- **A17 — tests separate.** Unit tests live in `tests.rs`, never in an inline
+  `#[cfg(test)] mod tests { ... }`.
+- **A18 — granular functions.** Every function, not only `execute`, stays at
+  `MAX_FUNCTION_STATEMENTS = 30` AST statements or fewer.
 
 Action pattern and known exceptions:
 
-- One action = one feature directory normally. `command.rs` is the request,
-  `handler.rs` implements `Action`, `validator.rs` is pure, `mapper.rs` maps a
-  row/entity to a DTO, `mod.rs` wires exports and `tests.rs` holds pure unit
-  tests.
-- Single-file actions exist for compactness: `audit/verify_chain.rs`,
-  `audit/verify_integrity.rs`, `closing/close_period.rs`,
-  `periods/ensure_future.rs` and `reporting/list_journal_entries.rs`; these are
-  exceptions to the directory shape.
-- **Coverage gap.** A12 only scans feature directories that contain a
-  `handler.rs`. The single-file actions above sit outside that scan;
-  `audit` and `reporting` have module-level tests, but
-  `closing.close_period`, `periods.ensure_future` and
-  `reporting.list_journal_entries` have no dedicated test module in this crate.
+- One action = one feature directory, with no single-file exceptions.
+  `command.rs` is the request, `handler.rs` implements `Action`, `response.rs`
+  is the local output type, `validator.rs` is pure, `mapper.rs` maps a
+  row/entity to a DTO, `constants.rs` holds action-owned literals, `mod.rs`
+  wires exports and `tests.rs` holds pure unit tests.
+- `audit/verify_chain`, `audit/verify_integrity`, `closing/close_period`,
+  `periods/ensure_future` and `reporting/list_journal_entries` used to be
+  single files; they are now directories with the same operation names and
+  module paths.
+- **A12 coverage.** A12 now sees every action, including those five.
+  `closing.close_period` and `periods.ensure_future` gained dedicated test
+  modules; the shared audit fixtures moved to
+  `audit/features/support_tests.rs`.
 - **`sqlite` is a placeholder feature.** `Cargo.toml` declares `sqlite = []`
   with `# future`; there is no SQLite provider or type in this crate.
 
@@ -338,7 +541,7 @@ that variable is set.
 - [`kolo-app`](../kolo-app/README.md) — composition root that wires the store,
   server, jobs and startup configuration.
 - [`kolo-ffi`](../kolo-ffi/README.md) — C ABI shim over the same dispatcher.
-- [`kolo-archtests`](../kolo-archtests/README.md) — A1–A13/P1 enforcement.
+- [`kolo-archtests`](../kolo-archtests/README.md) — A1–A18/P1 enforcement.
 - [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layer diagram, action
   shape and architecture rules.
 - [`docs/FEATURE_MAP.md`](../../docs/FEATURE_MAP.md) — every C# feature mapped

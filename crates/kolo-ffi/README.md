@@ -129,8 +129,22 @@ crates/kolo-ffi/
 ├── Cargo.toml      # crate-type = ["cdylib", "rlib"]
 ├── README.md       # this file
 └── src/
-    └── lib.rs      # the four exports, State/OnceLock, string helpers
+    ├── lib.rs      # the four #[no_mangle] exports
+    ├── init.rs     # key decode, store connect, context/ledger build
+    ├── call.rs     # kolo_call / kolo_call_as bodies and JSON errors
+    ├── state.rs    # State + process-wide STATE OnceLock
+    ├── strings.rs  # read_string, leak, free
+    └── constants.rs  # minimum key length and init result codes
 ```
+
+### Structure conventions
+
+- One responsibility per file: `lib.rs` holds only the four exports, the bodies
+  live in `init.rs`/`call.rs`, state in `state.rs`, strings in `strings.rs`, and
+  literals in `constants.rs` (A14/A16).
+- The crate reads no process environment (A15) and has no inline tests (A17);
+  its only literal configuration is `MIN_HMAC_KEY_LEN` and the two init codes.
+- Every function stays at 30 AST statements or fewer (A18).
 
 ## Key types and entry points
 
@@ -140,10 +154,12 @@ crates/kolo-ffi/
 | `kolo_call` | `src/lib.rs` | Dispatch as the init principal; returns an owned JSON string. |
 | `kolo_call_as` | `src/lib.rs` | Verify HS256 token, dispatch as its principal; returns an owned JSON string. |
 | `kolo_free` | `src/lib.rs` | Reclaims a string returned by `kolo_call`/`kolo_call_as`; tolerates `NULL`. |
-| `State` | `src/lib.rs` | Holds the Tokio runtime and `Arc<Ledger>`. |
-| `STATE` | `src/lib.rs` | `OnceLock<State>`; process-global and not resettable. |
-| `read_string` | `src/lib.rs` | Null/UTF-8 validation for every `const char *` input. |
-| `leak` | `src/lib.rs` | Converts a Rust `String` to a `CString` pointer; `NULL` on interior NUL. |
+| `State` | `src/state.rs` | Holds the Tokio runtime and `Arc<Ledger>`. |
+| `STATE` | `src/state.rs` | `OnceLock<State>`; process-global and not resettable. |
+| `read_string` | `src/strings.rs` | Null/UTF-8 validation for every `const char *` input. |
+| `leak` | `src/strings.rs` | Converts a Rust `String` to a `CString` pointer; `NULL` on interior NUL. |
+| `free` | `src/strings.rs` | Reclaims a leaked pointer on behalf of `kolo_free`. |
+| `MIN_HMAC_KEY_LEN` | `src/constants.rs` | Smallest accepted decoded HMAC key (16 bytes). |
 
 Returned payloads: success is the operation's JSON result exactly as the
 dispatcher produced it. Failure is `{"code": <KoloError code>, "message":
@@ -210,7 +226,7 @@ not migrate.
 - [`kolo-store-postgres`](../kolo-store-postgres/README.md) — the provider initialized here.
 - [`kolo-core`](../kolo-core/README.md) — `Principal`, `ActionContext`, `KoloError`.
 - [`kolo-app`](../kolo-app/README.md) — the HTTP composition root this mirrors.
-- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layer diagram and A1–A13.
+- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layer diagram and A1–A18.
 - [`docs/JOBS-AND-V2.md`](../../docs/JOBS-AND-V2.md) — trusted tenant resolution through the C ABI.
 - [`docs/COMPATIBILITY-GATE.md`](../../docs/COMPATIBILITY-GATE.md) — C# interop gate commands.
 - [`../../README.md`](../../README.md) — workspace overview.

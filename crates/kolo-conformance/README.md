@@ -79,25 +79,40 @@ crates/kolo-conformance/
 ├── Cargo.toml
 ├── README.md
 ├── src/
-│   └── lib.rs              # CorpusCase, load_corpus, verify_case, replay, ReplaySummary
+│   ├── lib.rs              # docs, module wiring and re-exports only
+│   ├── constants.rs        # MIN_CASES, MAX_PRINTED_FAILURES, BOM_CHAR, env var names
+│   ├── corpus_case.rs      # CorpusCase
+│   ├── corpus.rs           # load_corpus + key_hex decoding
+│   ├── replay.rs           # verify_case, replay
+│   ├── replay_summary.rs   # ReplaySummary + Display
+│   └── tests.rs            # unit tests
 └── tests/
     ├── golden_200.rs       # 200-row C# golden fixture, exact size, 100%
     └── replay_corpus.rs    # 10,000-case gate + mutated-hash negative test
 ```
 
+### Structure conventions
+
+- One top-level type per file (`CorpusCase`, `ReplaySummary`); `lib.rs` only
+  wires modules and re-exports (A14).
+- Gate thresholds and corpus-format constants live in `constants.rs` (A16);
+  environment *access* stays in the test files.
+- Unit tests live in `src/tests.rs`, integration gates in `tests/` (A17), and
+  every function stays at 30 AST statements or fewer (A18).
+
 ## Key types and entry points
 
 | Type / function | File | Responsibility |
 |---|---|---|
-| `CorpusCase` | `src/lib.rs` | One corpus line: `name`, `key_hex`, `expected_hash_hex`, `entry: JournalEntryV3`. |
-| `load_corpus` | `src/lib.rs` | Reads JSONL, strips a UTF-8 BOM, ignores blank lines, rejects an empty corpus, reports physical 1-based line numbers on parse errors. |
-| `verify_case` | `src/lib.rs` | Decodes the key, builds the v3 preimage, computes the hash, compares case-insensitively; returns a diagnosable error on mismatch. |
-| `replay` | `src/lib.rs` | Loads and replays a path, counts all cases, prints at most 20 failure details. |
-| `ReplaySummary` | `src/lib.rs` | `total`, `passed`, `failed`, `failures`; `Display` prints three-decimal percent. |
-| `MAX_PRINTED_FAILURES` | `src/lib.rs` | Detail cap, `20`; `failed` still counts every mismatch. |
-| `decode_hex` / `hex_nibble` | `src/lib.rs` | Private key decoder for `key_hex`; rejects empty, odd-length and non-hex input. |
-| `MIN_CASES` | `tests/replay_corpus.rs` | Gate threshold, `10_000`. |
-| `corpus_path` | `tests/replay_corpus.rs` | `KOLO_CORPUS_PATH`, then manifest-relative fallbacks. |
+| `CorpusCase` | `src/corpus_case.rs` | One corpus line: `name`, `key_hex`, `expected_hash_hex`, `entry: JournalEntryV3`. |
+| `load_corpus` | `src/corpus.rs` | Reads JSONL, strips a UTF-8 BOM, ignores blank lines, rejects an empty corpus, reports physical 1-based line numbers on parse errors. |
+| `verify_case` | `src/replay.rs` | Decodes the key, builds the v3 preimage, computes the hash, compares case-insensitively; returns a diagnosable error on mismatch. |
+| `replay` | `src/replay.rs` | Loads and replays a path, counts all cases, prints at most 20 failure details. |
+| `ReplaySummary` | `src/replay_summary.rs` | `total`, `passed`, `failed`, `failures`; `Display` prints three-decimal percent. |
+| `MAX_PRINTED_FAILURES` | `src/constants.rs` | Detail cap, `20`; `failed` still counts every mismatch. |
+| `decode_hex` / `hex_nibble` | `src/corpus.rs` | Crate-private key decoder for `key_hex`; rejects empty, odd-length and non-hex input. |
+| `MIN_CASES` | `src/constants.rs` | Gate threshold, `10_000`, used by `tests/replay_corpus.rs`. |
+| `corpus_path` | `tests/replay_corpus.rs` | `KOLO_CORPUS_PATH` (`CORPUS_PATH_ENV`), then manifest-relative fallbacks. |
 | `GOLDEN_CASES` | `tests/golden_200.rs` | Golden fixture size, `200`. |
 
 ## Conventions and invariants
@@ -147,7 +162,7 @@ A short corpus fails with:
 corpus /path/to/corpus.jsonl has only <n> cases; the gate requires at least 10000
 ```
 
-`mutated_expected_hash_is_rejected` flips one hex character in the first loaded case in memory and asserts `verify_case` fails with the case name, both hashes and the preimage. It proves the harness is not vacuously passing. `golden_mutation_is_rejected` does the same for the golden fixture with an all-zero hash. Unit tests in `src/lib.rs` cover BOM/blank-line handling, physical line numbers, empty-corpus rejection and the `100.000%` formatting.
+`mutated_expected_hash_is_rejected` flips one hex character in the first loaded case in memory and asserts `verify_case` fails with the case name, both hashes and the preimage. It proves the harness is not vacuously passing. `golden_mutation_is_rejected` does the same for the golden fixture with an all-zero hash. Unit tests in `src/tests.rs` cover BOM/blank-line handling, physical line numbers, empty-corpus rejection and the `100.000%` formatting.
 
 ## Related crates and docs
 

@@ -183,12 +183,20 @@ crates/kolo-store-postgres/
 ├── Cargo.toml
 ├── migrations/                     # empty; real migrations live at the workspace root
 ├── src/
-│   ├── lib.rs                      # PostgresStore, connect, schema validation, account CRUD
+│   ├── lib.rs                      # module declarations and PostgresStore re-export only
+│   ├── store.rs                    # PostgresStore, connect, account CRUD, schema/id/codec helpers
+│   ├── account_state.rs            # AccountState used inside the posting transaction
+│   ├── constants.rs                # pool size, identifier limits, retry budget, audit chain literals
 │   ├── journal.rs                  # record_entry: serializable write path
+│   ├── journal/
+│   │   └── tests.rs                # pure write-path helpers
 │   ├── reads.rs                    # balances, keyset pages, trial balance, GL, snapshots
+│   ├── reads/
+│   │   └── tests.rs                # pure read-path helpers
 │   ├── periods.rs                  # accounting periods and books
 │   ├── audit.rs                    # loads entries, delegates to kolo-core verifiers
-│   └── audit_log.rs                # FinanceAuditEntries append + chain verification
+│   ├── audit_log.rs                # FinanceAuditEntries append + chain verification
+│   └── tests.rs                    # schema, id and codec unit tests
 └── tests/
     ├── record_entry_postgres.rs    # write path, system accounts, tamper detection
     ├── reads_postgres.rs           # snapshot/authoritative parity, keyset page
@@ -197,20 +205,31 @@ crates/kolo-store-postgres/
     └── balance_benchmark.rs        # ignored: 50k-row snapshot vs full history
 ```
 
+### Structure conventions
+
+- One top-level type per file; `lib.rs` is a module/re-export facade only (A14).
+- `PostgresStore` and its `KoloStore` impl live in `store.rs`; the other port
+  impls each live in their subject module (A14).
+- Unit tests sit in `tests.rs` or `<module>/tests.rs`; the Postgres integration
+  suites stay in `tests/` (A17).
+- All literals (pool size, retries, audit-chain version) live in `constants.rs`
+  (A16); every function stays at 30 AST statements or fewer (A18).
+
 ## Key types and entry points
 
 | Type / item | File | Responsibility |
 |---|---|---|
-| `PostgresStore` | `src/lib.rs` | Holds `PgPool` + validated schema; `connect`, `pool` |
-| `impl KoloStore` | `src/lib.rs` | `create_account`, `update_account` |
+| `PostgresStore` | `src/store.rs` | Holds `PgPool` + validated schema; `connect`, `pool` |
+| `impl KoloStore` | `src/store.rs` | `create_account`, `update_account` |
 | `impl JournalStore` | `src/journal.rs` | `record_entry` — sequence, hash, balances, insert |
 | `impl LedgerReadStore` | `src/reads.rs` | `read_balance`, `list_journal_entries`, `trial_balance`, `list_accounts`, `general_ledger`, `reconcile_books`, snapshot upsert |
 | `impl PeriodStore` | `src/periods.rs` | ensure/close/lock periods, list/create books |
 | `impl LedgerAuditStore` | `src/audit.rs` | `audit_chain`, `audit_integrity`, `audit_access_chain` |
+| `AccountState` | `src/account_state.rs` | Authoritative per-account projection inside the posting transaction |
 | `append_audit` | `src/audit_log.rs` | Append one `FinanceAuditEntries` row and chain it |
 | `build_balance_snapshot` / `verify_balance_snapshot` | `src/reads.rs` | Derived snapshot write and full-history verification |
-| `validate_schema`, `parse_ledger_id` | `src/lib.rs` | Identifier safety and GUID decoding |
-| `account_type_to_text` / `account_type_from_text` | `src/lib.rs` | PascalCase `"Type"` codec shared with the C# baseline |
+| `validate_schema`, `parse_ledger_id` | `src/store.rs` | Identifier safety and GUID decoding |
+| `account_type_to_text` / `account_type_from_text` | `src/store.rs` | PascalCase `"Type"` codec shared with the C# baseline |
 | `entry_from_row`, `lines_by_entry` | `src/reads.rs` | Row → `JournalEntryV3` mapping |
 | `validate_request`, `assert_system_accounts_postable` | `src/journal.rs` | Internal write-path checks |
 
@@ -304,10 +323,10 @@ applies again.
 
 ## Related crates and docs
 
-- [`kolo-core` ports](../kolo-core/src/ports.rs) — the traits implemented here.
-- [`kolo-core` read models](../kolo-core/src/reads.rs) — `BalanceQuery`,
+- [`kolo-core` ports](../kolo-core/src/ports/) — the traits implemented here.
+- [`kolo-core` read models](../kolo-core/src/reads/) — `BalanceQuery`,
   `JournalPageRequest`, `BalanceSnapshot`.
-- [Architecture rules A1–A13](../../docs/ARCHITECTURE.md)
+- [Architecture rules A1–A18](../../docs/ARCHITECTURE.md)
 - [Jobs, v2 and the snapshot design](../../docs/JOBS-AND-V2.md)
 - [Migrations](../../migrations/postgres/0001_init.sql) —
   [append-only guards](../../migrations/postgres/0002_append_only_truncate_guards.sql),
@@ -315,5 +334,5 @@ applies again.
   [read indexes](../../migrations/postgres/0004_read_indexes.sql)
 - [`kolo-jobs`](../kolo-jobs/README.md) — the durable queue that calls the
   dispatcher, never this store.
-- Composition root: [`kolo-app`](../kolo-app/src/main.rs) wires this store into
+- Composition root: [`kolo-app`](../kolo-app/README.md) wires this store into
   the service context.

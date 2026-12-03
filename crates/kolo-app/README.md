@@ -50,25 +50,24 @@ cargo run -p kolo-app --bin kolo-server
 
 Startup sequence, in order:
 
-1. `KOLO_DATABASE_URL` is read and required.
-2. Schema, bind, multi-tenant and optional organisation/permissions are parsed.
-   `KOLO_MULTI_TENANT=true` without `KOLO_ORGANISATION_ID` only warns.
-3. `LedgerConfig` is built and `config.validate()` runs before any connection.
-4. `PostgresStore::connect(url, schema)` opens the pool and pins `search_path`.
+1. `Env::from_process()` reads and validates every variable once. It requires
+   `KOLO_DATABASE_URL` and either `KOLO_HMAC_KEY` or `KOLO_HMAC_KEY_RING`.
+2. `env.ledger_config()` builds `LedgerConfig`; `config.validate()` runs before
+   any connection.
+3. `PostgresStore::connect(url, schema)` opens the pool and pins `search_path`.
+4. If `KOLO_AUTH_JWT_SECRET` is set, `AuthConfig::hs256` is installed.
 5. The scaffold `Principal` is `actor = LedgerId::ZERO` with the optional
    organisation and `KOLO_PERMISSIONS`.
-6. If `KOLO_AUTH_JWT_SECRET` is set, `AuthConfig::hs256` is installed. `Authz`
-   then uses a `__token__` sentinel when `KOLO_PERMISSIONS` is empty, so
-   `StaticAuthz` consults token claims instead of allowing every caller.
-7. `load_hash_key()` resolves either `KOLO_HMAC_KEY_RING` or the required
-   `KOLO_HMAC_KEY`; the active key is also used by `PostgresAuditSink`.
-8. `build_context(...)` is extended with the read, journal, audit and period
-   stores, then `default_ledger(context)` builds the registry.
-9. One `WARN` line per disabled runtime feature is printed.
-10. Unless `KOLO_JOBS_ENABLED=false`, a `kolo-jobs` worker starts on a 2-second
-    poll; a queue connection failure downgrades to a warning, not a crash.
-11. `router_with_auth` is served on `KOLO_BIND`; jobs receive the shutdown
-    signal after `axum::serve` returns.
+6. `build_ledger` installs `Authz` (a `__token__` sentinel when auth is on and
+   `KOLO_PERMISSIONS` is empty), resolves `load_hash_key()`, creates
+   `PostgresAuditSink` and calls `build_context(...)`, chaining the read,
+   journal, audit and period ports. `default_ledger(context)` builds the
+   registry.
+7. One `WARN` line per disabled runtime feature is printed.
+8. Unless `KOLO_JOBS_ENABLED=false`, a `kolo-jobs` worker starts on a 2-second
+   poll; a queue connection failure downgrades to a warning, not a crash.
+9. `router_with_auth` is served on `KOLO_BIND`; jobs receive the shutdown
+   signal after `axum::serve` returns.
 
 | Variable | Required | Default | Meaning |
 |---|---|---|---|
@@ -95,7 +94,8 @@ aborts startup with an `InvalidInput` error.
 
 ```text
 main()
- ├─ env → LedgerConfig::validate()
+ ├─ Env::from_process → typed config (env.rs)
+ ├─ LedgerConfig::validate()
  ├─ PostgresStore::connect ───────────────┐
  ├─ Principal (actor ZERO, org, perms)    │
  ├─ AuthConfig::hs256 (optional)          │
@@ -140,33 +140,62 @@ crates/kolo-app/
 ├── Cargo.toml              # binary `kolo-server`; store, jobs, reqwest, axum
 ├── README.md               # this file
 ├── src/
-│   └── main.rs             # composition root, job handlers, audit sink, tests
+│   ├── main.rs             # startup sequence, ledger build, worker start, serve
+│   ├── env.rs              # the single process-environment reader and parser
+│   ├── constants.rs        # env var names, defaults, tuning and log strings
+│   ├── keys.rs             # HMAC key decode and key-authority selection
+│   ├── audit_sink.rs       # PostgresAuditSink
+│   ├── tests.rs            # env parsing unit tests
+│   └── jobs/
+│       ├── mod.rs          # re-export facade
+│       ├── job_handlers.rs # one handler per JobKind
+│       ├── snapshot_handler.rs
+│       ├── snapshot_payload.rs
+│       ├── audit_handler.rs
+│       ├── period_handler.rs
+│       ├── webhook_handler.rs
+│       └── unwired_handler.rs
 └── tests/
     └── transport_e2e.rs    # in-process HTTP proof through the real router
 ```
+
+### Structure conventions
+
+- `env.rs` is the only file that calls `std::env`; it returns a typed `Env`
+  (A15). Variable names live in `constants.rs` (A16) and key decoding in
+  `keys.rs` (A16).
+- One top-level type per file; `main.rs` keeps the composition functions (A14).
+  Job adapters are one file each under `jobs/`.
+- Unit tests live in `src/tests.rs`; the HTTP proof stays in `tests/` (A17).
+  Every function stays at 30 AST statements or fewer (A18).
 
 ## Key types and entry points
 
 | Type or symbol | File | Responsibility |
 |---|---|---|
-| `main` | `src/main.rs` | Full startup sequence; the only place env and providers meet. |
-| `load_hash_key` | `src/main.rs` | Reads `KOLO_HMAC_KEY_RING` or `KOLO_HMAC_KEY`, Base64-decodes and enforces the 16-byte floor. |
-| `PostgresAuditSink` | `src/main.rs` | Implements `AuditSink` by calling `PostgresStore::append_audit` with the active key. |
-| `job_handlers` | `src/main.rs` | Registers one handler per `JobKind`; wires real handlers and explicit unwired ones. |
-| `SnapshotJobHandler` | `src/main.rs` | Parses `bookId`, `accountId`, `throughSequence` and drives snapshot build/verify. |
-| `AuditJobHandler` | `src/main.rs` | Dispatches audit operations, deserialises `AuditReport`, fails on `!ok()`. |
-| `PeriodJobHandler` | `src/main.rs` | Dispatches period rollover and close. |
-| `WebhookJobHandler` | `src/main.rs` | Posts the outbound webhook body. |
-| `UnwiredJobHandler` | `src/main.rs` | Fails unwired kinds with `Config`. |
-| `SnapshotPayload` | `src/main.rs` | Validated snapshot job payload. |
-| `required_env`, `env_or`, `env_or_none` | `src/main.rs` | Environment access, empty values treated as unset. |
-| `parse_bool_env`, `parse_bool`, `parse_permissions`, `parse_ledger_id` | `src/main.rs` | Strict config parsing; unit-tested. |
+| `main`, `run` | `src/main.rs` | Startup sequence; consumes the typed `Env` and wires providers. |
+| `build_ledger` | `src/main.rs` | Principal, authz, key authority, audit sink and store ports. |
+| `auth_config`, `static_authz` | `src/main.rs` | Optional HS256 auth and the allow-all/token/allowlist policy. |
+| `start_jobs_worker`, `spawn_jobs_worker`, `serve` | `src/main.rs` | Worker lifecycle and axum serving. |
+| `Env` | `src/env.rs` | Typed environment: database, schema, bind, principal, auth, policies, keys, jobs. |
+| `required_env`, `env_or`, `env_or_none` | `src/env.rs` | Environment access, empty values treated as unset. |
+| `parse_bool_env`, `parse_bool`, `parse_permissions`, `parse_ledger_id` | `src/env.rs` | Strict config parsing; unit-tested. |
+| `load_hash_key` | `src/keys.rs` | Reads `KOLO_HMAC_KEY_RING` or `KOLO_HMAC_KEY`, Base64-decodes and enforces the 16-byte floor. |
+| `PostgresAuditSink` | `src/audit_sink.rs` | Implements `AuditSink` by calling `PostgresStore::append_audit` with the active key. |
+| `job_handlers` | `src/jobs/job_handlers.rs` | Registers one handler per `JobKind`; wires real handlers and explicit unwired ones. |
+| `SnapshotJobHandler` | `src/jobs/snapshot_handler.rs` | Parses `bookId`, `accountId`, `throughSequence` and drives snapshot build/verify. |
+| `SnapshotPayload` | `src/jobs/snapshot_payload.rs` | Validated snapshot job payload. |
+| `AuditJobHandler` | `src/jobs/audit_handler.rs` | Dispatches audit operations, deserialises `AuditReport`, fails on `!ok()`. |
+| `PeriodJobHandler` | `src/jobs/period_handler.rs` | Dispatches period rollover and close. |
+| `WebhookJobHandler` | `src/jobs/webhook_handler.rs` | Posts the outbound webhook body. |
+| `UnwiredJobHandler` | `src/jobs/unwired_handler.rs` | Fails unwired kinds with `Config`. |
 
 ## Conventions and invariants
 
 1. **One composition root for HTTP.** Do not add a second `main`, a second
    provider selection, or a route module here. New environment knobs belong in
-   `main` and must be documented in the table above.
+   `env.rs` with their names in `constants.rs`, and must be documented in the
+   table above.
 2. **No business logic.** Validation, authorisation, hashing, money and
    sequencing stay in `kolo-core`/`kolo-service`. If a handler needs a rule,
    add it to the feature, not to this binary.
@@ -184,12 +213,15 @@ crates/kolo-app/
 7. **No ledger writes outside the dispatcher.** Snapshot handlers may call the
    store for the derived balance read model; journal, period and audit work goes
    through `Ledger::call`.
-8. **No ambient identity.** State lives in `main` and is moved into `Arc`
-   handles; there is no thread-local or global current tenant. A11 does not scan
-   this crate, but the rule's intent still applies.
+8. **No ambient identity.** State lives in the composition root (`Env` plus
+   `main`) and is moved into `Arc` handles; there is no thread-local or global
+   current tenant. A11 does not scan this crate, but the rule's intent still
+   applies.
 9. Relevant architecture rules: A9 (never compute a hash here), A10 (never let
    a request DTO carry the tenant), A11 (no ambient identity), A13 (no ad-hoc
-   feature-flag checks). A6 governs the crates this one wires, not this one.
+   feature-flag checks), A14–A18 (one type per file, env locality, constants and
+   keys, tests in `tests.rs`, 30-statement functions). A6 governs the crates this
+   one wires, not this one.
 
 Known limitations: no environment switch for `allow_delegated_authz` or the
 runtime feature set; the binary always attaches a real `PostgresAuditSink`; and
@@ -214,7 +246,9 @@ cargo test --workspace
 `transport_e2e` connects to `KOLO_TEST_DATABASE_URL` with schema `finance`,
 seeds `finance."Books"` and `finance."Accounts"` directly, then drives the
 router in-process through `tower::ServiceExt::oneshot`. The ledger tables must
-already exist, so apply the migrations first. No port is bound.
+already exist, so apply the migrations first. No port is bound. The four unit
+tests in `src/tests.rs` cover GUID, boolean and permission parsing only; they
+never read a database.
 
 ## Related crates and docs
 
@@ -224,6 +258,6 @@ already exist, so apply the migrations first. No port is bound.
 - [`kolo-core`](../kolo-core/README.md) — `LedgerConfig`, `Principal`, ports.
 - [`kolo-ffi`](../kolo-ffi/README.md) — the other composition root.
 - [`docs/JOBS-AND-V2.md`](../../docs/JOBS-AND-V2.md) — worker lifecycle, seeded schedules and handler table.
-- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layer diagram and A1–A13.
+- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layer diagram and A1–A18.
 - [`docs/SETUP_DECISIONS.md`](../../docs/SETUP_DECISIONS.md) — packaging and single-writer decisions.
 - [`../../README.md`](../../README.md) — workspace overview and build commands.

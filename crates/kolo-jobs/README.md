@@ -169,33 +169,112 @@ no handler for a claimed kind.
 Handlers run sequentially within a batch. The worker never inspects or mutates
 ledger state itself.
 
+## Schedules
+
+`recurring_jobs()` returns the seed definitions an external cron driver (or the
+host) turns into enqueues. Each one is built with the typed `Cron`
+constructors, so the expression cannot drift from the intent and is validated
+before it reaches the queue.
+
+| Kind | Cron | Purpose |
+|---|---|---|
+| `schema_validate` | `@boot` | Check on startup that the ledger schema matches the code. |
+| `snapshot_verify` | `0 * * * *` | Hourly verification of stored balance snapshots. |
+| `snapshot_rebuild` | `0 2 * * 0` | Weekly snapshot rebuild during the quiet window. |
+| `snapshot_drift_report` | `0 4 * * *` | Daily report of snapshot drift. |
+| `integrity_verify` | `0 3 * * *` | Daily journal integrity verification. |
+| `audit_chain_verify` | `30 3 * * *` | Daily audit hash-chain verification. |
+| `period_rollover` | `0 0 1 * *` | Open the next accounting periods on the first of the month. |
+| `close_period` | `0 1 1 * *` | Close the previous period on the first of the month. |
+| `outbound_webhook` | `* * * * *` | Drain the outbound webhook queue every minute. |
+| `idempotency_cleanup` | `0 5 * * *` | Prune stale idempotency records daily. |
+| `key_rotation_drill` | `0 6 1 * *` | Monthly dry run of signing-key rotation. |
+| `audit_archive_export` | `0 7 1 * *` | Monthly export of the audit archive. |
+| `corpus_replay` | `0 8 * * 1` | Weekly replay of the differential corpus. |
+
+```rust
+use kolo_jobs::{Cron, CronError, Schedule, Weekday};
+
+fn schedules() -> Result<(), CronError> {
+    let hourly = Cron::hourly_at(0)?;                     // "0 * * * *"
+    let weekly = Cron::weekly_on(Weekday::Monday, 8, 0)?; // "0 8 * * 1"
+    let monthly = Cron::monthly_on(1, 1, 0)?;             // "0 1 1 * *"
+
+    assert_eq!(hourly.as_str(), "0 * * * *");
+    assert_eq!(weekly.to_string(), "0 8 * * 1");
+    assert_eq!(Schedule::Cron(monthly).to_string(), "0 1 1 * *");
+    Ok(())
+}
+```
+
+`Cron::parse` accepts exactly five whitespace-separated fields, each `*` or a
+plain number within range (minute 0–59, hour 0–23, day-of-month 1–31, month 1–12,
+day-of-week 0–6). Names, ranges, lists and steps are rejected with a
+`CronError`, which converts to `KoloError::Validation`. Parsing re-renders the
+canonical string, so `"05\t04 * * *"` becomes `"5 4 * * *"`. `Schedule` is
+`Schedule::Boot` (`@boot`) or `Schedule::Cron(Cron)`, and both serialise as
+their string form.
+
 ## Folder structure
 
 ```text
 crates/kolo-jobs/
 ├── Cargo.toml
 ├── src/
-│   └── lib.rs              # kinds, states, queues, handlers, worker, schedules
+│   ├── lib.rs              # docs + re-exports only
+│   ├── constants.rs        # schema, SQL text, lease/backoff constants
+│   ├── job_kind.rs         # JobKind contract
+│   ├── job_state.rs        # JobState lifecycle
+│   ├── job.rs              # Job row
+│   ├── new_job.rs          # NewJob builder
+│   ├── queue.rs            # JobQueue trait
+│   ├── in_memory_queue.rs  # InMemoryJobQueue
+│   ├── postgres_queue.rs   # PostgresJobQueue
+│   ├── handler.rs          # JobHandler trait
+│   ├── noop_handler.rs     # NoopJobHandler + noop_handlers
+│   ├── worker.rs           # run_worker loop
+│   ├── recurring_job.rs    # RecurringJob + recurring_jobs
+│   ├── cron.rs             # Cron expression type
+│   ├── cron_error.rs       # CronError
+│   ├── schedule.rs         # Schedule (boot or cron)
+│   ├── weekday.rs          # Weekday
+│   └── helpers.rs          # private id/time/backoff/validation/row helpers
 └── tests/
-    └── jobs.rs             # in-memory queue + worker semantics
+    ├── jobs.rs             # in-memory queue + worker semantics
+    └── cron.rs             # cron builders, parsing and seeded schedules
 ```
+
+### Structure conventions
+
+- One top-level type per file (`cron.rs`, `schedule.rs`, `job.rs`, …); `lib.rs`
+  only declares modules and re-exports (A14).
+- All SQL text, schema names and timing literals live in `constants.rs` (A16).
+- Queue/worker unit tests are integration tests under `tests/`, so the crate has
+  no inline `#[cfg(test)] mod tests` blocks (A17). It has no `env.rs` and reads
+  no process environment (A15).
+- Every function stays at 30 AST statements or fewer (A18).
 
 ## Key types and entry points
 
 | Type / item | File | Responsibility |
 |---|---|---|
-| `JobKind` | `src/lib.rs` | 13-variant contract; `as_str`, `parse`, `ALL` |
-| `JobState` | `src/lib.rs` | `pending`, `leased`, `completed`, `dead_letter` |
-| `Job` / `NewJob` | `src/lib.rs` | Persisted row; enqueue input with builder methods |
-| `JobQueue` | `src/lib.rs` | `enqueue`, `claim`, `complete`, `retry`, `dead_letter` |
-| `PostgresJobQueue` | `src/lib.rs` | `connect` (DDL), `ensure_schema`, `pool`, `JobQueue` impl |
-| `InMemoryJobQueue` | `src/lib.rs` | Deterministic queue with the same rules, for tests |
-| `JobHandler` | `src/lib.rs` | `kind`, `supports`, `handle(Job)` |
-| `impl JobHandler for Arc<T>` | `src/lib.rs` | Forwards a handler through `Arc`, so `Vec<Arc<dyn JobHandler>>` can mix kinds |
-| `NoopJobHandler` / `noop_handlers` | `src/lib.rs` | Succeed without touching the ledger |
-| `run_worker` | `src/lib.rs` | Claim/handle/shutdown loop |
-| `RecurringJob` / `recurring_jobs` | `src/lib.rs` | Seed definitions; `new_job(occurrence)` |
-| `LEASE_DURATION_MS`, `RETRY_BACKOFF_MS`, `CLAIM_BATCH_SIZE` | `src/lib.rs` | `30_000`, `1_000`, `16` |
+| `JobKind` | `src/job_kind.rs` | 13-variant contract; `as_str`, `parse`, `ALL` |
+| `JobState` | `src/job_state.rs` | `pending`, `leased`, `completed`, `dead_letter` |
+| `Job` | `src/job.rs` | Persisted row |
+| `NewJob` | `src/new_job.rs` | Enqueue input with builder methods |
+| `JobQueue` | `src/queue.rs` | `enqueue`, `claim`, `complete`, `retry`, `dead_letter` |
+| `PostgresJobQueue` | `src/postgres_queue.rs` | `connect` (DDL), `ensure_schema`, `pool`, `JobQueue` impl |
+| `InMemoryJobQueue` | `src/in_memory_queue.rs` | Deterministic queue with the same rules, for tests |
+| `JobHandler` | `src/handler.rs` | `kind`, `supports`, `handle(Job)` |
+| `impl JobHandler for Arc<T>` | `src/handler.rs` | Forwards a handler through `Arc`, so `Vec<Arc<dyn JobHandler>>` can mix kinds |
+| `NoopJobHandler` / `noop_handlers` | `src/noop_handler.rs` | Succeed without touching the ledger |
+| `run_worker` | `src/worker.rs` | Claim/handle/shutdown loop |
+| `RecurringJob` / `recurring_jobs` | `src/recurring_job.rs` | Seed definitions; `new_job(occurrence)` |
+| `Cron` | `src/cron.rs` | Validated, canonical five-field expression |
+| `CronError` | `src/cron_error.rs` | Field-count, range and malformed-field rejection |
+| `Schedule` | `src/schedule.rs` | `Boot` (`@boot`) or `Cron(Cron)` |
+| `Weekday` | `src/weekday.rs` | Sunday `0` through Saturday `6` |
+| `LEASE_DURATION_MS`, `RETRY_BACKOFF_MS`, `CLAIM_BATCH_SIZE` | `src/constants.rs` | `30_000`, `1_000`, `16` |
 
 ## Conventions and invariants
 
@@ -244,6 +323,9 @@ claimers never receiving the same job, exponential backoff and dead-lettering at
 the retry budget, terminal dead letters, expired-lease reclaim without an
 attempt increment, tenant/payload isolation, worker failure never calling a
 ledger mutator, clean shutdown, and the one-schedule-per-kind invariant.
+`tests/cron.rs` covers every `Cron` constructor, canonical round-trips,
+out-of-range and malformed rejection, `Schedule` display/serde, and the exact
+seeded schedule for all 13 kinds.
 
 There is currently no integration test for `PostgresJobQueue`; its SQL is only
 exercised when `kolo-app` runs with jobs enabled (`KOLO_JOBS_ENABLED` unset or
@@ -253,10 +335,10 @@ true).
 
 - [Jobs and the v2 facade](../../docs/JOBS-AND-V2.md) — lifecycle, seeded
   schedules, worker wiring, failure semantics.
-- [Architecture](../../docs/ARCHITECTURE.md) — one ledger writer, A1–A13.
-- [`kolo-core` ports](../kolo-core/src/ports.rs) — the domain boundary handlers
+- [Architecture](../../docs/ARCHITECTURE.md) — one ledger writer, A1–A18.
+- [`kolo-core` ports](../kolo-core/src/ports/) — the domain boundary handlers
   ultimately call through the dispatcher.
 - [`kolo-store-postgres`](../kolo-store-postgres/README.md) — the ledger
   adapter; jobs must never depend on it.
-- Composition root: [`kolo-app`](../kolo-app/src/main.rs) — `job_handlers`,
+- Composition root: [`kolo-app`](../kolo-app/README.md) — `job_handlers`,
   `KOLO_JOBS_ENABLED`, worker startup and shutdown.
