@@ -72,9 +72,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-core/src/domain/time.rs": {
-    "mtime": 1796293459.81623,
-    "seen": 1796293614.254689,
-    "ast_hash": "15b0ed547411c3fb7ae4dc24657379b5",
+    "mtime": 1796303514.3122947,
+    "seen": 1796304259.153923,
+    "ast_hash": "9fa32f9fc026b6f09a8ead1bd691e19d",
     "semantic_hash": ""
   },
   "crates/kolo-core/src/error.rs": {
@@ -96,15 +96,15 @@
     "semantic_hash": ""
   },
   "crates/kolo-core/src/ports.rs": {
-    "mtime": 1796303310.4623237,
-    "seen": 1796303441.884161,
-    "ast_hash": "eab3148264fa323dc54e9205820cddd7",
+    "mtime": 1796303758.870229,
+    "seen": 1796304259.1541219,
+    "ast_hash": "e99e06c7b88fa7ccf957bfd49ca22c78",
     "semantic_hash": ""
   },
   "crates/kolo-core/src/records.rs": {
-    "mtime": 1796295283.1110373,
-    "seen": 1796295527.573515,
-    "ast_hash": "5efd063a29dd80b8b13a2b5a621e5958",
+    "mtime": 1796303698.2759936,
+    "seen": 1796304259.154125,
+    "ast_hash": "91a79409f33038160f318a3c2ee571ad",
     "semantic_hash": ""
   },
   "crates/kolo-server/Cargo.toml": {
@@ -132,21 +132,21 @@
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/create_account/command.rs": {
-    "mtime": 1796281648.5539703,
-    "seen": 1796282051.448086,
-    "ast_hash": "8bbd22ea59847d22f431c6bab19fe10b",
+    "mtime": 1796304128.0556908,
+    "seen": 1796304259.154716,
+    "ast_hash": "763ccaa3a1b0ba340f7ac520e80c2d26",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/create_account/handler.rs": {
-    "mtime": 1796282531.2658267,
-    "seen": 1796282680.6086369,
-    "ast_hash": "e6c14d770f7f8bffefad02396ebf9c00",
+    "mtime": 1796303997.4674695,
+    "seen": 1796304259.154718,
+    "ast_hash": "0bc6d955aab6ec55f630a0e7a6136b50",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/create_account/mapper.rs": {
-    "mtime": 1796281648.5597403,
-    "seen": 1796282051.4480891,
-    "ast_hash": "7daddccf2ba54ab203d28545b0cf6c77",
+    "mtime": 1796303997.4679358,
+    "seen": 1796304259.15472,
+    "ast_hash": "52fdc1d332cb82d0c2d2bc2410dffa15",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/create_account/mod.rs": {
@@ -156,15 +156,15 @@
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/create_account/tests.rs": {
-    "mtime": 1796292303.361024,
-    "seen": 1796292554.1311302,
-    "ast_hash": "3b9a02cf04ad99b7fb3c6150b4afaac9",
+    "mtime": 1796303693.0923452,
+    "seen": 1796304259.154803,
+    "ast_hash": "0d7e2bac28eefa21c3b4759b4836aade",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/create_account/validator.rs": {
-    "mtime": 1796281865.5651512,
-    "seen": 1796282051.448094,
-    "ast_hash": "026e2784a6b12110c6282ddaead34425",
+    "mtime": 1796303874.706213,
+    "seen": 1796304259.154805,
+    "ast_hash": "d10012fc690c5905d68eb06c6e86029c",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/mod.rs": {
@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/lib.rs": {
-    "mtime": 1796303267.1753178,
-    "seen": 1796303441.892637,
-    "ast_hash": "3fb5d1d0f46fdc2692e9034663b9db3d",
+    "mtime": 1796304056.4552367,
+    "seen": 1796304259.163424,
+    "ast_hash": "e5266224839944a43b1438bf75315a68",
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "docs/FEATURE_MAP.md": {
-    "mtime": 1796302235.3017576,
-    "seen": 1796302436.731005,
-    "ast_hash": "95fd985048883c49a599134011cba088",
+    "mtime": 1796304234.3993628,
+    "seen": 1796304259.164097,
+    "ast_hash": "e8b25936ab35d12745c942a8f1640a7f",
     "semantic_hash": ""
   },
   "docs/SETUP_DECISIONS.md": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-core/src/reads.rs": {
-    "mtime": 1796296115.3108256,
-    "seen": 1796296413.647191,
-    "ast_hash": "e89f12d6e892a876661effeaf2eb1e7f",
+    "mtime": 1796303595.2158473,
+    "seen": 1796304259.154124,
+    "ast_hash": "dc2f14bdbf370019c62cc49f2e05ed72",
     "semantic_hash": ""
   },
   "crates/kolo-jobs/Cargo.toml": {
@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/reads.rs": {
-    "mtime": 1796301413.3205929,
-    "seen": 1796301759.727159,
-    "ast_hash": "84a8c8a83479b1a48604a97ab5a111fd",
+    "mtime": 1796303986.8865838,
+    "seen": 1796304259.1634839,
+    "ast_hash": "532e282d0cd24e9cec7090ee7594a99e",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/tests/reads_postgres.rs": {
@@ -636,15 +636,15 @@
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/reporting/features/get_trial_balance/command.rs": {
-    "mtime": 1796293241.7169912,
-    "seen": 1796293614.2569568,
-    "ast_hash": "8f88c3b7fb6e9eb488b80567bf3dad12",
+    "mtime": 1796303527.652181,
+    "seen": 1796304259.162694,
+    "ast_hash": "efc119afd5c87cce943081510a1a7ca9",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/reporting/features/get_trial_balance/handler.rs": {
-    "mtime": 1796293241.7199376,
-    "seen": 1796293614.256959,
-    "ast_hash": "9c9020a061b6bb5643cf5af1524b9e57",
+    "mtime": 1796304128.3451467,
+    "seen": 1796304259.162696,
+    "ast_hash": "f8d1375fc00408e39670f5ba502c978e",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/reporting/features/get_trial_balance/mod.rs": {
@@ -660,15 +660,15 @@
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/list_accounts/command.rs": {
-    "mtime": 1796295320.9626212,
-    "seen": 1796295527.575455,
-    "ast_hash": "fe4f686495459a1eb56ae93c9a882f91",
+    "mtime": 1796303564.9358149,
+    "seen": 1796304259.155749,
+    "ast_hash": "c1fb530b586052f4ab2955afdc6678e2",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/list_accounts/handler.rs": {
-    "mtime": 1796295320.9661145,
-    "seen": 1796295527.575459,
-    "ast_hash": "6e701dd351508f37f7bcfced67dea0db",
+    "mtime": 1796303564.9355195,
+    "seen": 1796304259.155751,
+    "ast_hash": "1bbea6eec6e77e90658047581ff261a0",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/list_accounts/mod.rs": {
@@ -780,15 +780,15 @@
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/update_account/command.rs": {
-    "mtime": 1796298423.598816,
-    "seen": 1796298681.151737,
-    "ast_hash": "96349e69bdec8c20782bc2c5f1f59150",
+    "mtime": 1796303749.201384,
+    "seen": 1796304259.156011,
+    "ast_hash": "02e03f4d0e8d3c86bb5e6292c18f6dae",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/update_account/handler.rs": {
-    "mtime": 1796301457.359941,
-    "seen": 1796301759.720922,
-    "ast_hash": "e5fa5539667994011c33484003a7efe3",
+    "mtime": 1796303749.2020195,
+    "seen": 1796304259.156012,
+    "ast_hash": "7cce72ac60f51d6ad927728470fca01f",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/update_account/mod.rs": {
@@ -804,9 +804,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/accounts/features/update_account/validator.rs": {
-    "mtime": 1796298436.9206629,
-    "seen": 1796298681.152069,
-    "ast_hash": "a6e99d2fdc0098111b952b6f8c1a142e",
+    "mtime": 1796303749.2017672,
+    "seen": 1796304259.156169,
+    "ast_hash": "480a944c2c1df102f7b79f78438b960b",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/books/features/create/command.rs": {
@@ -1050,9 +1050,9 @@
     "semantic_hash": ""
   },
   "docs/COMPATIBILITY-GATE.md": {
-    "mtime": 1796303422.3369324,
-    "seen": 1796303441.89329,
-    "ast_hash": "e21e97879324532a380faf68e5ba341e",
+    "mtime": 1796304234.3987224,
+    "seen": 1796304259.164096,
+    "ast_hash": "32c6162ecc86d0a29800c7dd467f3d2c",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/reporting/features/export_csv/command.rs": {
