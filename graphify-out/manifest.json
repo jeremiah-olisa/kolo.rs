@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/reads.rs": {
-    "mtime": 1796296256.5940952,
-    "seen": 1796296413.672935,
-    "ast_hash": "be6dd13abf8d73d6ddaf5f537c17cb9a",
+    "mtime": 1796299979.3746176,
+    "seen": 1796300082.43612,
+    "ast_hash": "1b4da6a87f1168b8d9d82b6ebddfd5f5",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/tests/reads_postgres.rs": {
@@ -1050,9 +1050,9 @@
     "semantic_hash": ""
   },
   "docs/COMPATIBILITY-GATE.md": {
-    "mtime": 1796299915.5169415,
-    "seen": 1796299940.7581718,
-    "ast_hash": "a6120ffca2a64e4822139ec7a80ca7df",
+    "mtime": 1796300035.7177215,
+    "seen": 1796300082.4366689,
+    "ast_hash": "9580f1b9c4c05362f1cb8b1f75444db7",
     "semantic_hash": ""
   }
 }
