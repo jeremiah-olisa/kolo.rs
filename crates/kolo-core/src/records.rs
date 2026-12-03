@@ -93,7 +93,7 @@ pub struct AuditEvent {
 // internally, but on the wire it is the canonical lowercase .NET GUID string;
 // `Timestamp` is the .NET round-trip "O" string. Money already serialises as a
 // decimal string, so it needs no helper here.
-mod serde_guid {
+pub(crate) mod serde_guid {
     use super::*;
 
     pub fn serialize<S: Serializer>(value: &LedgerId, serializer: S) -> Result<S::Ok, S::Error> {
@@ -106,7 +106,7 @@ mod serde_guid {
     }
 }
 
-mod serde_guid_opt {
+pub(crate) mod serde_guid_opt {
     use super::*;
 
     pub fn serialize<S: Serializer>(
@@ -128,7 +128,7 @@ mod serde_guid_opt {
     }
 }
 
-mod serde_timestamp {
+pub(crate) mod serde_timestamp {
     use super::*;
 
     pub fn serialize<S: Serializer>(value: &Timestamp, serializer: S) -> Result<S::Ok, S::Error> {
@@ -141,7 +141,7 @@ mod serde_timestamp {
     }
 }
 
-mod serde_timestamp_opt {
+pub(crate) mod serde_timestamp_opt {
     use super::*;
 
     pub fn serialize<S: Serializer>(

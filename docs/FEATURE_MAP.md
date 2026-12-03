@@ -8,15 +8,15 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 1 | W | `CreateAccountCommand` | `accounts.create_account` | accounts | **built (exemplar)** |
 | 2 | W | `UpdateAccountCommand` | `accounts.update_account` | accounts | Day 3 |
 | 3 | R | `GetAccountBalanceQuery` | `accounts.get_account_balance` | accounts | Day 3 |
-| 4 | R | `GetAccountsQuery` | `accounts.list_accounts` | accounts | Day 3 |
+| 4 | R | `GetAccountsQuery` | `accounts.list_accounts` | accounts | **built** |
 | 5 | R | `GetBalanceQuery` | `accounts.get_balance` | accounts | **built (authoritative + snapshot)** |
 | 6 | R | `GetBookBalanceQuery` | `accounts.get_book_balance` | accounts | Day 3 |
 | 7 | W | `RecordEntryCommand` | `journal.record_entry` | journal_entries | **built (atomic write path)** |
 | 8 | W | `ReverseEntryCommand` | `journal.reverse_entry` | journal_entries | **built** |
 | 9 | W | `ValidateEntryCommand` | `journal.validate_entry` | journal_entries | **built** |
-| 10 | R | `GetNextSequenceNumberQuery` | `journal.next_sequence_number` | journal_entries | Day 3 |
+| 10 | R | `GetNextSequenceNumberQuery` | `journal.next_sequence_number` | journal_entries | **built** |
 | 11 | R | `JournalEntryReferenceQuery` | `journal.entry_reference` | journal_entries | Day 3 |
-| 12 | R | `GetGeneralLedgerQuery` | `reporting.general_ledger` | reporting | Day 4 |
+| 12 | R | `GetGeneralLedgerQuery` | `reporting.general_ledger` | reporting | **built** |
 | 13 | R | `GetJournalEntryDetailQuery` | `reporting.journal_entry_detail` | reporting | **built** |
 | 14 | R | `GetTrialBalanceQuery` | `reporting.trial_balance` | reporting | **built** |
 | 15 | R | `ListJournalEntriesQuery` | `reporting.list_journal_entries` | reporting | **built (filtered keyset)** |
@@ -32,7 +32,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | **built (read-only)** |
 | 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | **built** |
 
-Counts: 26 operations — 13 write, 13 read. **12 built** (accounts create/balance, journal record/reverse/validate, reporting list/detail/trial-balance, audit chain/integrity, periods ensure/future and close).
+Counts: 26 operations — 13 write, 13 read. **15 built** (accounts create/list/balance, journal record/reverse/validate/next-sequence, reporting list/detail/trial-balance/general-ledger, audit chain/integrity, periods ensure and close).
 
 ## Module rule
 

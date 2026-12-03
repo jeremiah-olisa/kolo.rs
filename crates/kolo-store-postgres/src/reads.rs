@@ -7,9 +7,9 @@ use std::collections::{BTreeMap, HashMap};
 use async_trait::async_trait;
 use kolo_core::ports::LedgerReadStore;
 use kolo_core::reads::{
-    balance_from_snapshot, natural_balance, BalanceDelta, BalanceMode, BalanceQuery,
-    BalanceReading, BalanceSnapshot, BalanceSource, JournalFilter, JournalPage, JournalPageRequest,
-    JournalSortField, SortDirection, TrialBalanceRow,
+    balance_from_snapshot, natural_balance, AccountRow, BalanceDelta, BalanceMode, BalanceQuery,
+    BalanceReading, BalanceSnapshot, BalanceSource, GeneralLedgerRow, JournalFilter, JournalPage,
+    JournalPageRequest, JournalSortField, SortDirection, TrialBalanceRow,
 };
 use kolo_core::records::{AccountType, JournalEntryV3, JournalLineV3};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
@@ -267,6 +267,99 @@ impl LedgerReadStore for PostgresStore {
                     debit,
                     credit,
                     balance: natural_balance(account_type, net)?,
+                })
+            })
+            .collect()
+    }
+
+    async fn list_accounts(
+        &self,
+        organisation_id: Option<LedgerId>,
+    ) -> Result<Vec<AccountRow>, KoloError> {
+        let sql = format!(
+            "SELECT a.\"Id\"::text, a.\"OrganisationId\"::text, a.\"Code\", a.\"Name\", a.\"Type\", \
+                    a.\"Currency\", a.\"IsSystem\", \
+                    (extract(epoch from a.\"CreatedAt\")*1000000)::bigint \
+             FROM {schema}.\"Accounts\" a \
+             WHERE a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\" \
+             ORDER BY a.\"Code\"",
+            schema = self.schema
+        );
+        let rows = sqlx::query(sql.as_str())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .fetch_all(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("list_accounts: {error}")))?;
+        rows.into_iter()
+            .map(|row| {
+                Ok(AccountRow {
+                    id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
+                    organisation_id: parse_optional_id(row.get(1))?,
+                    code: row.get(2),
+                    name: row.get(3),
+                    account_type: account_type_from_text(&row.get::<String, _>(4))
+                        .ok_or_else(|| KoloError::Store("unknown account type".to_owned()))?,
+                    currency: row.get(5),
+                    is_system: row.get(6),
+                    created_at: micros_to_timestamp(row.get(7)),
+                })
+            })
+            .collect()
+    }
+
+    async fn next_sequence_number(
+        &self,
+        organisation_id: Option<LedgerId>,
+    ) -> Result<i64, KoloError> {
+        Ok(self.head_sequence(organisation_id, None).await? + 1)
+    }
+
+    async fn general_ledger(
+        &self,
+        organisation_id: Option<LedgerId>,
+        account_id: LedgerId,
+        book_id: Option<LedgerId>,
+        from_sequence: Option<i64>,
+        to_sequence: Option<i64>,
+    ) -> Result<Vec<GeneralLedgerRow>, KoloError> {
+        let sql = format!(
+            "SELECT e.\"Id\"::text, e.\"SequenceNumber\", \
+                    (extract(epoch from e.\"EntryDate\")*1000000)::bigint, e.\"Reference\", \
+                    e.\"Description\", l.\"AccountId\"::text, l.\"Amount\"::text, l.\"EntryType\", \
+                    l.\"Currency\", l.\"BalanceBefore\"::text, l.\"BalanceAfter\"::text \
+             FROM {schema}.\"JournalLines\" l \
+             JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
+             WHERE l.\"AccountId\" = $1::uuid \
+               AND e.\"OrganisationId\" IS NOT DISTINCT FROM $2::uuid \
+               AND ($3::uuid IS NULL OR e.\"BookId\" = $3::uuid) \
+               AND ($4::bigint IS NULL OR e.\"SequenceNumber\" >= $4::bigint) \
+               AND ($5::bigint IS NULL OR e.\"SequenceNumber\" <= $5::bigint) \
+             ORDER BY e.\"SequenceNumber\", l.\"Id\"",
+            schema = self.schema
+        );
+        let rows = sqlx::query(sql.as_str())
+            .bind(account_id.to_string())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .bind(book_id.map(|id| id.to_string()))
+            .bind(from_sequence)
+            .bind(to_sequence)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("general_ledger: {error}")))?;
+        rows.into_iter()
+            .map(|row| {
+                Ok(GeneralLedgerRow {
+                    entry_id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
+                    sequence_number: row.get(1),
+                    entry_date: micros_to_timestamp(row.get(2)),
+                    reference: row.get(3),
+                    description: row.get(4),
+                    account_id: parse_ledger_id(row.get::<String, _>(5).as_str())?,
+                    amount: Money::parse(row.get::<String, _>(6).as_str())?,
+                    is_debit: row.get::<String, _>(7) == "Debit",
+                    currency: row.get(8),
+                    balance_before: Money::parse(row.get::<String, _>(9).as_str())?,
+                    balance_after: Money::parse(row.get::<String, _>(10).as_str())?,
                 })
             })
             .collect()

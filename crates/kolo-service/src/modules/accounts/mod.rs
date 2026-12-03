@@ -8,6 +8,7 @@ pub use self::features::create_account;
 
 use self::features::create_account::CreateAccountCommand;
 use self::features::get_balance::GetBalanceCommand;
+use self::features::list_accounts::ListAccountsQuery;
 
 /// Registers every account action with the ledger.
 pub struct AccountsModule;
@@ -17,6 +18,7 @@ impl AccountsModule {
     pub fn register(ledger: &mut Ledger) {
         ledger.register::<CreateAccountCommand>();
         ledger.register::<GetBalanceCommand>();
+        ledger.register::<ListAccountsQuery>();
     }
 }
 

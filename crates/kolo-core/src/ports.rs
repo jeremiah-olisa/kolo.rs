@@ -10,7 +10,8 @@ use std::collections::BTreeMap;
 use crate::audit::AuditReport;
 use crate::domain::{ids::LedgerId, money::Money, time::Timestamp};
 use crate::reads::{
-    BalanceQuery, BalanceReading, BalanceSnapshot, JournalPage, JournalPageRequest, TrialBalanceRow,
+    AccountRow, BalanceQuery, BalanceReading, BalanceSnapshot, GeneralLedgerRow, JournalPage,
+    JournalPageRequest, TrialBalanceRow,
 };
 use crate::records::{Account, AuditEvent, JournalEntryV3, NewAccount, Principal};
 use crate::KoloError;
@@ -248,6 +249,31 @@ pub trait LedgerReadStore: Send + Sync {
         _organisation_id: Option<LedgerId>,
         _book_id: Option<LedgerId>,
     ) -> Result<Vec<TrialBalanceRow>, KoloError> {
+        Ok(Vec::new())
+    }
+
+    async fn list_accounts(
+        &self,
+        _organisation_id: Option<LedgerId>,
+    ) -> Result<Vec<AccountRow>, KoloError> {
+        Ok(Vec::new())
+    }
+
+    async fn next_sequence_number(
+        &self,
+        _organisation_id: Option<LedgerId>,
+    ) -> Result<i64, KoloError> {
+        Ok(1)
+    }
+
+    async fn general_ledger(
+        &self,
+        _organisation_id: Option<LedgerId>,
+        _account_id: LedgerId,
+        _book_id: Option<LedgerId>,
+        _from_sequence: Option<i64>,
+        _to_sequence: Option<i64>,
+    ) -> Result<Vec<GeneralLedgerRow>, KoloError> {
         Ok(Vec::new())
     }
 }

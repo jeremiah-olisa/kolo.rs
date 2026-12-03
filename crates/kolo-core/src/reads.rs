@@ -327,6 +327,36 @@ impl JournalCursor {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GeneralLedgerRow {
+    pub entry_id: LedgerId,
+    pub sequence_number: i64,
+    pub entry_date: Timestamp,
+    pub reference: String,
+    pub description: String,
+    pub account_id: LedgerId,
+    pub amount: Money,
+    pub is_debit: bool,
+    pub currency: String,
+    pub balance_before: Money,
+    pub balance_after: Money,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountRow {
+    #[serde(with = "crate::records::serde_guid")]
+    pub id: LedgerId,
+    #[serde(with = "crate::records::serde_guid_opt")]
+    pub organisation_id: Option<LedgerId>,
+    pub code: String,
+    pub name: String,
+    pub account_type: AccountType,
+    pub currency: String,
+    pub is_system: bool,
+    #[serde(with = "crate::records::serde_timestamp")]
+    pub created_at: Timestamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrialBalanceRow {
     pub account_id: LedgerId,
     pub code: String,
