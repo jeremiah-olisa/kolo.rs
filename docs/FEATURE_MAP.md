@@ -160,6 +160,12 @@ on each line stay tenant-wide for audit recomputation. Reversals bypass the
 contra-normal mode but still honour the negative and floor guards, matching the
 correction path.
 
+Approval attribution is policy-driven too: `require_distinct_approver` (default
+false) makes an approver mandatory, refuses case-insensitive self-approval,
+requires the configurable `approver_permission`, and defaults the approval
+instant to the posting instant. Reversals are exempt. `RustS25SegregationOfDutiesTests`
+covers both the refusal paths and the recorded approval.
+
 Failure messages are also policy-driven: `include_error_details` (default true,
 `KOLO_INCLUDE_ERROR_DETAILS=false` to redact) keeps the C# detailed text while
 redacting account, entry and account-code identifiers to a fixed, actionable

@@ -72,6 +72,13 @@ pub struct LedgerConfig {
     /// off, failure messages that embed account/entry identifiers are replaced
     /// by an identifier-free message of the same error kind.
     pub include_error_details: bool,
+    /// Mirrors C# `LedgerOptions.RequireDistinctApprover` (default `false`).
+    /// When on, every posting must name an approver that differs from the
+    /// actor, and the actor must hold `approver_permission`.
+    pub require_distinct_approver: bool,
+    /// Mirrors C# `LedgerOptions.ApproverPermission`, which defaults to
+    /// `finance.journal.post`.
+    pub approver_permission: String,
     pub schema: String,
     pub max_page_size: usize,
 }
@@ -84,6 +91,8 @@ impl Default for LedgerConfig {
             allow_delegated_authz: false,
             allow_system_account_posting: false,
             include_error_details: true,
+            require_distinct_approver: false,
+            approver_permission: "finance.journal.post".to_owned(),
             schema: "finance".to_owned(),
             max_page_size: 100,
         }

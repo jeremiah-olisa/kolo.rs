@@ -45,11 +45,17 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     let allow_system_account_posting = parse_bool_env("KOLO_ALLOW_SYSTEM_ACCOUNT_POSTING", false)?;
     let include_error_details = parse_bool_env("KOLO_INCLUDE_ERROR_DETAILS", true)?;
+    let require_distinct_approver = parse_bool_env("KOLO_REQUIRE_DISTINCT_APPROVER", false)?;
+    let approver_permission = env_or("KOLO_APPROVER_PERMISSION", "finance.journal.post")
+        .trim()
+        .to_owned();
     let config = LedgerConfig {
         schema: schema.clone(),
         multi_tenant,
         allow_system_account_posting,
         include_error_details,
+        require_distinct_approver,
+        approver_permission,
         ..LedgerConfig::default()
     };
     config.validate()?;

@@ -130,6 +130,8 @@ fn health_body(config: &LedgerConfig, operations: Vec<&'static str>) -> Value {
         "policy": {
             "allow_system_account_posting": config.allow_system_account_posting,
             "include_error_details": config.include_error_details,
+            "require_distinct_approver": config.require_distinct_approver,
+            "approver_permission": config.approver_permission,
         },
         "operations": operations,
     })

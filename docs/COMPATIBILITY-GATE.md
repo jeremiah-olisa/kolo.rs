@@ -257,10 +257,7 @@ client could not read back an approval it had supplied.
 - a `Local` approval instant is normalised to UTC before storage and hashing,
   matching the C# `ToUniversalTime` rule.
 
-Not ported: the `RequireDistinctApprover` enforcement mode (approval mandatory,
-case-insensitive self-approval refusal, approver permission required). It needs
-a dedicated approval permission and is opt-in in C#, so the default behaviour
-above is what existing clients rely on.
+The enforcement mode is ported separately; see the next section.
 
 Single-command gate: **50 passed, 0 failed**.
 
@@ -300,4 +297,38 @@ opt-in (:18081) and redacted (:18082), selected by
 `KOLO_RUST_HTTP_BASE_URL_REDACTED`.
 
 Single-command gate: **57 passed, 0 failed**. Rust workspace with a live
+Postgres: **163 passed, 0 failed**.
+
+## Segregation-of-duties enforcement batch (S25 enabled mode)
+
+`require_distinct_approver` (default `false`) and `approver_permission`
+(default `finance.journal.post`) mirror the C# options;
+`KOLO_REQUIRE_DISTINCT_APPROVER=true` and `KOLO_APPROVER_PERMISSION=...` set
+them, and `/health` reports both.
+
+With the rule on, `journal.record_entry`:
+
+- refuses a missing approver with `require_distinct_approver` and
+  `approvedByUserId` named in the message;
+- refuses an approver equal to the actor case-insensitively
+  (`Segregation of duties` / `Self-approval` in the message);
+- requires the actor to hold `approver_permission`, otherwise returns
+  `permission_denied` naming the permission and the approver;
+- defaults the approval instant to the posting instant when the request omits
+  it;
+- leaves reversals untouched: a correction records no approval and is never
+  blocked.
+
+`RustS25SegregationOfDutiesTests` (6 cases) runs against the approval door
+(:18083, `KOLO_REQUIRE_DISTINCT_APPROVER=true`,
+`KOLO_APPROVER_PERMISSION=finance.journal.approve`) with tokens that include or
+omit the approver permission, and asserts audit integrity after approved
+postings and reversals.
+
+Four doors now back the gate: policy default (:18080), system-account opt-in
+(:18081), redacted (:18082) and approval-enforcing (:18083), selected by
+`KOLO_RUST_HTTP_BASE_URL`, `KOLO_RUST_HTTP_BASE_URL_SYSTEM_POSTING`,
+`KOLO_RUST_HTTP_BASE_URL_REDACTED` and `KOLO_RUST_HTTP_BASE_URL_APPROVAL`.
+
+Single-command gate: **63 passed, 0 failed**. Rust workspace with a live
 Postgres: **163 passed, 0 failed**.
