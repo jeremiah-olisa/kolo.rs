@@ -3,13 +3,9 @@ use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
 use kolo_core::records::{REALM_PERIOD_MANAGE, REALM_REPORT_READ};
 use kolo_core::KoloError;
-use serde::Serialize;
-#[derive(Clone, Debug, Serialize)]
-pub struct IsLockedResponse {
-    pub year: i32,
-    pub month: i32,
-    pub locked: bool,
-}
+
+pub use super::response::IsLockedResponse;
+
 #[async_trait]
 impl Action for IsLockedQuery {
     type Output = IsLockedResponse;

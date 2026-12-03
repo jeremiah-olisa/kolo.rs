@@ -7,10 +7,8 @@ use kolo_core::{KoloError, LedgerId};
 use sqlx::Row;
 use uuid::Uuid;
 
+use crate::constants::{AUDIT_CHAIN_VERSION, AUDIT_GENESIS_HASH};
 use crate::PostgresStore;
-
-const GENESIS: &str = "GENESIS";
-const VERSION: &str = "audit-v2";
 
 impl PostgresStore {
     /// Append one audit row, chaining from the tenant's current audit tail.
@@ -25,9 +23,9 @@ impl PostgresStore {
         .fetch_optional(&self.pool)
         .await
         .map_err(|error| KoloError::Store(format!("audit tail: {error}")))?;
-        let previous = previous.unwrap_or_else(|| GENESIS.to_owned());
+        let previous = previous.unwrap_or_else(|| AUDIT_GENESIS_HASH.to_owned());
         let preimage = format!(
-            "{VERSION}|{table}|{operation}|{record}|{by}|{ip}|{description}|{before}|{after}|{previous}",
+            "{AUDIT_CHAIN_VERSION}|{table}|{operation}|{record}|{by}|{ip}|{description}|{before}|{after}|{previous}",
             table = "Kolo",
             operation = event.operation,
             record = event.actor_id,
@@ -87,7 +85,7 @@ impl PostgresStore {
             entries_checked: rows.len(),
             ..AuditReport::default()
         };
-        let mut previous = GENESIS.to_owned();
+        let mut previous = AUDIT_GENESIS_HASH.to_owned();
         for (index, row) in rows.iter().enumerate() {
             let stored_previous: String = row.get("PreviousAuditEntryHash");
             if stored_previous != previous {
@@ -99,7 +97,7 @@ impl PostgresStore {
                 });
             }
             let preimage = format!(
-                "{VERSION}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
+                "{AUDIT_CHAIN_VERSION}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
                 row.get::<String, _>("TableName"),
                 row.get::<String, _>("OperationType"),
                 row.get::<String, _>("RecordId"),

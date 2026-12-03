@@ -1,16 +1,11 @@
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
-use kolo_core::reads::TrialBalanceRow;
 use kolo_core::records::{REALM_JOURNAL_READ, REALM_REPORT_READ};
 use kolo_core::{KoloError, LedgerId, Timestamp};
-use serde::Serialize;
 
 use super::command::TrialBalanceQuery;
 
-#[derive(Clone, Debug, Serialize)]
-pub struct TrialBalanceResponse {
-    pub accounts: Vec<TrialBalanceRow>,
-}
+pub use super::response::TrialBalanceResponse;
 
 #[async_trait]
 impl Action for TrialBalanceQuery {

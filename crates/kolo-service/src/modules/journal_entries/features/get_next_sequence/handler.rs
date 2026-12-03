@@ -2,14 +2,10 @@ use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
 use kolo_core::records::{REALM_JOURNAL_READ, REALM_REPORT_READ};
 use kolo_core::KoloError;
-use serde::{Deserialize, Serialize};
 
 use super::command::NextSequenceQuery;
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct NextSequenceResponse {
-    pub sequence_number: i64,
-}
+pub use super::response::NextSequenceResponse;
 
 #[async_trait]
 impl Action for NextSequenceQuery {

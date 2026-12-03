@@ -3,15 +3,9 @@ use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
 use kolo_core::reads::{BalanceMode, BalanceQuery};
 use kolo_core::records::{REALM_ACCOUNT_MANAGE, REALM_REPORT_READ};
-use kolo_core::{KoloError, LedgerId, Money};
-use serde::Serialize;
+use kolo_core::{KoloError, LedgerId};
 
-#[derive(Clone, Debug, Serialize)]
-pub struct GetBookBalanceResponse {
-    pub account_id: LedgerId,
-    pub book_id: LedgerId,
-    pub balance: Money,
-}
+pub use super::response::GetBookBalanceResponse;
 
 #[async_trait]
 impl Action for GetBookBalanceQuery {

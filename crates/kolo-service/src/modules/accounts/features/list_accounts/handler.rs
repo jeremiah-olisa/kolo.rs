@@ -1,16 +1,11 @@
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
-use kolo_core::reads::AccountRow;
 use kolo_core::records::{REALM_ACCOUNT_MANAGE, REALM_REPORT_READ};
 use kolo_core::KoloError;
-use serde::Serialize;
 
 use super::command::ListAccountsQuery;
 
-#[derive(Clone, Debug, Serialize)]
-pub struct ListAccountsResponse {
-    pub accounts: Vec<AccountRow>,
-}
+pub use super::response::ListAccountsResponse;
 
 #[async_trait]
 impl Action for ListAccountsQuery {

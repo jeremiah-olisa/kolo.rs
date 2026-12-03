@@ -2,16 +2,11 @@ use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
 use kolo_core::records::REALM_JOURNAL_POST;
 use kolo_core::KoloError;
-use serde::Serialize;
 
 use super::command::ValidateEntryCommand;
 use super::validator::validate_entry;
 
-#[derive(Clone, Debug, Serialize)]
-pub struct ValidateEntryResponse {
-    pub valid: bool,
-    pub lines: usize,
-}
+pub use super::response::ValidateEntryResponse;
 
 #[async_trait]
 impl Action for ValidateEntryCommand {

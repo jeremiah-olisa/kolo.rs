@@ -9,12 +9,12 @@
 
 use std::path::PathBuf;
 
-use kolo_conformance::{load_corpus, replay, verify_case, ReplaySummary};
-
-const MIN_CASES: usize = 10_000;
+use kolo_conformance::{
+    load_corpus, replay, verify_case, ReplaySummary, CORPUS_PATH_ENV, MIN_CASES,
+};
 
 fn corpus_path() -> PathBuf {
-    if let Some(path) = std::env::var_os("KOLO_CORPUS_PATH") {
+    if let Some(path) = std::env::var_os(CORPUS_PATH_ENV) {
         return PathBuf::from(path);
     }
 

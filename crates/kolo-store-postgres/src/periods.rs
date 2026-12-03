@@ -1,12 +1,14 @@
 //! Accounting-period controls. Ensure is idempotent; close is the only lock.
 
-use crate::parse_ledger_id;
 use async_trait::async_trait;
 use kolo_core::ports::PeriodStore;
 use kolo_core::reads::BookRow;
 use kolo_core::{KoloError, LedgerId};
+use sqlx::postgres::PgRow;
+use sqlx::Row;
 use uuid::Uuid;
 
+use crate::store::parse_ledger_id;
 use crate::PostgresStore;
 
 #[async_trait]
@@ -168,22 +170,7 @@ impl PeriodStore for PostgresStore {
             .fetch_all(&self.pool)
             .await
             .map_err(|error| KoloError::Store(format!("list_books: {error}")))?;
-        rows.into_iter()
-            .map(|row| {
-                use sqlx::Row;
-                Ok(BookRow {
-                    id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
-                    organisation_id: match row.get::<Option<String>, _>(1) {
-                        Some(value) => Some(parse_ledger_id(value.as_str())?),
-                        None => None,
-                    },
-                    name: row.get(2),
-                    code: row.get(3),
-                    currency: row.get(4),
-                    is_active: row.get(5),
-                })
-            })
-            .collect()
+        rows.into_iter().map(|row| book_row(&row)).collect()
     }
 
     async fn create_book(
@@ -222,6 +209,21 @@ impl PeriodStore for PostgresStore {
         })
     }
 }
+
+fn book_row(row: &PgRow) -> Result<BookRow, KoloError> {
+    Ok(BookRow {
+        id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
+        organisation_id: match row.get::<Option<String>, _>(1) {
+            Some(value) => Some(parse_ledger_id(value.as_str())?),
+            None => None,
+        },
+        name: row.get(2),
+        code: row.get(3),
+        currency: row.get(4),
+        is_active: row.get(5),
+    })
+}
+
 fn validate_month(year: i32, month: i32) -> Result<(), KoloError> {
     if !(1..=12).contains(&month) {
         return Err(KoloError::Validation("month must be 1..=12".to_owned()));

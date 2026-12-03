@@ -2,17 +2,11 @@ use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
 use kolo_core::records::{REALM_JOURNAL_READ, REALM_REPORT_READ};
 use kolo_core::KoloError;
-use serde::Serialize;
 
 use super::command::ExportCsvQuery;
 use super::validator::{validate, ValidatedExport};
 
-#[derive(Clone, Debug, Serialize)]
-pub struct ExportCsvResponse {
-    pub csv: String,
-    pub row_count: u64,
-    pub neutralised: bool,
-}
+pub use super::response::ExportCsvResponse;
 
 #[async_trait]
 impl Action for ExportCsvQuery {

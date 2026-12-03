@@ -8,16 +8,17 @@ use async_trait::async_trait;
 use kolo_core::ports::LedgerReadStore;
 use kolo_core::reads::{
     balance_from_snapshot, natural_balance, AccountRow, BalanceDelta, BalanceMode, BalanceQuery,
-    BalanceReading, BalanceSnapshot, BalanceSource, GeneralLedgerRow, JournalEntryReferenceInfo,
-    JournalFilter, JournalPage, JournalPageRequest, JournalSortField, ReconciliationDifference,
-    ReconciliationReport, SortDirection, TrialBalanceRow,
+    BalanceReading, BalanceSnapshot, BalanceSource, GeneralLedgerRow, JournalCursor,
+    JournalEntryReferenceInfo, JournalFilter, JournalPage, JournalPageRequest, JournalSortField,
+    ReconciliationDifference, ReconciliationReport, SortDirection, TrialBalanceRow,
 };
 use kolo_core::records::{AccountType, JournalEntryV3, JournalLineV3};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
 use sqlx::postgres::{PgRow, Postgres};
 use sqlx::{QueryBuilder, Row};
 
-use crate::{account_type_from_text, parse_ledger_id, PostgresStore};
+use crate::store::{account_type_from_text, parse_ledger_id};
+use crate::PostgresStore;
 
 #[async_trait]
 impl LedgerReadStore for PostgresStore {
@@ -34,41 +35,7 @@ impl LedgerReadStore for PostgresStore {
             .account_type(query.organisation_id, query.account_id)
             .await?;
 
-        let (snapshot, deltas) = if query.is_snapshot_safe() {
-            let snapshot = self
-                .latest_snapshot(
-                    query.organisation_id,
-                    query.book_id,
-                    query.account_id,
-                    through_sequence,
-                )
-                .await?;
-            let after = snapshot
-                .as_ref()
-                .map(|(sequence, _)| *sequence)
-                .unwrap_or(0);
-            let deltas = self
-                .list_deltas(
-                    query.organisation_id,
-                    query.book_id,
-                    query.account_id,
-                    after,
-                    through_sequence,
-                )
-                .await?;
-            (snapshot, deltas)
-        } else {
-            let deltas = self
-                .list_deltas(
-                    query.organisation_id,
-                    query.book_id,
-                    query.account_id,
-                    0,
-                    through_sequence,
-                )
-                .await?;
-            (None, deltas)
-        };
+        let (snapshot, deltas) = self.load_reading_parts(&query, through_sequence).await?;
 
         let (net, snapshot_sequence, delta_lines) = balance_from_snapshot(snapshot, &deltas)?;
         let natural = natural_balance(account_type, net)?;
@@ -102,52 +69,9 @@ impl LedgerReadStore for PostgresStore {
         let mut builder = QueryBuilder::<Postgres>::new(self.entry_select());
         push_filters(&mut builder, &request.filter);
         if let Some(cursor) = &cursor {
-            let entry_date = cursor.entry_date.clone();
-            match (request.sort, request.direction) {
-                (JournalSortField::EntryDate, SortDirection::Descending) => {
-                    builder
-                        .push(" AND (e.\"EntryDate\", e.\"SequenceNumber\") < (")
-                        .push_bind(entry_date)
-                        .push("::timestamptz, ")
-                        .push_bind(cursor.sequence_number)
-                        .push("::bigint)");
-                }
-                (JournalSortField::EntryDate, SortDirection::Ascending) => {
-                    builder
-                        .push(" AND (e.\"EntryDate\", e.\"SequenceNumber\") > (")
-                        .push_bind(entry_date)
-                        .push("::timestamptz, ")
-                        .push_bind(cursor.sequence_number)
-                        .push("::bigint)");
-                }
-                (JournalSortField::SequenceNumber, SortDirection::Descending) => {
-                    builder
-                        .push(" AND e.\"SequenceNumber\" < ")
-                        .push_bind(cursor.sequence_number)
-                        .push("::bigint");
-                }
-                (JournalSortField::SequenceNumber, SortDirection::Ascending) => {
-                    builder
-                        .push(" AND e.\"SequenceNumber\" > ")
-                        .push_bind(cursor.sequence_number)
-                        .push("::bigint");
-                }
-            }
+            push_cursor_filter(&mut builder, cursor, request.sort, request.direction);
         }
-        match (request.sort, request.direction) {
-            (JournalSortField::EntryDate, SortDirection::Descending) => {
-                builder.push(" ORDER BY e.\"EntryDate\" DESC, e.\"SequenceNumber\" DESC");
-            }
-            (JournalSortField::EntryDate, SortDirection::Ascending) => {
-                builder.push(" ORDER BY e.\"EntryDate\" ASC, e.\"SequenceNumber\" ASC");
-            }
-            (JournalSortField::SequenceNumber, SortDirection::Descending) => {
-                builder.push(" ORDER BY e.\"SequenceNumber\" DESC");
-            }
-            (JournalSortField::SequenceNumber, SortDirection::Ascending) => {
-                builder.push(" ORDER BY e.\"SequenceNumber\" ASC");
-            }
-        }
+        push_order_by(&mut builder, request.sort, request.direction);
         builder.push(" LIMIT ").push_bind(fetch as i64);
 
         let rows = builder
@@ -171,25 +95,8 @@ impl LedgerReadStore for PostgresStore {
             .collect::<Result<Vec<_>, _>>()?;
 
         let total_count = self.count_entries(&request.filter).await?;
-        let next_reference = if has_more {
-            items.last().map(|entry| {
-                kolo_core::reads::JournalCursor::new(entry.entry_date, entry.sequence_number)
-                    .encode()
-            })
-        } else {
-            None
-        }
-        .transpose()?;
-        let previous_reference = cursor.as_ref().map(|_| {
-            items.first().map(|entry| {
-                kolo_core::reads::JournalCursor::new(entry.entry_date, entry.sequence_number)
-                    .encode()
-            })
-        });
-        let previous_reference = match previous_reference {
-            Some(value) => value.transpose()?,
-            None => None,
-        };
+        let next_reference = page_next_reference(has_more, &items)?;
+        let previous_reference = page_previous_reference(cursor.as_ref(), &items)?;
 
         Ok(JournalPage {
             items,
@@ -263,22 +170,7 @@ impl LedgerReadStore for PostgresStore {
             .await
             .map_err(|error| KoloError::Store(format!("trial_balance: {error}")))?;
         rows.into_iter()
-            .map(|row| {
-                let account_type = account_type_from_text(&row.get::<String, _>(3))
-                    .ok_or_else(|| KoloError::Store("unknown account type".to_owned()))?;
-                let debit = Money::parse(row.get::<String, _>(4).as_str())?;
-                let credit = Money::parse(row.get::<String, _>(5).as_str())?;
-                let net = debit.checked_sub(credit)?;
-                Ok(TrialBalanceRow {
-                    account_id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
-                    code: row.get(1),
-                    name: row.get(2),
-                    account_type,
-                    debit,
-                    credit,
-                    balance: natural_balance(account_type, net)?,
-                })
-            })
+            .map(|row| trial_balance_row(&row))
             .collect()
     }
 
@@ -307,30 +199,7 @@ impl LedgerReadStore for PostgresStore {
             .fetch_all(&self.pool)
             .await
             .map_err(|error| KoloError::Store(format!("list_accounts: {error}")))?;
-        rows.into_iter()
-            .map(|row| {
-                Ok(AccountRow {
-                    id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
-                    organisation_id: parse_optional_id(row.get(1))?,
-                    code: row.get(2),
-                    name: row.get(3),
-                    account_type: account_type_from_text(&row.get::<String, _>(4))
-                        .ok_or_else(|| KoloError::Store("unknown account type".to_owned()))?,
-                    currency: row.get(5),
-                    is_system: row.get(6),
-                    created_at: micros_to_timestamp(row.get(7)),
-                    updated_at: micros_to_timestamp(row.get(13)),
-                    parent_account_id: parse_optional_id(row.get(8))?,
-                    metadata_json: row.get(9),
-                    allow_negative_balance: row.get(10),
-                    allow_contra_normal_posting: row.get(11),
-                    minimum_balance: match row.get::<Option<String>, _>(12) {
-                        Some(value) => Some(Money::parse(&value)?),
-                        None => None,
-                    },
-                })
-            })
-            .collect()
+        rows.into_iter().map(|row| account_row(&row)).collect()
     }
 
     async fn next_sequence_number(
@@ -373,21 +242,7 @@ impl LedgerReadStore for PostgresStore {
             .await
             .map_err(|error| KoloError::Store(format!("general_ledger: {error}")))?;
         rows.into_iter()
-            .map(|row| {
-                Ok(GeneralLedgerRow {
-                    entry_id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
-                    sequence_number: row.get(1),
-                    entry_date: micros_to_timestamp(row.get(2)),
-                    reference: row.get(3),
-                    description: row.get(4),
-                    account_id: parse_ledger_id(row.get::<String, _>(5).as_str())?,
-                    amount: Money::parse(row.get::<String, _>(6).as_str())?,
-                    is_debit: row.get::<String, _>(7) == "Debit",
-                    currency: row.get(8),
-                    balance_before: Money::parse(row.get::<String, _>(9).as_str())?,
-                    balance_after: Money::parse(row.get::<String, _>(10).as_str())?,
-                })
-            })
+            .map(|row| general_ledger_row(&row))
             .collect()
     }
 
@@ -569,25 +424,9 @@ impl PostgresStore {
             })
             .await?;
 
-        let sql = format!(
-            "SELECT e.\"Hash\" FROM {schema}.\"JournalEntries\" e \
-             WHERE ($1::uuid IS NULL OR e.\"OrganisationId\" = $1::uuid) \
-               AND e.\"BookId\" = $2::uuid AND e.\"SequenceNumber\" <= $3::bigint \
-             ORDER BY e.\"SequenceNumber\" DESC LIMIT 1",
-            schema = self.schema
-        );
-        let chain_hash = sqlx::query_scalar::<_, String>(sql.as_str())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(book_id.to_string())
-            .bind(through_sequence)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("build_balance_snapshot: {error}")))?
-            .ok_or_else(|| {
-                KoloError::NotFound(format!(
-                    "no journal entry at or before sequence {through_sequence}"
-                ))
-            })?;
+        let chain_hash = self
+            .snapshot_chain_hash(organisation_id, book_id, through_sequence)
+            .await?;
 
         let snapshot = BalanceSnapshot {
             organisation_id,
@@ -614,6 +453,78 @@ impl PostgresStore {
              FROM {schema}.\"JournalEntries\" e WHERE 1=1",
             schema = self.schema
         )
+    }
+
+    /// The chain hash the snapshot anchors to: newest entry for the book at or
+    /// before `through_sequence`.
+    async fn snapshot_chain_hash(
+        &self,
+        organisation_id: Option<LedgerId>,
+        book_id: LedgerId,
+        through_sequence: i64,
+    ) -> Result<String, KoloError> {
+        let sql = format!(
+            "SELECT e.\"Hash\" FROM {schema}.\"JournalEntries\" e \
+             WHERE ($1::uuid IS NULL OR e.\"OrganisationId\" = $1::uuid) \
+               AND e.\"BookId\" = $2::uuid AND e.\"SequenceNumber\" <= $3::bigint \
+             ORDER BY e.\"SequenceNumber\" DESC LIMIT 1",
+            schema = self.schema
+        );
+        sqlx::query_scalar::<_, String>(sql.as_str())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .bind(book_id.to_string())
+            .bind(through_sequence)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("build_balance_snapshot: {error}")))?
+            .ok_or_else(|| {
+                KoloError::NotFound(format!(
+                    "no journal entry at or before sequence {through_sequence}"
+                ))
+            })
+    }
+
+    /// Resolve the snapshot and delta window for one balance reading.
+    async fn load_reading_parts(
+        &self,
+        query: &BalanceQuery,
+        through_sequence: i64,
+    ) -> Result<(Option<(i64, Money)>, Vec<BalanceDelta>), KoloError> {
+        if query.is_snapshot_safe() {
+            let snapshot = self
+                .latest_snapshot(
+                    query.organisation_id,
+                    query.book_id,
+                    query.account_id,
+                    through_sequence,
+                )
+                .await?;
+            let after = snapshot
+                .as_ref()
+                .map(|(sequence, _)| *sequence)
+                .unwrap_or(0);
+            let deltas = self
+                .list_deltas(
+                    query.organisation_id,
+                    query.book_id,
+                    query.account_id,
+                    after,
+                    through_sequence,
+                )
+                .await?;
+            Ok((snapshot, deltas))
+        } else {
+            let deltas = self
+                .list_deltas(
+                    query.organisation_id,
+                    query.book_id,
+                    query.account_id,
+                    0,
+                    through_sequence,
+                )
+                .await?;
+            Ok((None, deltas))
+        }
     }
 
     async fn head_sequence(
@@ -771,35 +682,127 @@ impl PostgresStore {
         let mut grouped: HashMap<String, Vec<JournalLineV3>> = HashMap::new();
         for row in rows {
             let entry_id: String = row.get(0);
-            grouped.entry(entry_id).or_default().push(JournalLineV3 {
-                id: parse_ledger_id(row.get::<String, _>(1).as_str())?,
-                account_id: parse_ledger_id(row.get::<String, _>(2).as_str())?,
-                amount: Money::parse(row.get::<String, _>(3).as_str())?,
-                is_debit: row.get::<String, _>(4) == "Debit",
-                currency: row.get(5),
-                balance_before: Money::parse(row.get::<String, _>(6).as_str())?,
-                balance_after: Money::parse(row.get::<String, _>(7).as_str())?,
-                description: row.get(8),
-                created_by_user_id: row.get(9),
-                metadata_json: row.get(10),
-                account_type: Some(
-                    crate::account_type_from_text(&row.get::<String, _>(11)).ok_or_else(|| {
-                        KoloError::Store("unknown account type on journal line".to_owned())
-                    })?,
-                ),
-            });
+            grouped
+                .entry(entry_id)
+                .or_default()
+                .push(journal_line_from_row(&row)?);
         }
         Ok(grouped)
     }
 }
 
+/// Keyset predicate for the requested sort order and cursor.
+fn push_cursor_filter(
+    builder: &mut QueryBuilder<'_, Postgres>,
+    cursor: &JournalCursor,
+    sort: JournalSortField,
+    direction: SortDirection,
+) {
+    let entry_date = cursor.entry_date.clone();
+    match (sort, direction) {
+        (JournalSortField::EntryDate, SortDirection::Descending) => {
+            builder
+                .push(" AND (e.\"EntryDate\", e.\"SequenceNumber\") < (")
+                .push_bind(entry_date)
+                .push("::timestamptz, ")
+                .push_bind(cursor.sequence_number)
+                .push("::bigint)");
+        }
+        (JournalSortField::EntryDate, SortDirection::Ascending) => {
+            builder
+                .push(" AND (e.\"EntryDate\", e.\"SequenceNumber\") > (")
+                .push_bind(entry_date)
+                .push("::timestamptz, ")
+                .push_bind(cursor.sequence_number)
+                .push("::bigint)");
+        }
+        (JournalSortField::SequenceNumber, SortDirection::Descending) => {
+            builder
+                .push(" AND e.\"SequenceNumber\" < ")
+                .push_bind(cursor.sequence_number)
+                .push("::bigint");
+        }
+        (JournalSortField::SequenceNumber, SortDirection::Ascending) => {
+            builder
+                .push(" AND e.\"SequenceNumber\" > ")
+                .push_bind(cursor.sequence_number)
+                .push("::bigint");
+        }
+    }
+}
+
+fn push_order_by(
+    builder: &mut QueryBuilder<'_, Postgres>,
+    sort: JournalSortField,
+    direction: SortDirection,
+) {
+    match (sort, direction) {
+        (JournalSortField::EntryDate, SortDirection::Descending) => {
+            builder.push(" ORDER BY e.\"EntryDate\" DESC, e.\"SequenceNumber\" DESC");
+        }
+        (JournalSortField::EntryDate, SortDirection::Ascending) => {
+            builder.push(" ORDER BY e.\"EntryDate\" ASC, e.\"SequenceNumber\" ASC");
+        }
+        (JournalSortField::SequenceNumber, SortDirection::Descending) => {
+            builder.push(" ORDER BY e.\"SequenceNumber\" DESC");
+        }
+        (JournalSortField::SequenceNumber, SortDirection::Ascending) => {
+            builder.push(" ORDER BY e.\"SequenceNumber\" ASC");
+        }
+    }
+}
+
+fn page_next_reference(
+    has_more: bool,
+    items: &[JournalEntryV3],
+) -> Result<Option<String>, KoloError> {
+    if !has_more {
+        return Ok(None);
+    }
+    items
+        .last()
+        .map(|entry| JournalCursor::new(entry.entry_date, entry.sequence_number).encode())
+        .transpose()
+}
+
+fn page_previous_reference(
+    cursor: Option<&JournalCursor>,
+    items: &[JournalEntryV3],
+) -> Result<Option<String>, KoloError> {
+    if cursor.is_none() {
+        return Ok(None);
+    }
+    items
+        .first()
+        .map(|entry| JournalCursor::new(entry.entry_date, entry.sequence_number).encode())
+        .transpose()
+}
+
 fn push_filters(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
+    push_organisation_filter(builder, filter);
+    push_book_filter(builder, filter);
+    push_account_filter(builder, filter);
+    push_account_code_filter(builder, filter);
+    push_date_filter(builder, filter);
+    push_sequence_filter(builder, filter);
+    push_source_filter(builder, filter);
+    push_reference_filter(builder, filter);
+    push_user_filter(builder, filter);
+    push_reversal_filter(builder, filter);
+    push_currency_filter(builder, filter);
+    push_metadata_filter(builder, filter);
+}
+
+fn push_organisation_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if let Some(organisation_id) = filter.organisation_id {
         builder
             .push(" AND e.\"OrganisationId\" = ")
             .push_bind(organisation_id.to_string())
             .push("::uuid");
     }
+}
+
+fn push_book_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if !filter.book_ids.is_empty() {
         let books: Vec<String> = filter.book_ids.iter().map(ToString::to_string).collect();
         builder
@@ -807,6 +810,9 @@ fn push_filters(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter
             .push_bind(books)
             .push("::uuid[])");
     }
+}
+
+fn push_account_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if !filter.account_ids.is_empty() {
         let accounts: Vec<String> = filter.account_ids.iter().map(ToString::to_string).collect();
         builder
@@ -814,12 +820,18 @@ fn push_filters(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter
             .push_bind(accounts)
             .push("::uuid[]))");
     }
+}
+
+fn push_account_code_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if !filter.account_codes.is_empty() {
         builder
             .push(" AND EXISTS (SELECT 1 FROM \"JournalLines\" fl JOIN \"Accounts\" fa ON fa.\"Id\" = fl.\"AccountId\" WHERE fl.\"JournalEntryId\" = e.\"Id\" AND fa.\"Code\" = ANY(")
             .push_bind(filter.account_codes.clone())
             .push("::text[]))");
     }
+}
+
+fn push_date_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if let Some(from) = filter.date_from {
         builder
             .push(" AND e.\"EntryDate\" >= ")
@@ -832,6 +844,9 @@ fn push_filters(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter
             .push_bind(to.format_dotnet_o())
             .push("::timestamptz");
     }
+}
+
+fn push_sequence_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if let Some(from) = filter.sequence_from {
         builder
             .push(" AND e.\"SequenceNumber\" >= ")
@@ -840,33 +855,51 @@ fn push_filters(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter
     if let Some(to) = filter.sequence_to {
         builder.push(" AND e.\"SequenceNumber\" <= ").push_bind(to);
     }
+}
+
+fn push_source_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if let Some(source) = &filter.source {
         builder
             .push(" AND e.\"Source\" = ")
             .push_bind(source.clone());
     }
+}
+
+fn push_reference_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if let Some(reference) = &filter.reference_contains {
         builder
             .push(" AND strpos(e.\"Reference\", ")
             .push_bind(reference.clone())
             .push(") > 0");
     }
+}
+
+fn push_user_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if let Some(user) = &filter.created_by_user_id {
         builder
             .push(" AND e.\"CreatedByUserId\" = ")
             .push_bind(user.clone());
     }
+}
+
+fn push_reversal_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if let Some(is_reversal) = filter.is_reversal {
         builder
             .push(" AND e.\"IsReversal\" = ")
             .push_bind(is_reversal);
     }
+}
+
+fn push_currency_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if let Some(currency) = &filter.currency {
         builder
             .push(" AND EXISTS (SELECT 1 FROM \"JournalLines\" cl WHERE cl.\"JournalEntryId\" = e.\"Id\" AND cl.\"Currency\" = ")
             .push_bind(currency.clone())
             .push(")");
     }
+}
+
+fn push_metadata_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
     if let Some(key) = &filter.metadata_key {
         builder
             .push(" AND e.\"Metadata\" ? ")
@@ -879,6 +912,82 @@ fn push_filters(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter
             .push(" = ")
             .push_bind(value.clone());
     }
+}
+
+fn trial_balance_row(row: &PgRow) -> Result<TrialBalanceRow, KoloError> {
+    let account_type = account_type_from_text(&row.get::<String, _>(3))
+        .ok_or_else(|| KoloError::Store("unknown account type".to_owned()))?;
+    let debit = Money::parse(row.get::<String, _>(4).as_str())?;
+    let credit = Money::parse(row.get::<String, _>(5).as_str())?;
+    let net = debit.checked_sub(credit)?;
+    Ok(TrialBalanceRow {
+        account_id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
+        code: row.get(1),
+        name: row.get(2),
+        account_type,
+        debit,
+        credit,
+        balance: natural_balance(account_type, net)?,
+    })
+}
+
+fn account_row(row: &PgRow) -> Result<AccountRow, KoloError> {
+    Ok(AccountRow {
+        id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
+        organisation_id: parse_optional_id(row.get(1))?,
+        code: row.get(2),
+        name: row.get(3),
+        account_type: account_type_from_text(&row.get::<String, _>(4))
+            .ok_or_else(|| KoloError::Store("unknown account type".to_owned()))?,
+        currency: row.get(5),
+        is_system: row.get(6),
+        created_at: micros_to_timestamp(row.get(7)),
+        updated_at: micros_to_timestamp(row.get(13)),
+        parent_account_id: parse_optional_id(row.get(8))?,
+        metadata_json: row.get(9),
+        allow_negative_balance: row.get(10),
+        allow_contra_normal_posting: row.get(11),
+        minimum_balance: match row.get::<Option<String>, _>(12) {
+            Some(value) => Some(Money::parse(&value)?),
+            None => None,
+        },
+    })
+}
+
+fn general_ledger_row(row: &PgRow) -> Result<GeneralLedgerRow, KoloError> {
+    Ok(GeneralLedgerRow {
+        entry_id: parse_ledger_id(row.get::<String, _>(0).as_str())?,
+        sequence_number: row.get(1),
+        entry_date: micros_to_timestamp(row.get(2)),
+        reference: row.get(3),
+        description: row.get(4),
+        account_id: parse_ledger_id(row.get::<String, _>(5).as_str())?,
+        amount: Money::parse(row.get::<String, _>(6).as_str())?,
+        is_debit: row.get::<String, _>(7) == "Debit",
+        currency: row.get(8),
+        balance_before: Money::parse(row.get::<String, _>(9).as_str())?,
+        balance_after: Money::parse(row.get::<String, _>(10).as_str())?,
+    })
+}
+
+fn journal_line_from_row(row: &PgRow) -> Result<JournalLineV3, KoloError> {
+    Ok(JournalLineV3 {
+        id: parse_ledger_id(row.get::<String, _>(1).as_str())?,
+        account_id: parse_ledger_id(row.get::<String, _>(2).as_str())?,
+        amount: Money::parse(row.get::<String, _>(3).as_str())?,
+        is_debit: row.get::<String, _>(4) == "Debit",
+        currency: row.get(5),
+        balance_before: Money::parse(row.get::<String, _>(6).as_str())?,
+        balance_after: Money::parse(row.get::<String, _>(7).as_str())?,
+        description: row.get(8),
+        created_by_user_id: row.get(9),
+        metadata_json: row.get(10),
+        account_type: Some(
+            account_type_from_text(&row.get::<String, _>(11)).ok_or_else(|| {
+                KoloError::Store("unknown account type on journal line".to_owned())
+            })?,
+        ),
+    })
 }
 
 pub(crate) fn entry_from_row(
@@ -946,23 +1055,4 @@ fn parse_metadata(value: Option<String>) -> Result<Option<BTreeMap<String, Strin
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn microsecond_timestamps_round_trip() {
-        let ts = Timestamp::from_unix_nanos(1_704_067_200_123_456_000);
-        assert_eq!(micros_to_timestamp(1_704_067_200_123_456), ts);
-        assert_eq!(ts.format_dotnet_o(), "2024-01-01T00:00:00.1234560Z");
-    }
-
-    #[test]
-    fn metadata_parsing_rejects_non_string_values() {
-        let parsed = parse_metadata(Some(r#"{"note":"ok","amount":1.5}"#.to_owned()));
-        assert!(parsed.is_err());
-        let parsed = parse_metadata(Some(r#"{"note":"ok"}"#.to_owned()))
-            .unwrap()
-            .unwrap();
-        assert_eq!(parsed.get("note").map(String::as_str), Some("ok"));
-    }
-}
+mod tests;

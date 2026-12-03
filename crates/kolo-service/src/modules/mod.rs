@@ -1,11 +1,7 @@
-//! Feature modules. Every module has one `mod.rs` that registers its actions
-//! with the ledger and delegates to `features/<action>/`.
+//! Feature modules. Every module has one `mod.rs` that re-exports its module
+//! type and delegates to `features/<action>/`.
 
-use crate::Ledger;
-
-pub trait Module {
-    fn register(ledger: &mut Ledger);
-}
+mod module;
 
 #[cfg(feature = "accounts")]
 pub mod accounts;
@@ -27,3 +23,5 @@ pub mod closing;
 
 #[cfg(feature = "books")]
 pub mod books;
+
+pub use module::Module;

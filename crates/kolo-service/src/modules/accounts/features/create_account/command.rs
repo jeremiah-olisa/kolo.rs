@@ -30,5 +30,5 @@ pub struct CreateAccountCommand {
 }
 
 fn default_currency() -> String {
-    "NGN".to_owned()
+    crate::constants::DEFAULT_CURRENCY.to_owned()
 }

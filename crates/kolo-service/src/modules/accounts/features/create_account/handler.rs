@@ -1,31 +1,13 @@
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
 use kolo_core::records::{Account, NewAccount, REALM_ACCOUNT_MANAGE};
-use kolo_core::{AccountType, KoloError, LedgerId, Timestamp};
-use serde::Serialize;
+use kolo_core::{KoloError, LedgerId};
 
 use super::command::CreateAccountCommand;
 use super::mapper::to_response;
 use super::validator::validate;
 
-/// Result of a successful account creation.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct CreateAccountResponse {
-    pub id: LedgerId,
-    pub organisation_id: Option<LedgerId>,
-    pub code: String,
-    pub name: String,
-    pub account_type: AccountType,
-    pub currency: String,
-    pub is_system: bool,
-    #[serde(with = "kolo_core::records::serde_guid_opt")]
-    pub parent_account_id: Option<LedgerId>,
-    pub metadata_json: Option<String>,
-    pub allow_negative_balance: bool,
-    pub allow_contra_normal_posting: bool,
-    pub minimum_balance: Option<kolo_core::Money>,
-    pub created_at: Timestamp,
-}
+pub use super::response::CreateAccountResponse;
 
 #[async_trait]
 impl Action for CreateAccountCommand {

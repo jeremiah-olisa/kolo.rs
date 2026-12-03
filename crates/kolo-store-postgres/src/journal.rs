@@ -1,7 +1,8 @@
 //! Atomic journal write path: sequence allocation, authoritative balances,
 //! v3 hash chain and entry/line insert in one `SERIALIZABLE` transaction.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use kolo_core::hash::{compute_entry_hash_v3, GENESIS_HASH, SIGNATURE_VERSION};
@@ -9,13 +10,14 @@ use kolo_core::ports::{JournalStore, NewJournalEntry};
 use kolo_core::reads::natural_balance;
 use kolo_core::records::{AccountType, JournalEntryV3, JournalLineV3};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
-use sqlx::postgres::Postgres;
+use sqlx::postgres::{PgRow, Postgres};
 use sqlx::{Row, Transaction};
 use uuid::Uuid;
 
-use crate::{account_type_from_text, parse_ledger_id, PostgresStore};
-
-const MAX_SEQUENCE_ATTEMPTS: usize = 20;
+use crate::account_state::AccountState;
+use crate::constants::{MAX_SEQUENCE_ATTEMPTS, RETRY_BASE_DELAY_MILLIS, SOURCE_CLOSING};
+use crate::store::{account_type_from_text, parse_ledger_id};
+use crate::PostgresStore;
 
 #[async_trait]
 impl JournalStore for PostgresStore {
@@ -39,8 +41,10 @@ impl JournalStore for PostgresStore {
                 }
                 Err(error) if is_retryable(&error) => {
                     last_error = Some(error);
-                    tokio::time::sleep(std::time::Duration::from_millis(5 * (attempt as u64 + 1)))
-                        .await;
+                    tokio::time::sleep(Duration::from_millis(
+                        RETRY_BASE_DELAY_MILLIS * (attempt as u64 + 1),
+                    ))
+                    .await;
                 }
                 Err(error) => return Err(error),
             }
@@ -63,10 +67,7 @@ impl PostgresStore {
             .await
             .map_err(|error| KoloError::Store(format!("record_entry: begin: {error}")))?;
         validate_request(request)?;
-        sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
-            .execute(&mut *tx)
-            .await
-            .map_err(|error| KoloError::Store(format!("record_entry: isolation: {error}")))?;
+        set_serializable(&mut tx).await?;
 
         self.assert_period_open(&mut tx, request).await?;
         let sequence_number = self.next_sequence(&mut tx, request).await?;
@@ -74,21 +75,8 @@ impl PostgresStore {
             .previous_hash(&mut tx, request, sequence_number)
             .await?;
 
-        let entry_date = truncate_microseconds(request.entry_date);
-        let created_at = truncate_microseconds(request.created_at);
-        if entry_date > created_at {
-            return Err(KoloError::Validation(
-                "entry_date must be <= created_at".to_owned(),
-            ));
-        }
-
-        let account_ids: Vec<String> = request
-            .lines
-            .iter()
-            .map(|line| line.account_id.to_string())
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .collect();
+        let (entry_date, created_at) = entry_timestamps(request)?;
+        let account_ids = account_id_bindings(request);
         let accounts = self
             .account_balances(&mut tx, request.organisation_id, None, &account_ids)
             .await?;
@@ -101,116 +89,11 @@ impl PostgresStore {
                 &account_ids,
             )
             .await?;
+        ensure_accounts_exist(request, &accounts)?;
 
-        let mut balances: HashMap<LedgerId, (AccountState, Money, Money)> = HashMap::new();
-        let mut missing: Vec<String> = request
-            .lines
-            .iter()
-            .filter(|line| !accounts.contains_key(&line.account_id))
-            .map(|line| line.account_id.to_string())
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .collect();
-        if !missing.is_empty() {
-            missing.sort_unstable();
-            return Err(KoloError::NotFound(format!(
-                "Accounts not found: {}. Create them before recording transactions.",
-                missing.join(", ")
-            )));
-        }
-        for line in &request.lines {
-            let state = accounts.get(&line.account_id).cloned().ok_or_else(|| {
-                KoloError::Store(
-                    "account disappeared between the pre-check and the projection".to_owned(),
-                )
-            })?;
-            let totals = balances.entry(line.account_id).or_insert((
-                state.clone(),
-                state.balance,
-                Money::from_units(0, 8),
-            ));
-            let signed = if line.is_debit {
-                line.amount
-            } else {
-                line.amount.negate()?
-            };
-            totals.2 = totals.2.checked_add(signed)?;
-        }
-
-        let mut lines = Vec::with_capacity(request.lines.len());
-        let mut after_by_account = HashMap::new();
-        for (account_id, (state, before, signed_net)) in &balances {
-            let net_change = natural_balance(state.account_type, *signed_net)?;
-            let after = before
-                .checked_add(net_change)?
-                .round_to(Money::DEFAULT_SCALE)?;
-            let before = round_money(*before);
-            // Guards evaluate the entry's own book: funds held in another book must
-            // not authorise a posting that would overdraw this one. The before/after
-            // figures recorded on the line stay aggregate, so audit recomputation
-            // still only needs the tenant-wide history.
-            let guard_state = book_accounts.get(account_id).unwrap_or(state);
-            let guard_after = guard_state
-                .balance
-                .checked_add(net_change)?
-                .round_to(Money::DEFAULT_SCALE)?;
-            // C# `BalanceGuard.CheckContraNormal` refuses a contra-normal posting
-            // only for a shared system account; an ordinary account is warned
-            // about (no logger here) and accepted. Closing revenue/expense
-            // entries depend on that distinction.
-            if !request.is_reversal
-                && net_change.units() < 0
-                && !state.allow_contra_normal_posting
-                && state.is_system
-            {
-                return Err(KoloError::Validation(format!(
-                    "account {account_id} does not permit contra-normal posting"
-                )));
-            }
-            if guard_after.units() < 0
-                && !guard_state.allow_negative_balance
-                && !guard_state.allow_contra_normal_posting
-            {
-                return Err(KoloError::Validation(format!(
-                    "posting would make account {account_id} negative in book {}",
-                    request.book_id
-                )));
-            }
-            if let (true, Some(floor)) = (
-                guard_state.allow_contra_normal_posting,
-                guard_state.minimum_balance,
-            ) {
-                if guard_after < floor {
-                    return Err(KoloError::Validation(format!(
-                        "posting would breach the minimum balance for account {account_id}: \
-                         projected {}, floor {}",
-                        guard_after.format_f8(),
-                        floor.format_f8()
-                    )));
-                }
-            }
-            after_by_account.insert(*account_id, (before, after));
-        }
-
-        for line in &request.lines {
-            let (before, after) = after_by_account
-                .get(&line.account_id)
-                .copied()
-                .ok_or_else(|| KoloError::Store("missing computed balance".to_owned()))?;
-            lines.push(JournalLineV3 {
-                id: new_ledger_id(),
-                account_id: line.account_id,
-                amount: line.amount.round_to(Money::DEFAULT_SCALE)?,
-                is_debit: line.is_debit,
-                currency: line.currency.clone(),
-                balance_before: before,
-                balance_after: after,
-                description: line.description.clone(),
-                created_by_user_id: Some(request.created_by_user_id.clone()),
-                metadata_json: line.metadata_json.clone(),
-                account_type: Some(balances[&line.account_id].0.account_type),
-            });
-        }
+        let balances = accumulate_balances(request, &accounts)?;
+        let after_by_account = project_balances(request, &balances, &book_accounts)?;
+        let lines = build_entry_lines(request, &balances, &after_by_account)?;
 
         let entry_id = new_ledger_id();
         let mut entry = JournalEntryV3 {
@@ -242,10 +125,7 @@ impl PostgresStore {
         };
         let hash = compute_entry_hash_v3(&entry, key);
         entry.hash = Some(hash.clone());
-        self.insert_entry(&mut tx, entry_id, &entry, &hash).await?;
-        for line in &entry.lines {
-            self.insert_line(&mut tx, entry_id, line).await?;
-        }
+        self.persist_entry(&mut tx, entry_id, &entry, &hash).await?;
 
         tx.commit().await.map_err(map_write_error)?;
         Ok(entry)
@@ -266,7 +146,7 @@ impl PostgresStore {
         );
         // Closing entries are dated inside the month they close, exactly like
         // C# `FinanceConstants.SourceClosing`, so they must bypass the lock.
-        if request.source == "closing" {
+        if request.source == SOURCE_CLOSING {
             return Ok(());
         }
         let locked = sqlx::query_scalar::<_, i32>(sql.as_str())
@@ -376,36 +256,9 @@ impl PostgresStore {
             .await
             .map_err(|error| KoloError::Store(format!("account_balances: {error}")))?;
 
-        let mut balances = HashMap::new();
-        for row in rows {
-            let account_id = parse_ledger_id(row.get::<String, _>(0).as_str())?;
-            let account_type = account_type_from_text(&row.get::<String, _>(1))
-                .ok_or_else(|| KoloError::Store("unknown account type".to_owned()))?;
-            let debits = Money::parse(row.get::<String, _>(2).as_str())?;
-            let credits = Money::parse(row.get::<String, _>(3).as_str())?;
-            let natural = match account_type {
-                AccountType::Asset | AccountType::Expense => debits.checked_sub(credits)?,
-                AccountType::Liability | AccountType::Equity | AccountType::Revenue => {
-                    credits.checked_sub(debits)?
-                }
-            };
-            balances.insert(
-                account_id,
-                AccountState {
-                    account_type,
-                    balance: round_money(natural),
-                    allow_negative_balance: row.get(4),
-                    allow_contra_normal_posting: row.get(5),
-                    minimum_balance: match row.get::<Option<String>, _>(6) {
-                        Some(value) => Some(Money::parse(&value)?),
-                        None => None,
-                    },
-                    code: row.get(7),
-                    is_system: row.get(8),
-                },
-            );
-        }
-        Ok(balances)
+        rows.into_iter()
+            .map(|row| account_state_from_row(&row))
+            .collect()
     }
 
     async fn find_entry_by_reference(
@@ -430,6 +283,20 @@ impl PostgresStore {
         let id: String = row.get(0);
         let mut lines = self.lines_by_entry(std::slice::from_ref(&id)).await?;
         crate::reads::entry_from_row(&row, lines.remove(&id).unwrap_or_default()).map(Some)
+    }
+
+    async fn persist_entry(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        entry_id: LedgerId,
+        entry: &JournalEntryV3,
+        hash: &str,
+    ) -> Result<(), KoloError> {
+        self.insert_entry(tx, entry_id, entry, hash).await?;
+        for line in &entry.lines {
+            self.insert_line(tx, entry_id, line).await?;
+        }
+        Ok(())
     }
 
     async fn insert_entry(
@@ -519,15 +386,227 @@ impl PostgresStore {
     }
 }
 
-#[derive(Clone, Debug)]
-struct AccountState {
-    account_type: AccountType,
-    balance: Money,
-    allow_negative_balance: bool,
-    allow_contra_normal_posting: bool,
-    minimum_balance: Option<Money>,
-    code: String,
-    is_system: bool,
+async fn set_serializable(tx: &mut Transaction<'_, Postgres>) -> Result<(), KoloError> {
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+        .execute(&mut **tx)
+        .await
+        .map_err(|error| KoloError::Store(format!("record_entry: isolation: {error}")))?;
+    Ok(())
+}
+
+/// Map one authoritative balance row into the account projection.
+fn account_state_from_row(row: &PgRow) -> Result<(LedgerId, AccountState), KoloError> {
+    let account_id = parse_ledger_id(row.get::<String, _>(0).as_str())?;
+    let account_type = account_type_from_text(&row.get::<String, _>(1))
+        .ok_or_else(|| KoloError::Store("unknown account type".to_owned()))?;
+    let debits = Money::parse(row.get::<String, _>(2).as_str())?;
+    let credits = Money::parse(row.get::<String, _>(3).as_str())?;
+    let natural = match account_type {
+        AccountType::Asset | AccountType::Expense => debits.checked_sub(credits)?,
+        AccountType::Liability | AccountType::Equity | AccountType::Revenue => {
+            credits.checked_sub(debits)?
+        }
+    };
+    let state = AccountState {
+        account_type,
+        balance: round_money(natural),
+        allow_negative_balance: row.get(4),
+        allow_contra_normal_posting: row.get(5),
+        minimum_balance: parse_optional_money(row.get::<Option<String>, _>(6))?,
+        code: row.get(7),
+        is_system: row.get(8),
+    };
+    Ok((account_id, state))
+}
+
+fn parse_optional_money(value: Option<String>) -> Result<Option<Money>, KoloError> {
+    match value {
+        Some(value) => Ok(Some(Money::parse(&value)?)),
+        None => Ok(None),
+    }
+}
+
+/// Truncate both stamps to PostgreSQL's microsecond precision and enforce the
+/// column check in Rust, exactly where the original write path did.
+fn entry_timestamps(request: &NewJournalEntry) -> Result<(Timestamp, Timestamp), KoloError> {
+    let entry_date = truncate_microseconds(request.entry_date);
+    let created_at = truncate_microseconds(request.created_at);
+    if entry_date > created_at {
+        return Err(KoloError::Validation(
+            "entry_date must be <= created_at".to_owned(),
+        ));
+    }
+    Ok((entry_date, created_at))
+}
+
+/// Distinct account ids in deterministic order for the `uuid[]` binds.
+fn account_id_bindings(request: &NewJournalEntry) -> Vec<String> {
+    request
+        .lines
+        .iter()
+        .map(|line| line.account_id.to_string())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
+fn ensure_accounts_exist(
+    request: &NewJournalEntry,
+    accounts: &HashMap<LedgerId, AccountState>,
+) -> Result<(), KoloError> {
+    let mut missing: Vec<String> = request
+        .lines
+        .iter()
+        .filter(|line| !accounts.contains_key(&line.account_id))
+        .map(|line| line.account_id.to_string())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    if !missing.is_empty() {
+        missing.sort_unstable();
+        return Err(KoloError::NotFound(format!(
+            "Accounts not found: {}. Create them before recording transactions.",
+            missing.join(", ")
+        )));
+    }
+    Ok(())
+}
+
+/// Sum signed line amounts per account, seeded with the authoritative balance.
+fn accumulate_balances(
+    request: &NewJournalEntry,
+    accounts: &HashMap<LedgerId, AccountState>,
+) -> Result<HashMap<LedgerId, (AccountState, Money, Money)>, KoloError> {
+    let mut balances = HashMap::new();
+    for line in &request.lines {
+        let state = accounts.get(&line.account_id).cloned().ok_or_else(|| {
+            KoloError::Store(
+                "account disappeared between the pre-check and the projection".to_owned(),
+            )
+        })?;
+        let totals = balances.entry(line.account_id).or_insert((
+            state.clone(),
+            state.balance,
+            Money::from_units(0, 8),
+        ));
+        let signed = if line.is_debit {
+            line.amount
+        } else {
+            line.amount.negate()?
+        };
+        totals.2 = totals.2.checked_add(signed)?;
+    }
+    Ok(balances)
+}
+
+/// Project each touched account forward and run the posting guards.
+fn project_balances(
+    request: &NewJournalEntry,
+    balances: &HashMap<LedgerId, (AccountState, Money, Money)>,
+    book_accounts: &HashMap<LedgerId, AccountState>,
+) -> Result<HashMap<LedgerId, (Money, Money)>, KoloError> {
+    let mut after_by_account = HashMap::new();
+    for (account_id, (state, before, signed_net)) in balances {
+        let net_change = natural_balance(state.account_type, *signed_net)?;
+        let after = before
+            .checked_add(net_change)?
+            .round_to(Money::DEFAULT_SCALE)?;
+        let before = round_money(*before);
+        // Guards evaluate the entry's own book: funds held in another book must
+        // not authorise a posting that would overdraw this one. The before/after
+        // figures recorded on the line stay aggregate, so audit recomputation
+        // still only needs the tenant-wide history.
+        let guard_state = book_accounts.get(account_id).unwrap_or(state);
+        let guard_after = guard_state
+            .balance
+            .checked_add(net_change)?
+            .round_to(Money::DEFAULT_SCALE)?;
+        assert_posting_guards(
+            request,
+            *account_id,
+            state,
+            guard_state,
+            net_change,
+            guard_after,
+        )?;
+        after_by_account.insert(*account_id, (before, after));
+    }
+    Ok(after_by_account)
+}
+
+/// C# `BalanceGuard` parity: contra-normal, negative and floor checks.
+fn assert_posting_guards(
+    request: &NewJournalEntry,
+    account_id: LedgerId,
+    state: &AccountState,
+    guard_state: &AccountState,
+    net_change: Money,
+    guard_after: Money,
+) -> Result<(), KoloError> {
+    // C# `BalanceGuard.CheckContraNormal` refuses a contra-normal posting
+    // only for a shared system account; an ordinary account is warned
+    // about (no logger here) and accepted. Closing revenue/expense
+    // entries depend on that distinction.
+    if !request.is_reversal
+        && net_change.units() < 0
+        && !state.allow_contra_normal_posting
+        && state.is_system
+    {
+        return Err(KoloError::Validation(format!(
+            "account {account_id} does not permit contra-normal posting"
+        )));
+    }
+    if guard_after.units() < 0
+        && !guard_state.allow_negative_balance
+        && !guard_state.allow_contra_normal_posting
+    {
+        return Err(KoloError::Validation(format!(
+            "posting would make account {account_id} negative in book {}",
+            request.book_id
+        )));
+    }
+    if let (true, Some(floor)) = (
+        guard_state.allow_contra_normal_posting,
+        guard_state.minimum_balance,
+    ) {
+        if guard_after < floor {
+            return Err(KoloError::Validation(format!(
+                "posting would breach the minimum balance for account {account_id}: \
+                         projected {}, floor {}",
+                guard_after.format_f8(),
+                floor.format_f8()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn build_entry_lines(
+    request: &NewJournalEntry,
+    balances: &HashMap<LedgerId, (AccountState, Money, Money)>,
+    after_by_account: &HashMap<LedgerId, (Money, Money)>,
+) -> Result<Vec<JournalLineV3>, KoloError> {
+    let mut lines = Vec::with_capacity(request.lines.len());
+    for line in &request.lines {
+        let (before, after) = after_by_account
+            .get(&line.account_id)
+            .copied()
+            .ok_or_else(|| KoloError::Store("missing computed balance".to_owned()))?;
+        lines.push(JournalLineV3 {
+            id: new_ledger_id(),
+            account_id: line.account_id,
+            amount: line.amount.round_to(Money::DEFAULT_SCALE)?,
+            is_debit: line.is_debit,
+            currency: line.currency.clone(),
+            balance_before: before,
+            balance_after: after,
+            description: line.description.clone(),
+            created_by_user_id: Some(request.created_by_user_id.clone()),
+            metadata_json: line.metadata_json.clone(),
+            account_type: Some(balances[&line.account_id].0.account_type),
+        });
+    }
+    Ok(lines)
 }
 
 /// Mirrors C# `ValidateEntryCommand.EnsureSystemAccountPostingAllowed`: a
@@ -630,29 +709,4 @@ fn map_write_error(error: sqlx::Error) -> KoloError {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn microsecond_truncation_is_stable() {
-        let ts = Timestamp::from_unix_nanos(1_704_067_200_123_456_789);
-        assert_eq!(
-            truncate_microseconds(ts).format_dotnet_o(),
-            "2024-01-01T00:00:00.1234560Z"
-        );
-    }
-
-    #[test]
-    fn sequence_conflicts_are_retryable() {
-        let conflict = map_write_error(sqlx::Error::Protocol("x".into()));
-        assert!(!is_retryable(&conflict));
-        assert!(is_retryable(&KoloError::Conflict("x".into())));
-    }
-
-    #[test]
-    fn generated_ids_are_valid_ledger_ids() {
-        let id = new_ledger_id();
-        assert!(!id.is_zero());
-        assert_eq!(id.to_string().len(), 36);
-    }
-}
+mod tests;

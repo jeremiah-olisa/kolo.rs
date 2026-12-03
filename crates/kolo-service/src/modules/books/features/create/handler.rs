@@ -2,15 +2,10 @@ use super::command::CreateBookCommand;
 use super::validator::validate;
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
-use kolo_core::reads::BookRow;
 use kolo_core::records::REALM_ACCOUNT_MANAGE;
 use kolo_core::KoloError;
-use serde::Serialize;
 
-#[derive(Clone, Debug, Serialize)]
-pub struct CreateBookResponse {
-    pub book: BookRow,
-}
+pub use super::response::CreateBookResponse;
 
 #[async_trait]
 impl Action for CreateBookCommand {
@@ -26,7 +21,8 @@ impl Action for CreateBookCommand {
                 ctx.tenant_id(),
                 self.code.trim().to_owned(),
                 self.name.trim().to_owned(),
-                self.currency.unwrap_or_else(|| "NGN".to_owned()),
+                self.currency
+                    .unwrap_or_else(|| crate::constants::DEFAULT_CURRENCY.to_owned()),
                 &actor,
             )
             .await?;

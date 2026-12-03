@@ -6,12 +6,12 @@
 
 use std::path::PathBuf;
 
-use kolo_conformance::{load_corpus, replay, verify_case};
+use kolo_conformance::{load_corpus, replay, verify_case, GOLDEN_PATH_ENV};
 
 const GOLDEN_CASES: usize = 200;
 
 fn golden_path() -> PathBuf {
-    if let Some(path) = std::env::var_os("KOLO_GOLDEN_PATH") {
+    if let Some(path) = std::env::var_os(GOLDEN_PATH_ENV) {
         return PathBuf::from(path);
     }
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));

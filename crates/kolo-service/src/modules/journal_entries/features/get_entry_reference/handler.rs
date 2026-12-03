@@ -1,15 +1,10 @@
 use super::command::EntryReferenceQuery;
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
-use kolo_core::reads::JournalEntryReferenceInfo;
 use kolo_core::records::{REALM_JOURNAL_READ, REALM_REPORT_READ};
 use kolo_core::KoloError;
-use serde::Serialize;
 
-#[derive(Clone, Debug, Serialize)]
-pub struct EntryReferenceResponse {
-    pub entry: Option<JournalEntryReferenceInfo>,
-}
+pub use super::response::EntryReferenceResponse;
 
 #[async_trait]
 impl Action for EntryReferenceQuery {

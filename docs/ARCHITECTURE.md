@@ -66,7 +66,7 @@ Two layers:
 Feature flags cannot disable invariants. A13 enforces that handlers call
 `ctx.require` / `ctx.record_audit` instead of checking `.features.*` directly.
 
-## Architecture rules A1–A13
+## Architecture rules A1–A18
 
 | Rule | Fails when |
 |---|---|
@@ -83,9 +83,32 @@ Feature flags cannot disable invariants. A13 enforces that handlers call
 | A11 ambient identity | static/thread-local current user, tenant or pool |
 | A12 action↔test | action has no matching test |
 | A13 feature flags | invariant bypassed by flag, or ad-hoc flag check in module |
+| A14 one type per file | a file declares more than one struct/enum/trait, or `mod.rs`/`lib.rs` declares a type |
+| A15 env locality | `std::env::var*` outside the crate's single `env.rs`, or env reads with no `env.rs` |
+| A16 constants and keys | `KOLO_*` / `finance.*` literals outside `constants.rs`, or key bytes outside `keys.rs` |
+| A17 tests separate | an inline `#[cfg(test)] mod tests { ... }` instead of a `tests.rs` |
+| A18 granular functions | any function over 30 AST statements |
 
 Each rule has a negative meta-test. A rule that passes because it stopped
 checking is itself a CI failure.
+
+## Source layout conventions
+
+The rules above are enforced against a fixed file shape:
+
+- **One type per file.** File name is the snake_case type name; `mod.rs` and
+  `lib.rs` are re-export facades only.
+- **Tests live beside the code, in their own file.** `#[cfg(test)] mod tests;`
+  points at `tests.rs`; integration tests stay in `tests/`. No inline test
+  modules.
+- **Typed environment.** A crate that reads the process environment has one
+  `env.rs` that parses and validates every variable. Call sites receive a typed
+  struct, never `std::env::var`.
+- **Literal configuration has one home.** Env names, schema/permission strings,
+  defaults and table names live in `constants.rs`; key material lives in
+  `keys.rs`.
+- **Small functions.** Every function stays under 30 statements. An action's
+  `execute` (A4: 25) orchestrates; the steps live in named private helpers.
 
 ## Sequence and tenant scope
 

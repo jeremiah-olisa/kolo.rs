@@ -4,12 +4,8 @@ use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
 use kolo_core::records::REALM_ACCOUNT_MANAGE;
 use kolo_core::KoloError;
-use serde::Serialize;
 
-#[derive(Clone, Debug, Serialize)]
-pub struct UpdateAccountResponse {
-    pub updated: bool,
-}
+pub use super::response::UpdateAccountResponse;
 
 #[async_trait]
 impl Action for UpdateAccountCommand {

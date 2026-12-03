@@ -283,13 +283,13 @@ fn recurring_definitions_cover_every_kind_and_include_the_required_seeds() {
         .iter()
         .find(|definition| definition.kind == JobKind::SnapshotVerify)
         .expect("snapshot verify schedule");
-    assert_eq!(snapshot_verify.cron, "0 * * * *");
+    assert_eq!(snapshot_verify.schedule.to_string(), "0 * * * *");
 
     let schema_validate = definitions
         .iter()
         .find(|definition| definition.kind == JobKind::SchemaValidate)
         .expect("schema validate seed");
-    assert_eq!(schema_validate.cron, "@boot");
+    assert_eq!(schema_validate.schedule.to_string(), "@boot");
 
     let seeded = snapshot_verify.new_job("2026-12-03T10");
     assert_eq!(seeded.kind, JobKind::SnapshotVerify);

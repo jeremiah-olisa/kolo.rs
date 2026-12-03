@@ -3,21 +3,10 @@ use kolo_core::action::{Action, ActionContext};
 use kolo_core::reads::{BalanceMode, BalanceQuery, BalanceReading};
 use kolo_core::records::{REALM_ACCOUNT_MANAGE, REALM_REPORT_READ};
 use kolo_core::{KoloError, LedgerId};
-use serde::Serialize;
 
 use super::command::GetBalanceCommand;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct GetBalanceResponse {
-    pub account_id: LedgerId,
-    pub account_type: kolo_core::AccountType,
-    pub through_sequence: i64,
-    pub net_debit_positive: kolo_core::Money,
-    pub balance: kolo_core::Money,
-    pub mode: &'static str,
-    pub snapshot_sequence: Option<i64>,
-    pub delta_lines: u64,
-}
+pub use super::response::GetBalanceResponse;
 
 #[async_trait]
 impl Action for GetBalanceCommand {

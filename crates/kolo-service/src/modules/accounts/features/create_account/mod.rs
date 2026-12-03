@@ -3,10 +3,11 @@
 pub mod command;
 pub mod handler;
 pub mod mapper;
+pub mod response;
 pub mod validator;
 
 #[cfg(test)]
 mod tests;
 
 pub use command::CreateAccountCommand;
-pub use handler::CreateAccountResponse;
+pub use response::CreateAccountResponse;

@@ -1,15 +1,10 @@
 use super::command::ListBooksQuery;
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
-use kolo_core::reads::BookRow;
 use kolo_core::records::{REALM_ACCOUNT_MANAGE, REALM_REPORT_READ};
 use kolo_core::KoloError;
-use serde::Serialize;
 
-#[derive(Clone, Debug, Serialize)]
-pub struct ListBooksResponse {
-    pub books: Vec<BookRow>,
-}
+pub use super::response::ListBooksResponse;
 
 #[async_trait]
 impl Action for ListBooksQuery {

@@ -1,0 +1,45 @@
+//! One module per architecture rule.
+
+pub mod a10_tenancy;
+pub mod a11_no_ambient_identity;
+pub mod a12_action_test;
+pub mod a13_feature_flags;
+pub mod a14_one_type_per_file;
+pub mod a15_env_locality;
+pub mod a16_constants_and_keys;
+pub mod a17_tests_separate;
+pub mod a18_granular_functions;
+pub mod a1_module_discovery;
+pub mod a2_feature_shape;
+pub mod a3_action_surface;
+pub mod a4_slim_execute;
+pub mod a5_db_locality;
+pub mod a6_layer_dag;
+pub mod a7_keyset;
+pub mod a8_money_boundary;
+pub mod a9_hash_single_authority;
+pub mod layer;
+pub mod manifest;
+pub mod protector;
+
+pub use a10_tenancy::*;
+pub use a11_no_ambient_identity::*;
+pub use a12_action_test::*;
+pub use a13_feature_flags::*;
+pub use a14_one_type_per_file::*;
+pub use a15_env_locality::*;
+pub use a16_constants_and_keys::*;
+pub use a17_tests_separate::*;
+pub use a18_granular_functions::*;
+pub use a1_module_discovery::*;
+pub use a2_feature_shape::*;
+pub use a3_action_surface::*;
+pub use a4_slim_execute::*;
+pub use a5_db_locality::*;
+pub use a6_layer_dag::*;
+pub use a7_keyset::*;
+pub use a8_money_boundary::*;
+pub use a9_hash_single_authority::*;
+pub use layer::Layer;
+pub use manifest::Manifest;
+pub use protector::*;

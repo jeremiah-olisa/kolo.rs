@@ -7,7 +7,10 @@ pub fn validate(c: &CreateBookCommand) -> Result<(), KoloError> {
     if c.name.trim().is_empty() || c.name.len() > 255 {
         return Err(KoloError::Validation("name must be 1..=255".into()));
     }
-    let currency = c.currency.as_deref().unwrap_or("NGN");
+    let currency = c
+        .currency
+        .as_deref()
+        .unwrap_or(crate::constants::DEFAULT_CURRENCY);
     if currency.len() != 3 {
         return Err(KoloError::Validation(
             "currency must be a 3-letter code".into(),

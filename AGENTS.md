@@ -8,7 +8,18 @@ This workspace is a modular-monolith Rust port of Kolo.Ledger. It is governed by
 - `kolo-service` — one crate, modules inside: `src/modules/<module>/features/<action>/{command,handler,validator,mapper,mod}.rs`. One registry + `call(op, req)` dispatcher.
 - `kolo-store-postgres` — implements `KoloStore` port. Only crate allowed to use sqlx/Postgres types.
 - `kolo-server` — axum transport. Routes call dispatcher only; never touches store or hash logic.
-- `kolo-archtests` — source-level NetArchTest equivalent. Every rule has a negative meta-test.
+- `kolo-archtests` — source-level NetArchTest equivalent (A1–A18). Every rule has a negative meta-test.
+
+## Source layout (A14–A18)
+
+- One type per file; name the file snake_case after the type. `mod.rs`/`lib.rs`
+  re-export only.
+- Tests live in `tests.rs` (`#[cfg(test)] mod tests;`), never inline.
+- One `env.rs` per crate that reads the environment; parse and validate there.
+- Env names, schema/permission literals and defaults go in `constants.rs`; key
+  material goes in `keys.rs`.
+- Keep every function under 30 statements; name the private helpers after the
+  step they perform.
 
 ## Non-negotiables (invariants, never feature flags)
 
@@ -32,12 +43,14 @@ This workspace is a modular-monolith Rust port of Kolo.Ledger. It is governed by
 - Cargo features gate compile/install. `LedgerFeatures` gates runtime opt-out (default on).
 - Only disableable: `access_log`, `permission_enforcement` (dangerous), `period_enforcement` (dangerous), `audit_chain_verify_endpoint`, `idempotency` (restricted).
 - Every disabled flag emits startup WARN and appears in `LedgerStatus`. A13 arch test enforces discipline.
+- Cron schedules are typed (`Cron`, `Schedule`), never hand-written strings.
 
 ## Before adding/changing code
 
 1. Pick the module/feature slice. Do not add cross-module imports except through ports/contracts.
 2. Add or update the matching test.
 3. Run `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`.
+   The arch suite (`cargo test -p kolo-archtests`) runs the real-workspace gate.
 4. If Rust toolchain is missing in this environment, still keep files compile-ready and run structural/arch meta checks that do not require cargo.
 
 ## Graph-first

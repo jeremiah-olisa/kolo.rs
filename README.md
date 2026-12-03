@@ -213,7 +213,7 @@ kolo.rs/
     kolo-app/                 binary composition root (store + server + jobs)
     kolo-jobs/                Postgres outbox, worker, handlers
     kolo-ffi/                 C ABI shim
-    kolo-archtests/           source-level architecture rules A1–A13 + P1
+    kolo-archtests/           source-level architecture rules A1–A18 + P1
     kolo-conformance/         differential hash corpus runner
 ```
 
@@ -244,7 +244,7 @@ src/modules/<module>/
 | [`kolo-app`](crates/kolo-app/README.md) | Binary composition root: reads env, builds the store, principal, audit sink and hash keys, starts the server and job worker. |
 | [`kolo-jobs`](crates/kolo-jobs/README.md) | Durable Postgres outbox and worker with leases, retries and dead-lettering. Never writes the ledger. |
 | [`kolo-ffi`](crates/kolo-ffi/README.md) | C ABI shim: `kolo_init`, `kolo_call`, `kolo_call_as`, `kolo_free`. |
-| [`kolo-archtests`](crates/kolo-archtests/README.md) | Source-level architecture rules (A1–A13, P1). Each rule has a negative meta-test. |
+| [`kolo-archtests`](crates/kolo-archtests/README.md) | Source-level architecture rules (A1–A18, P1). Each rule has a negative meta-test. |
 | [`kolo-conformance`](crates/kolo-conformance/README.md) | Replays the C# oracle corpus against `kolo_core::hash`; the gate is 100.000% with zero failures. |
 
 ---
@@ -316,6 +316,13 @@ rule that stops detecting fails the suite.
   are redacted when `include_error_details` is off.
 - **Additive compatibility.** Existing operations and JSON shapes do not change
   under callers; new behaviour is a new operation or an optional field.
+- **One type per file.** `mod.rs` and `lib.rs` only declare modules and
+  re-export; the file name is the snake_case type.
+- **Test files are separate.** `#[cfg(test)] mod tests;` points at `tests.rs`.
+- **Typed environment.** One `env.rs` per crate parses and validates every
+  variable; literal config lives in `constants.rs`, key material in `keys.rs`.
+- **Small functions.** Every function is under 30 statements; an action's
+  `execute` orchestrates named private helpers.
 
 ---
 
@@ -398,7 +405,7 @@ HTTP door and the FFI door against these crates; see
 
 | File | Contents |
 |---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, modular monolith, action shape, the A1–A13 rules |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, modular monolith, action shape, the A1–A18 rules |
 | [`docs/HASH-SPEC-v3.md`](docs/HASH-SPEC-v3.md) | The exact 22-part v3 preimage and signature |
 | [`docs/HASH-STATUS.md`](docs/HASH-STATUS.md) | Oracle corpus results and what they prove |
 | [`docs/JOBS-AND-V2.md`](docs/JOBS-AND-V2.md) | Outbox topology, lifecycle, v1/v2 boundary, snapshot reads |
