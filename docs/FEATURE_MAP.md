@@ -123,3 +123,16 @@ the job body to the supplied URL and retries on non-2xx.
 It builds the same dispatcher/context as the HTTP door and never exposes SQL or
 store handles. The C# test project loads it with `DllImport` and exercises
 create -> record -> balance; see `RustFfiInteropTests.cs`.
+
+## C# adapter
+
+`kolo.net/Kolo.Rust.Client` is the typed adapter over the HTTP/FFI boundary. It
+accepts the existing `JournalEntryRequest` / `JournalLineRequest` DTOs and
+returns `JournalEntryDetailDto`, `TrialBalanceReport` and decimal balances, so
+callers do not rewrite their DTO layer. `RustClientAdapterTests` exercises
+record -> balance -> detail -> trial balance -> reverse with those DTOs.
+
+The EF-based test suite itself still cannot run unchanged: its commands take a
+`FinanceDbContext` and query EF directly. A full adapter would require an EF
+Core provider or a command-interface rewrite; the typed client is the practical
+compatibility layer today.
