@@ -52,7 +52,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let store = PostgresStore::connect(database_url.as_str(), schema.as_str()).await?;
     let principal = Principal::new(LedgerId::ZERO, organisation_id)
         .with_permissions(permissions.iter().cloned());
-    let authz = if permissions.is_empty() {
+    let auth = env_or_none("KOLO_AUTH_JWT_SECRET")
+        .map(|secret| Arc::new(AuthConfig::hs256(secret.as_bytes())));
+    // With bearer auth enabled, permissions come from the token claims. A
+    // non-empty sentinel makes StaticAuthz consult the principal instead of
+    // allowing every caller.
+    let authz = if auth.is_some() && permissions.is_empty() {
+        StaticAuthz::allow(["__token__"])
+    } else if permissions.is_empty() {
         StaticAuthz::allow_all()
     } else {
         StaticAuthz::allow(permissions.iter().cloned())
@@ -110,8 +117,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    let auth = env_or_none("KOLO_AUTH_JWT_SECRET")
-        .map(|secret| Arc::new(AuthConfig::hs256(secret.as_bytes())));
     let app = router_with_auth(ledger.clone(), auth);
     let listener = TcpListener::bind(bind.as_str()).await?;
     eprintln!("kolo-server listening on {bind}");

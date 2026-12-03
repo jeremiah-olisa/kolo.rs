@@ -84,18 +84,17 @@ impl PostgresStore {
             .account_balances(&mut tx, request.organisation_id, &account_ids)
             .await?;
 
-        let mut balances: HashMap<LedgerId, (AccountType, Money, Money)> = HashMap::new();
+        let mut balances: HashMap<LedgerId, (AccountState, Money, Money)> = HashMap::new();
         for line in &request.lines {
-            let (account_type, before) =
-                accounts.get(&line.account_id).copied().ok_or_else(|| {
-                    KoloError::NotFound(format!(
-                        "account {} is not visible to this tenant",
-                        line.account_id
-                    ))
-                })?;
+            let state = accounts.get(&line.account_id).copied().ok_or_else(|| {
+                KoloError::NotFound(format!(
+                    "account {} is not visible to this tenant",
+                    line.account_id
+                ))
+            })?;
             let totals = balances.entry(line.account_id).or_insert((
-                account_type,
-                before,
+                state,
+                state.balance,
                 Money::from_units(0, 8),
             ));
             let signed = if line.is_debit {
@@ -108,12 +107,37 @@ impl PostgresStore {
 
         let mut lines = Vec::with_capacity(request.lines.len());
         let mut after_by_account = HashMap::new();
-        for (account_id, (account_type, before, signed_net)) in &balances {
-            let net_change = natural_balance(*account_type, *signed_net)?;
+        for (account_id, (state, before, signed_net)) in &balances {
+            let net_change = natural_balance(state.account_type, *signed_net)?;
             let after = before
                 .checked_add(net_change)?
                 .round_to(Money::DEFAULT_SCALE)?;
-            after_by_account.insert(*account_id, (round_money(*before), after));
+            let before = round_money(*before);
+            if !request.is_reversal && net_change.units() < 0 && !state.allow_contra_normal_posting
+            {
+                return Err(KoloError::Validation(format!(
+                    "account {account_id} does not permit contra-normal posting"
+                )));
+            }
+            if after.units() < 0
+                && !state.allow_negative_balance
+                && !state.allow_contra_normal_posting
+            {
+                return Err(KoloError::Validation(format!(
+                    "posting would make account {account_id} negative"
+                )));
+            }
+            if let (true, Some(floor)) = (state.allow_contra_normal_posting, state.minimum_balance)
+            {
+                if after < floor {
+                    return Err(KoloError::Validation(format!(
+                        "posting would breach the minimum balance for account {account_id}:                          projected {}, floor {}",
+                        after.format_f8(),
+                        floor.format_f8()
+                    )));
+                }
+            }
+            after_by_account.insert(*account_id, (before, after));
         }
 
         for line in &request.lines {
@@ -132,7 +156,7 @@ impl PostgresStore {
                 description: line.description.clone(),
                 created_by_user_id: Some(request.created_by_user_id.clone()),
                 metadata_json: line.metadata_json.clone(),
-                account_type: Some(balances[&line.account_id].0),
+                account_type: Some(balances[&line.account_id].0.account_type),
             });
         }
 
@@ -266,11 +290,12 @@ impl PostgresStore {
         tx: &mut Transaction<'_, Postgres>,
         organisation_id: Option<LedgerId>,
         account_ids: &[String],
-    ) -> Result<HashMap<LedgerId, (AccountType, Money)>, KoloError> {
+    ) -> Result<HashMap<LedgerId, AccountState>, KoloError> {
         let sql = format!(
             "SELECT a.\"Id\"::text, a.\"Type\", \
                     COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
-                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::text \
+                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
+                    a.\"AllowNegativeBalance\", a.\"AllowContraNormalPosting\", a.\"MinimumBalance\"::text \
              FROM {schema}.\"Accounts\" a \
              LEFT JOIN {schema}.\"JournalLines\" l ON l.\"AccountId\" = a.\"Id\" \
              LEFT JOIN {schema}.\"JournalEntries\" e \
@@ -278,7 +303,8 @@ impl PostgresStore {
                    AND e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
              WHERE a.\"Id\" = ANY($2::uuid[]) \
                AND (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
-             GROUP BY a.\"Id\", a.\"Type\"",
+             GROUP BY a.\"Id\", a.\"Type\", a.\"AllowNegativeBalance\", \
+                      a.\"AllowContraNormalPosting\", a.\"MinimumBalance\"",
             schema = self.schema
         );
         let rows = sqlx::query(sql.as_str())
@@ -301,7 +327,19 @@ impl PostgresStore {
                     credits.checked_sub(debits)?
                 }
             };
-            balances.insert(account_id, (account_type, round_money(natural)));
+            balances.insert(
+                account_id,
+                AccountState {
+                    account_type,
+                    balance: round_money(natural),
+                    allow_negative_balance: row.get(4),
+                    allow_contra_normal_posting: row.get(5),
+                    minimum_balance: match row.get::<Option<String>, _>(6) {
+                        Some(value) => Some(Money::parse(&value)?),
+                        None => None,
+                    },
+                },
+            );
         }
         Ok(balances)
     }
@@ -391,6 +429,15 @@ impl PostgresStore {
             .map_err(map_write_error)?;
         Ok(())
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct AccountState {
+    account_type: AccountType,
+    balance: Money,
+    allow_negative_balance: bool,
+    allow_contra_normal_posting: bool,
+    minimum_balance: Option<Money>,
 }
 
 fn validate_request(request: &NewJournalEntry) -> Result<(), KoloError> {

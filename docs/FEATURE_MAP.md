@@ -144,3 +144,12 @@ create-missing-period-then-lock, and rejection of a backdated posting into a
 locked period. `MigratedTenantChainTests` ports the two-tenant chain proof using trusted
 bearer tokens. `MigratedReversalBalanceTrialAuditTests` ports the S05 reversal
 tenancy, S18 aggregate/per-book balance, trial balance and S14 audit scenarios.
+
+## Migrated authorization and balance guards
+
+`MigratedAuthorizationAndContraTests` ports S03 permission denial and S27
+contra-normal opt-in. Bearer permissions are enforced through the principal
+when `KOLO_AUTH_JWT_SECRET` is set. `record_entry` now enforces
+contra-normal, negative-balance and minimum-floor guards from the account row
+inside the write transaction; reversal entries are exempt from the
+contra/negative guard modes, matching the correction path.
