@@ -19,7 +19,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 12 | R | `GetGeneralLedgerQuery` | `reporting.general_ledger` | reporting | **built** |
 | 13 | R | `GetJournalEntryDetailQuery` | `reporting.journal_entry_detail` | reporting | **built** |
 | 14 | R | `GetTrialBalanceQuery` | `reporting.trial_balance` | reporting | **built (all-time or year/month)** |
-| 15 | R | `ListJournalEntriesQuery` | `reporting.list_journal_entries` | reporting | **built (filtered keyset)** |
+| 15 | R | `ListJournalEntriesQuery` | `reporting.list_journal_entries` | reporting | **built (filtered keyset, tenant-pinned)** |
 | 16 | W | `EnsureFuturePeriodsExistCommand` | `periods.ensure_future` | periods | **built** |
 | 17 | W | `EnsurePeriodExistsCommand` | `periods.ensure` | periods | **built** |
 | 18 | W | `LockPeriodCommand` | `periods.lock` | periods | **built** |

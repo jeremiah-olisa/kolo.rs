@@ -580,3 +580,45 @@ behaviour for a client that deliberately closes an unlocked month.
 
 Single-command gate: **87 passed, 0 failed**. Rust workspace with a live
 Postgres: **170 passed, 0 failed**.
+
+## Facade batch — every public interface is adapted
+
+`Kolo.Rust.Client` now implements the whole consumer surface, and
+`AddKoloRustLedger(httpClient)` binds all of it:
+
+| Facade | Implementation |
+|---|---|
+| `ILedgerService` | composes Journal / Balance / Reporting / Periods / Audit / Books |
+| `IAccountService` | composes create / update / get |
+| `IJournalService` | record, reverse, validate, next sequence, detail (null on miss), filtered keyset list |
+| `IBalanceService` | balance and `(type, balance)` |
+| `IReportingService` | trial balance (year/month) and a date-bounded general ledger |
+| `IBookService` | create (returns the `Book` entity), list, reconcile |
+| `IReconciliationService` | reconcile |
+| `IAuditService` / `IVerifyIntegrityCommand` | `IntegrityReport` |
+| `IJournalEntryReferenceQuery` | `JournalEntryReferenceInfo` with reversal state |
+| `IExportService` | JSON locally (same shape), CSV through the Rust neutraliser |
+
+**Tenancy bug fixed while adapting `IJournalService`.** The C# filter carries an
+optional `organisationId`, and `reporting.list_journal_entries` passed it to the
+store untouched — a caller that omitted it (or supplied another tenant) would
+list every tenant's entries. The action now overwrites
+`filter.organisation_id` with the principal's tenant, exactly like every other
+read, and a unit test asserts the override.
+
+Known fidelity limits, all recorded rather than hidden:
+
+- the general-ledger report applies `dateFrom`/`dateTo` client-side over the
+  Rust running balance; the wire operation filters by sequence, not date;
+- `BookDto` has no organisation field, so `IBookService.ListBooksAsync` relies
+  on the token's tenant instead of applying the argument;
+- `IntegrityReport.Errors` maps the Rust failure payloads to
+  `ErrorType = "IntegrityFailure"` with the raw failure text; the Rust report
+  carries no `LastSequenceNumber`, so that field stays 0.
+
+`RustFacadeAdaptersTests` (6 cases) exercises each facade, including a DI test
+that resolves all 21 interfaces and asserts the concrete Rust types behind
+`ILedgerService` and `IAccountService`.
+
+Single-command gate: **93 passed, 0 failed**. Rust workspace with a live
+Postgres: **171 passed, 0 failed**.

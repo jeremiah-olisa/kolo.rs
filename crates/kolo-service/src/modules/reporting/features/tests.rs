@@ -104,9 +104,18 @@ impl IdSource for FixedIds {
 }
 
 fn context(granted: &[&str], reads: Option<Arc<dyn LedgerReadStore>>) -> ActionContext {
+    context_for_tenant(None, granted, reads)
+}
+
+fn context_for_tenant(
+    organisation_id: Option<LedgerId>,
+    granted: &[&str],
+    reads: Option<Arc<dyn LedgerReadStore>>,
+) -> ActionContext {
     ActionContext {
         config: Arc::new(LedgerConfig::default()),
-        principal: Principal::new(LedgerId::ZERO, None).with_permissions(granted.iter().copied()),
+        principal: Principal::new(LedgerId::ZERO, organisation_id)
+            .with_permissions(granted.iter().copied()),
         clock: Arc::new(FixedClock),
         ids: Arc::new(FixedIds),
         authz: Arc::new(StaticAuthz::allow(granted.iter().copied())),
@@ -147,6 +156,30 @@ async fn filters_and_sort_reach_the_read_port_unchanged() {
     assert_eq!(seen[0].filter.sequence_from, Some(10));
     assert_eq!(seen[0].sort, JournalSortField::EntryDate);
     assert_eq!(seen[0].direction, SortDirection::Descending);
+}
+
+#[tokio::test]
+async fn the_tenant_overrides_a_client_supplied_organisation() {
+    let reads = Arc::new(MockReads::default());
+    let mut request = request();
+    request.filter.organisation_id = Some(LedgerId::from_bytes([0x7F; 16]));
+
+    let tenant = LedgerId::from_bytes([0x42; 16]);
+    ListJournalEntriesQuery(request)
+        .execute(&context_for_tenant(
+            Some(tenant),
+            &[REALM_REPORT_READ],
+            Some(reads.clone()),
+        ))
+        .await
+        .unwrap();
+
+    let seen = reads.seen.lock().unwrap();
+    assert_eq!(
+        seen[0].filter.organisation_id,
+        Some(tenant),
+        "the principal's tenant must win over a caller-supplied filter"
+    );
 }
 
 #[tokio::test]

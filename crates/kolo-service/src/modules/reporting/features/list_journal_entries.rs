@@ -27,7 +27,11 @@ impl Action for ListJournalEntriesQuery {
             ctx.require(REALM_JOURNAL_READ)?;
         }
 
-        let page = ctx.read_store()?.list_journal_entries(self.0).await?;
+        // The tenant is authoritative: a caller cannot widen the page to another
+        // tenant by supplying (or omitting) organisation_id in the filter.
+        let mut request = self.0;
+        request.filter.organisation_id = ctx.tenant_id();
+        let page = ctx.read_store()?.list_journal_entries(request).await?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(page)
     }
