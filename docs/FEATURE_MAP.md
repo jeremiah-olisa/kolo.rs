@@ -153,3 +153,11 @@ when `KOLO_AUTH_JWT_SECRET` is set. `record_entry` now enforces
 contra-normal, negative-balance and minimum-floor guards from the account row
 inside the write transaction; reversal entries are exempt from the
 contra/negative guard modes, matching the correction path.
+
+## Idempotent reference replay
+
+`record_entry` treats a unique conflict on the tenant/reference index as a
+replay: it rolls back, loads the existing entry by reference, and returns it.
+A concurrent race with the same reference therefore yields one entry and both
+callers receive the same id/hash. `MigratedIdempotentRecordRaceTests` covers
+the race and a later replay.

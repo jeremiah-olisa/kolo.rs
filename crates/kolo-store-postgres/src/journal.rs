@@ -28,6 +28,15 @@ impl JournalStore for PostgresStore {
         for attempt in 0..MAX_SEQUENCE_ATTEMPTS {
             match self.try_record_entry(&request, key).await {
                 Ok(entry) => return Ok(entry),
+                Err(error) if is_reference_conflict(&error) => {
+                    if let Some(existing) = self
+                        .find_entry_by_reference(request.organisation_id, &request.reference)
+                        .await?
+                    {
+                        return Ok(existing);
+                    }
+                    last_error = Some(error);
+                }
                 Err(error) if is_retryable(&error) => {
                     last_error = Some(error);
                     tokio::time::sleep(std::time::Duration::from_millis(5 * (attempt as u64 + 1)))
@@ -344,6 +353,30 @@ impl PostgresStore {
         Ok(balances)
     }
 
+    async fn find_entry_by_reference(
+        &self,
+        organisation_id: Option<LedgerId>,
+        reference: &str,
+    ) -> Result<Option<JournalEntryV3>, KoloError> {
+        let mut builder = sqlx::QueryBuilder::<Postgres>::new(self.entry_select());
+        builder
+            .push(" AND e.\"OrganisationId\" IS NOT DISTINCT FROM ")
+            .push_bind(organisation_id.map(|id| id.to_string()))
+            .push("::uuid AND e.\"Reference\" = ")
+            .push_bind(reference.to_owned());
+        let row = builder
+            .build()
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("find_entry_by_reference: {error}")))?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let id: String = row.get(0);
+        let mut lines = self.lines_by_entry(std::slice::from_ref(&id)).await?;
+        crate::reads::entry_from_row(&row, lines.remove(&id).unwrap_or_default()).map(Some)
+    }
+
     async fn insert_entry(
         &self,
         tx: &mut Transaction<'_, Postgres>,
@@ -484,13 +517,23 @@ fn round_money(value: Money) -> Money {
 }
 
 fn is_retryable(error: &KoloError) -> bool {
-    matches!(error, KoloError::Conflict(_))
+    matches!(error, KoloError::Conflict(message) if message != "reference conflict")
+}
+
+fn is_reference_conflict(error: &KoloError) -> bool {
+    matches!(error, KoloError::Conflict(message) if message == "reference conflict")
 }
 
 fn map_write_error(error: sqlx::Error) -> KoloError {
     if let sqlx::Error::Database(database) = &error {
         match database.code().as_deref() {
-            Some("23505") => return KoloError::Conflict("sequence conflict".to_owned()),
+            Some("23505") => {
+                let constraint = database.constraint().unwrap_or_default();
+                if constraint.contains("Reference") {
+                    return KoloError::Conflict("reference conflict".to_owned());
+                }
+                return KoloError::Conflict("sequence conflict".to_owned());
+            }
             Some("40001") => return KoloError::Conflict("serialization retry".to_owned()),
             _ => {}
         }
