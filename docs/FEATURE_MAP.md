@@ -151,8 +151,17 @@ tenancy, S18 aggregate/per-book balance, trial balance and S14 audit scenarios.
 contra-normal opt-in. Bearer permissions are enforced through the principal
 when `KOLO_AUTH_JWT_SECRET` is set. `record_entry` now enforces
 contra-normal, negative-balance and minimum-floor guards from the account row
-inside the write transaction; reversal entries are exempt from the
-contra/negative guard modes, matching the correction path.
+inside the write transaction. Guards read the entry's own book, so funds held
+in another book cannot authorise an overdraw, while the before/after recorded
+on each line stay tenant-wide for audit recomputation. Reversals bypass the
+contra-normal mode but still honour the negative and floor guards, matching the
+correction path.
+
+`RustS27S28ContraAndFloorTests` extends that coverage to the opt-in being per
+account, negative contra balances with the recorded before/after, symmetric
+asset contra postings plus reversal, floors that report both the projected
+balance and the floor, unbounded opt-in without a floor, and replay under the
+opt-in.
 
 ## Idempotent reference replay
 
