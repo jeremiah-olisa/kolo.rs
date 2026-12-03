@@ -16,6 +16,8 @@ use kolo_core::{KoloError, LedgerId, Timestamp};
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use sqlx::Executor;
 
+mod reads;
+
 /// Conservative pool size for the scaffold. Tune per deployment.
 const DEFAULT_MAX_CONNECTIONS: u32 = 5;
 

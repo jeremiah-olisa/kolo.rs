@@ -20,10 +20,15 @@ kolo-core (domain + Action + KoloStore/Clock/Authz/AuditSink/IdSource)
         ▲
         │ implements
 kolo-store-postgres / future kolo-store-sqlite
+        ▲
+        │ implements LedgerReadStore (balances, filters, keyset)
+kolo-jobs (durable outbox) ──▶ dispatcher only, never ledger writes
 ```
 
 - One `kolo-service` crate with `modules/<module>/features/<action>/`.
 - One registry line per module, one `call(op, req)` dispatcher.
+- Read actions use `LedgerReadStore`; write actions use `KoloStore`.
+- Durable jobs live in `kolo-jobs` and call the dispatcher, never the store.
 - Adding a capability = new feature directory + registration + matching test.
 - Per-module crates were rejected for the first port: they slow the Day-1
   gate and make cross-feature governance harder, not easier.

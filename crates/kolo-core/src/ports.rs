@@ -6,7 +6,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 
 use crate::domain::{ids::LedgerId, time::Timestamp};
-use crate::records::{Account, AuditEvent, NewAccount, Principal};
+use crate::reads::{
+    BalanceQuery, BalanceReading, BalanceSnapshot, JournalPage, JournalPageRequest,
+};
+use crate::records::{Account, AuditEvent, JournalEntryV3, NewAccount, Principal};
 use crate::KoloError;
 
 /// Wall clock. Handlers must receive time from this port, never call
@@ -38,6 +41,26 @@ pub trait AuditSink: Send + Sync {
 #[async_trait]
 pub trait KoloStore: Send + Sync {
     async fn create_account(&self, new: NewAccount) -> Result<Account, KoloError>;
+}
+
+/// Read-side port. Providers implement both this and [`KoloStore`]; keeping
+/// them separate lets the write surface stay tiny and auditable.
+#[async_trait]
+pub trait LedgerReadStore: Send + Sync {
+    /// Balance via `Authoritative` or `Snapshot` mode. Snapshot mode must fall
+    /// back to authoritative when a safe prefix is unavailable.
+    async fn read_balance(&self, query: BalanceQuery) -> Result<BalanceReading, KoloError>;
+
+    /// Filtered, keyset-paginated journal entries. The default order and cursor
+    /// shape stay byte-compatible with the C# 0.3.1 client.
+    async fn list_journal_entries(
+        &self,
+        request: JournalPageRequest,
+    ) -> Result<JournalPage<JournalEntryV3>, KoloError>;
+
+    /// Upsert an immutable prefix. Snapshots are derived data: callers may
+    /// discard a drifted row, never rewrite ledger history.
+    async fn upsert_balance_snapshot(&self, snapshot: BalanceSnapshot) -> Result<(), KoloError>;
 }
 
 #[derive(Clone, Copy, Debug, Default)]

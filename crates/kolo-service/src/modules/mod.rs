@@ -12,3 +12,6 @@ pub mod accounts;
 
 #[cfg(feature = "journal")]
 pub mod journal_entries;
+
+#[cfg(feature = "reporting")]
+pub mod reporting;

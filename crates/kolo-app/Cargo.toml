@@ -14,5 +14,6 @@ kolo-core = { path = "../kolo-core" }
 kolo-service = { path = "../kolo-service" }
 kolo-server = { path = "../kolo-server" }
 kolo-store-postgres = { path = "../kolo-store-postgres" }
+kolo-jobs = { path = "../kolo-jobs" }
 axum.workspace = true
 tokio.workspace = true

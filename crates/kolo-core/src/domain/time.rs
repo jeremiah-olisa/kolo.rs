@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use serde::{Deserialize, Serialize};
 
 /// UTC timestamp with nanosecond precision.
@@ -41,6 +43,89 @@ impl Timestamp {
         let fractional = nanos / 100;
         format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{fractional:07}Z")
     }
+
+    /// Parse .NET's round-trip "O" shape into exact 100 ns ticks.
+    ///
+    /// Accepts `YYYY-MM-DDTHH:MM:SS[.fffffff]Z` (the UTC form produced by the
+    /// C# oracle) and the equivalent explicit `+HH:MM`/`-HH:MM` offset. One to
+    /// seven fractional digits are accepted and right-padded to nanoseconds;
+    /// anything else is rejected rather than silently quantised.
+    pub fn parse_dotnet_o(raw: &str) -> Result<Self, String> {
+        let bytes = raw.as_bytes();
+        if bytes.len() < 20
+            || bytes[4] != b'-'
+            || bytes[7] != b'-'
+            || bytes[10] != b'T'
+            || bytes[13] != b':'
+            || bytes[16] != b':'
+        {
+            return Err(format!("not a .NET \"O\" timestamp: {raw:?}"));
+        }
+
+        let year = parse_part(&raw[0..4], raw)? as i64;
+        let month = parse_part(&raw[5..7], raw)?;
+        let day = parse_part(&raw[8..10], raw)?;
+        let hour = parse_part(&raw[11..13], raw)? as i64;
+        let minute = parse_part(&raw[14..16], raw)? as i64;
+        let second = parse_part(&raw[17..19], raw)? as i64;
+
+        let mut rest = &raw[19..];
+        let mut fractional = String::from("000000000");
+        if let Some(after_dot) = rest.strip_prefix('.') {
+            let digits = after_dot.bytes().take_while(|b| b.is_ascii_digit()).count();
+            if !(1..=7).contains(&digits) {
+                return Err(format!("invalid .NET \"O\" fraction: {raw:?}"));
+            }
+            fractional = format!("{}{}", &after_dot[..digits], "0".repeat(9 - digits));
+            rest = &after_dot[digits..];
+        }
+        let nanos: i128 = fractional
+            .parse::<u32>()
+            .map_err(|e| format!("invalid .NET \"O\" fraction: {e}"))?
+            as i128;
+
+        // A UTC "Z" suffix is the oracle's form; an explicit offset is
+        // normalised to UTC so identical instants hash identically.
+        let offset_secs = match rest.as_bytes() {
+            b"Z" | b"" => 0,
+            [sign @ (b'+' | b'-'), h1, h2, b':', m1, m2]
+                if h1.is_ascii_digit()
+                    && h2.is_ascii_digit()
+                    && m1.is_ascii_digit()
+                    && m2.is_ascii_digit() =>
+            {
+                let hours = parse_part(&format!("{}{}", *h1 as char, *h2 as char), raw)? as i64;
+                let minutes = parse_part(&format!("{}{}", *m1 as char, *m2 as char), raw)? as i64;
+                if hours > 14 || minutes > 59 {
+                    return Err(format!("invalid .NET \"O\" offset: {raw:?}"));
+                }
+                let magnitude = hours * 3_600 + minutes * 60;
+                if *sign == b'-' {
+                    magnitude
+                } else {
+                    -magnitude
+                }
+            }
+            _ => return Err(format!("invalid .NET \"O\" timestamp: {raw:?}")),
+        };
+
+        if hour > 23 || minute > 59 || second > 59 {
+            return Err(format!("invalid .NET \"O\" time: {raw:?}"));
+        }
+        let days = days_from_civil(year, month, day);
+        if civil_from_days(days) != (year, month, day) {
+            return Err(format!("invalid .NET \"O\" date: {raw:?}"));
+        }
+
+        let secs = days * 86_400 + hour * 3_600 + minute * 60 + second + offset_secs;
+        Ok(Self {
+            unix_nanos: secs as i128 * 1_000_000_000 + nanos,
+        })
+    }
+}
+
+fn parse_part(raw: &str, whole: &str) -> Result<u32, String> {
+    u32::from_str(raw).map_err(|_| format!("invalid .NET \"O\" timestamp: {whole:?}"))
 }
 
 /// Howard Hinnant's civil_from_days, with Unix epoch at day 0.
@@ -56,6 +141,17 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let m = mp + if mp < 10 { 3 } else { -9 };
     let y = y + if m <= 2 { 1 } else { 0 };
     (y, m as u32, d as u32)
+}
+
+/// Inverse of [`civil_from_days`]; used to validate parsed calendar dates.
+fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let y = year - if month <= 2 { 1 } else { 0 };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = month as i64 + if month > 2 { -3 } else { 9 };
+    let doy = (153 * mp + 2) / 5 + day as i64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
 }
 
 /// Matches `bool.ToString()` in .NET, which renders `True`/`False`.
@@ -81,6 +177,44 @@ mod tests {
         assert_eq!(
             Timestamp::from_unix_nanos(1_704_067_200_123_456_789).format_dotnet_o(),
             "2024-01-01T00:00:00.1234567Z"
+        );
+    }
+
+    #[test]
+    fn parses_dotnet_round_trip_exactly() {
+        let cases = [
+            "1970-01-01T00:00:00.0000000Z",
+            "2024-01-01T00:00:00.1234567Z",
+            "0001-01-01T00:00:00Z",
+            "9999-12-31T23:59:59.9999999Z",
+        ];
+        for text in cases {
+            assert_eq!(
+                Timestamp::parse_dotnet_o(text).unwrap().format_dotnet_o(),
+                {
+                    if text.len() == 20 {
+                        format!("{}.0000000Z", &text[..19])
+                    } else {
+                        text.to_owned()
+                    }
+                }
+            );
+        }
+        assert!(Timestamp::parse_dotnet_o("2024-02-30T00:00:00.0000000Z").is_err());
+        assert!(Timestamp::parse_dotnet_o("2024-01-01T00:00:00.12345678Z").is_err());
+        assert!(Timestamp::parse_dotnet_o("2024-01-01 00:00:00Z").is_err());
+    }
+
+    #[test]
+    fn parses_explicit_offset_and_normalises_to_utc() {
+        let utc = Timestamp::parse_dotnet_o("2024-01-01T02:00:00.0000000Z").unwrap();
+        assert_eq!(
+            Timestamp::parse_dotnet_o("2024-01-01T04:00:00.0000000+02:00").unwrap(),
+            utc
+        );
+        assert_eq!(
+            Timestamp::parse_dotnet_o("2023-12-31T21:00:00.0000000-05:00").unwrap(),
+            utc
         );
     }
 

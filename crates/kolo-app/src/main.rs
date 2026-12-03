@@ -5,9 +5,11 @@
 
 use std::error::Error;
 use std::sync::Arc;
+use std::time::Duration;
 
 use kolo_core::ports::{NoopAuditSink, StaticAuthz};
 use kolo_core::{LedgerConfig, LedgerId, Principal};
+use kolo_jobs::{noop_handlers, oneshot, run_worker, PostgresJobQueue};
 use kolo_server::{build_context, router};
 use kolo_service::{default_ledger, feature_warnings};
 use kolo_store_postgres::PostgresStore;
@@ -55,12 +57,40 @@ async fn main() -> Result<(), Box<dyn Error>> {
         principal,
         Arc::new(authz),
         Arc::new(NoopAuditSink),
-        Arc::new(store),
-    );
+        Arc::new(store.clone()),
+    )
+    .with_reads(Arc::new(store));
     let ledger = default_ledger(context)?;
 
     for warning in feature_warnings(ledger.context().config.as_ref()) {
         eprintln!("{warning}");
+    }
+
+    let jobs_enabled = parse_bool_env("KOLO_JOBS_ENABLED", true)?;
+    let (jobs_shutdown, jobs_shutdown_rx) = oneshot::channel();
+    if jobs_enabled {
+        match PostgresJobQueue::connect(database_url.as_str()).await {
+            Ok(queue) => {
+                let worker_queue = Arc::new(queue);
+                let worker_shutdown = jobs_shutdown_rx;
+                tokio::spawn(async move {
+                    if let Err(error) = run_worker(
+                        worker_queue,
+                        noop_handlers(),
+                        Duration::from_secs(2),
+                        worker_shutdown,
+                    )
+                    .await
+                    {
+                        eprintln!("WARN kolo-jobs worker stopped: {error}");
+                    }
+                });
+                eprintln!("kolo-jobs worker started (poll 2s)");
+            }
+            Err(error) => {
+                eprintln!("WARN kolo-jobs worker disabled: {error}");
+            }
+        }
     }
 
     let app = router(Arc::new(ledger));
@@ -68,6 +98,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     eprintln!("kolo-server listening on {bind}");
 
     axum::serve(listener, app).await?;
+    let _ = jobs_shutdown.send(());
     Ok(())
 }
 

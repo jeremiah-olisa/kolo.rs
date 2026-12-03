@@ -9,7 +9,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 2 | W | `UpdateAccountCommand` | `accounts.update_account` | accounts | Day 3 |
 | 3 | R | `GetAccountBalanceQuery` | `accounts.get_account_balance` | accounts | Day 3 |
 | 4 | R | `GetAccountsQuery` | `accounts.list_accounts` | accounts | Day 3 |
-| 5 | R | `GetBalanceQuery` | `accounts.get_balance` | accounts | Day 3 |
+| 5 | R | `GetBalanceQuery` | `accounts.get_balance` | accounts | **built (authoritative + snapshot)** |
 | 6 | R | `GetBookBalanceQuery` | `accounts.get_book_balance` | accounts | Day 3 |
 | 7 | W | `RecordEntryCommand` | `journal.record_entry` | journal_entries | Day 1/3 gate |
 | 8 | W | `ReverseEntryCommand` | `journal.reverse_entry` | journal_entries | Day 4 |
@@ -19,7 +19,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 12 | R | `GetGeneralLedgerQuery` | `reporting.general_ledger` | reporting | Day 4 |
 | 13 | R | `GetJournalEntryDetailQuery` | `reporting.journal_entry_detail` | reporting | Day 4 |
 | 14 | R | `GetTrialBalanceQuery` | `reporting.trial_balance` | reporting | Day 4 |
-| 15 | R | `ListJournalEntriesQuery` | `reporting.list_journal_entries` | reporting | Day 4 |
+| 15 | R | `ListJournalEntriesQuery` | `reporting.list_journal_entries` | reporting | **built (filtered keyset)** |
 | 16 | W | `EnsureFuturePeriodsExistCommand` | `periods.ensure_future` | periods | Day 5 |
 | 17 | W | `EnsurePeriodExistsCommand` | `periods.ensure` | periods | Day 5 |
 | 18 | W | `LockPeriodCommand` | `periods.lock` | periods | Day 5 |
@@ -32,7 +32,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | Day 1/6 |
 | 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | Day 6 |
 
-Counts: 26 operations — 13 write, 13 read.
+Counts: 26 operations — 13 write, 13 read. **3 built** (`create_account`, `get_balance`, `list_journal_entries`).
 
 ## Module rule
 
@@ -55,3 +55,22 @@ Write actions must have:
 Read actions must have:
 `command.rs`/query input, `handler.rs` (`impl Action`), `mapper.rs`, `mod.rs`,
 a matching test, and keyset pagination when they return a list.
+
+## Read path (MEDICI gap)
+
+The new read surface is additive; the C# semantics stay available.
+
+- `accounts.get_balance` accepts `mode: "authoritative"` (existing behaviour,
+  aggregates every line) or `mode: "snapshot"` (default; latest prefix +
+  delta). A snapshot read without a `book_id` falls back to authoritative
+  because a consolidated snapshot is not a valid sequence prefix.
+- `reporting.list_journal_entries` accepts `JournalPageRequest`: the C# filter
+  (`account_ids`, `date_from/to`, `source`, `reference_contains`,
+  `created_by_user_id`) plus additive `book_ids`, `sequence_from/to`,
+  `is_reversal`, `currency`, `account_codes` and metadata predicates. Sorting
+  is `entry_date` or `sequence_number`, with `ascending`/`descending`; the
+  cursor is the same base64 JSON as C# `JournalEntryReference`.
+- Snapshot key: `(organisation_id, book_id, account_id, through_sequence)`.
+  Read = snapshot + delta. Current balances only; as-of-date stays live SQL.
+  `BalanceGuard` must use `authoritative` inside its `SERIALIZABLE` transaction.
+- `recompute_line_balances` reports before/after drift and never repairs it.

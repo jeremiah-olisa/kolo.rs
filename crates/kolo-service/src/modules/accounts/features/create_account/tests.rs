@@ -54,6 +54,7 @@ fn context(principal: Principal, store: Arc<dyn KoloStore>, granted: &[&str]) ->
         authz: Arc::new(StaticAuthz::allow(granted.to_vec())),
         audit: Arc::new(NoopAuditSink),
         store,
+        reads: None,
     }
 }
 

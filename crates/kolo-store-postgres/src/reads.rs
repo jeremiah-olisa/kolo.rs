@@ -1,0 +1,661 @@
+//! Read path: authoritative balances, snapshot + delta balances, and the
+//! filtered/keyset journal query. All SQL lives here; `kolo-service` never
+//! imports a driver.
+
+use std::collections::{BTreeMap, HashMap};
+
+use async_trait::async_trait;
+use kolo_core::ports::LedgerReadStore;
+use kolo_core::reads::{
+    balance_from_snapshot, natural_balance, BalanceDelta, BalanceMode, BalanceQuery,
+    BalanceReading, BalanceSnapshot, BalanceSource, JournalFilter, JournalPage, JournalPageRequest,
+    JournalSortField, SortDirection,
+};
+use kolo_core::records::{AccountType, JournalEntryV3, JournalLineV3};
+use kolo_core::{KoloError, LedgerId, Money, Timestamp};
+use sqlx::postgres::{PgRow, Postgres};
+use sqlx::{QueryBuilder, Row};
+
+use crate::{account_type_from_text, parse_ledger_id, PostgresStore};
+
+#[async_trait]
+impl LedgerReadStore for PostgresStore {
+    async fn read_balance(&self, query: BalanceQuery) -> Result<BalanceReading, KoloError> {
+        let through_sequence = match query.through_sequence {
+            Some(sequence) => sequence,
+            None => {
+                self.head_sequence(query.organisation_id, query.book_id)
+                    .await?
+            }
+        };
+
+        let account_type = self
+            .account_type(query.organisation_id, query.account_id)
+            .await?;
+
+        let (snapshot, deltas) = if query.is_snapshot_safe() {
+            let snapshot = self
+                .latest_snapshot(
+                    query.organisation_id,
+                    query.book_id,
+                    query.account_id,
+                    through_sequence,
+                )
+                .await?;
+            let after = snapshot
+                .as_ref()
+                .map(|(sequence, _)| *sequence)
+                .unwrap_or(0);
+            let deltas = self
+                .list_deltas(
+                    query.organisation_id,
+                    query.book_id,
+                    query.account_id,
+                    after,
+                    through_sequence,
+                )
+                .await?;
+            (snapshot, deltas)
+        } else {
+            let deltas = self
+                .list_deltas(
+                    query.organisation_id,
+                    query.book_id,
+                    query.account_id,
+                    0,
+                    through_sequence,
+                )
+                .await?;
+            (None, deltas)
+        };
+
+        let (net, snapshot_sequence, delta_lines) = balance_from_snapshot(snapshot, &deltas)?;
+        let natural = natural_balance(account_type, net)?;
+        let source = if snapshot_sequence.is_some() {
+            BalanceSource::Snapshot
+        } else {
+            BalanceSource::Authoritative
+        };
+
+        if source == BalanceSource::Snapshot {
+            // Snapshot mode must produce the same number as the authoritative
+            // path; a mismatch means drift, which is never served.
+            let authoritative = self
+                .list_deltas(
+                    query.organisation_id,
+                    query.book_id,
+                    query.account_id,
+                    0,
+                    through_sequence,
+                )
+                .await?;
+            let (expected, _, _) = balance_from_snapshot(None, &authoritative)?;
+            if expected != net {
+                return Err(KoloError::Integrity(format!(
+                    "balance snapshot drift for account {} at sequence {}",
+                    query.account_id, through_sequence
+                )));
+            }
+        }
+
+        Ok(BalanceReading {
+            account_id: query.account_id,
+            account_type,
+            through_sequence,
+            net_debit_positive: net,
+            natural_balance: natural,
+            source,
+            snapshot_sequence,
+            delta_lines,
+        })
+    }
+
+    async fn list_journal_entries(
+        &self,
+        request: JournalPageRequest,
+    ) -> Result<JournalPage<JournalEntryV3>, KoloError> {
+        request.filter.validate()?;
+        if request.filter.metadata_key.is_some() || request.filter.metadata_value.is_some() {
+            // The column exists; the predicate + GIN plan lands with Day 6.
+            // Reject rather than silently ignoring a filter.
+            return Err(KoloError::Validation(
+                "metadata filters are not enabled on this endpoint yet".to_owned(),
+            ));
+        }
+
+        let page_size = request.capped_page_size();
+        let cursor = request.cursor()?;
+        let fetch = page_size + 1;
+
+        let mut builder = QueryBuilder::<Postgres>::new(self.entry_select());
+        push_filters(&mut builder, &request.filter);
+        if let Some(cursor) = &cursor {
+            let entry_date = cursor.entry_date.clone();
+            match (request.sort, request.direction) {
+                (JournalSortField::EntryDate, SortDirection::Descending) => {
+                    builder
+                        .push(" AND (e.\"EntryDate\", e.\"SequenceNumber\") < (")
+                        .push_bind(entry_date)
+                        .push("::timestamptz, ")
+                        .push_bind(cursor.sequence_number)
+                        .push("::bigint)");
+                }
+                (JournalSortField::EntryDate, SortDirection::Ascending) => {
+                    builder
+                        .push(" AND (e.\"EntryDate\", e.\"SequenceNumber\") > (")
+                        .push_bind(entry_date)
+                        .push("::timestamptz, ")
+                        .push_bind(cursor.sequence_number)
+                        .push("::bigint)");
+                }
+                (JournalSortField::SequenceNumber, SortDirection::Descending) => {
+                    builder
+                        .push(" AND e.\"SequenceNumber\" < ")
+                        .push_bind(cursor.sequence_number)
+                        .push("::bigint");
+                }
+                (JournalSortField::SequenceNumber, SortDirection::Ascending) => {
+                    builder
+                        .push(" AND e.\"SequenceNumber\" > ")
+                        .push_bind(cursor.sequence_number)
+                        .push("::bigint");
+                }
+            }
+        }
+        match (request.sort, request.direction) {
+            (JournalSortField::EntryDate, SortDirection::Descending) => {
+                builder.push(" ORDER BY e.\"EntryDate\" DESC, e.\"SequenceNumber\" DESC");
+            }
+            (JournalSortField::EntryDate, SortDirection::Ascending) => {
+                builder.push(" ORDER BY e.\"EntryDate\" ASC, e.\"SequenceNumber\" ASC");
+            }
+            (JournalSortField::SequenceNumber, SortDirection::Descending) => {
+                builder.push(" ORDER BY e.\"SequenceNumber\" DESC");
+            }
+            (JournalSortField::SequenceNumber, SortDirection::Ascending) => {
+                builder.push(" ORDER BY e.\"SequenceNumber\" ASC");
+            }
+        }
+        builder.push(" LIMIT ").push_bind(fetch as i64);
+
+        let rows = builder
+            .build()
+            .fetch_all(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("list_journal_entries: {error}")))?;
+
+        let has_more = rows.len() > page_size;
+        let rows: Vec<&PgRow> = rows.iter().take(page_size).collect();
+        let ids: Vec<String> = rows.iter().map(|row| row.get::<String, _>(0)).collect();
+        let mut lines = self.lines_by_entry(&ids).await?;
+        let items = rows
+            .iter()
+            .map(|row| {
+                entry_from_row(
+                    row,
+                    lines.remove(&row.get::<String, _>(0)).unwrap_or_default(),
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let total_count = self.count_entries(&request.filter).await?;
+        let next_reference = if has_more {
+            items.last().map(|entry| {
+                kolo_core::reads::JournalCursor::new(entry.entry_date, entry.sequence_number)
+                    .encode()
+            })
+        } else {
+            None
+        }
+        .transpose()?;
+        let previous_reference = cursor.as_ref().map(|_| {
+            items.first().map(|entry| {
+                kolo_core::reads::JournalCursor::new(entry.entry_date, entry.sequence_number)
+                    .encode()
+            })
+        });
+        let previous_reference = match previous_reference {
+            Some(value) => value.transpose()?,
+            None => None,
+        };
+
+        Ok(JournalPage {
+            items,
+            total_count,
+            page_size,
+            has_previous: cursor.is_some(),
+            has_next: has_more,
+            next_reference,
+            previous_reference,
+        })
+    }
+
+    async fn upsert_balance_snapshot(&self, snapshot: BalanceSnapshot) -> Result<(), KoloError> {
+        let sql = format!(
+            "INSERT INTO {schema}.\"BalanceSnapshots\" \
+             (\"OrganisationId\", \"BookId\", \"AccountId\", \"ThroughSequenceNumber\", \
+              \"NetDebitPositive\", \"ChainHash\") \
+             VALUES ($1::uuid, $2::uuid, $3::uuid, $4::bigint, $5::numeric, $6) \
+             ON CONFLICT DO NOTHING",
+            schema = self.schema
+        );
+        sqlx::query(sql.as_str())
+            .bind(snapshot.organisation_id.map(|id| id.to_string()))
+            .bind(snapshot.book_id.to_string())
+            .bind(snapshot.account_id.to_string())
+            .bind(snapshot.through_sequence)
+            .bind(snapshot.net_debit_positive.format_f8())
+            .bind(snapshot.chain_hash)
+            .execute(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("upsert_balance_snapshot: {error}")))?;
+        Ok(())
+    }
+}
+
+impl PostgresStore {
+    /// Build and persist a snapshot at `through_sequence` from authoritative
+    /// rows. This is a derived read-model write; it never touches journal rows.
+    /// Callers should run it outside the posting transaction (job or lazy read
+    /// miss), because `BalanceGuard` must stay authoritative.
+    pub async fn build_balance_snapshot(
+        &self,
+        organisation_id: Option<LedgerId>,
+        book_id: LedgerId,
+        account_id: LedgerId,
+        through_sequence: i64,
+    ) -> Result<BalanceSnapshot, KoloError> {
+        let reading = self
+            .read_balance(BalanceQuery {
+                organisation_id,
+                book_id: Some(book_id),
+                account_id,
+                through_sequence: Some(through_sequence),
+                mode: BalanceMode::Authoritative,
+            })
+            .await?;
+
+        let sql = format!(
+            "SELECT e.\"Hash\" FROM {schema}.\"JournalEntries\" e \
+             WHERE ($1::uuid IS NULL OR e.\"OrganisationId\" = $1::uuid) \
+               AND e.\"BookId\" = $2::uuid AND e.\"SequenceNumber\" <= $3::bigint \
+             ORDER BY e.\"SequenceNumber\" DESC LIMIT 1",
+            schema = self.schema
+        );
+        let chain_hash = sqlx::query_scalar::<_, String>(sql.as_str())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .bind(book_id.to_string())
+            .bind(through_sequence)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("build_balance_snapshot: {error}")))?
+            .ok_or_else(|| {
+                KoloError::NotFound(format!(
+                    "no journal entry at or before sequence {through_sequence}"
+                ))
+            })?;
+
+        let snapshot = BalanceSnapshot {
+            organisation_id,
+            book_id,
+            account_id,
+            through_sequence,
+            net_debit_positive: reading.net_debit_positive,
+            chain_hash,
+        };
+        self.upsert_balance_snapshot(snapshot.clone()).await?;
+        Ok(snapshot)
+    }
+
+    fn entry_select(&self) -> String {
+        format!(
+            "SELECT e.\"Id\"::text, e.\"SequenceNumber\", e.\"Reference\", e.\"Description\", \
+             e.\"PreviousHash\", e.\"Source\", e.\"SignatureVersion\", e.\"OrganisationId\"::text, \
+             e.\"BookId\"::text, e.\"KeyId\", e.\"CreatedByUserId\", e.\"CreatedByUserName\", \
+             e.\"ApprovedByUserId\", (extract(epoch from e.\"ApprovedAt\")*1000000)::bigint, \
+             e.\"ReversedEntryId\"::text, \
+             e.\"ReversalReason\", e.\"CorrelationId\", e.\"RequestIp\", e.\"UserAgent\", \
+             (extract(epoch from e.\"EntryDate\")*1000000)::bigint, \
+             (extract(epoch from e.\"CreatedAt\")*1000000)::bigint, e.\"Metadata\"::text \
+             FROM {schema}.\"JournalEntries\" e WHERE 1=1",
+            schema = self.schema
+        )
+    }
+
+    async fn head_sequence(
+        &self,
+        organisation_id: Option<LedgerId>,
+        book_id: Option<LedgerId>,
+    ) -> Result<i64, KoloError> {
+        let sql = format!(
+            "SELECT COALESCE(MAX(e.\"SequenceNumber\"), 0)::bigint \
+             FROM {schema}.\"JournalEntries\" e \
+             WHERE ($1::uuid IS NULL OR e.\"OrganisationId\" = $1::uuid) \
+               AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid)",
+            schema = self.schema
+        );
+        sqlx::query_scalar::<_, i64>(sql.as_str())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .bind(book_id.map(|id| id.to_string()))
+            .fetch_one(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("head_sequence: {error}")))
+    }
+
+    async fn account_type(
+        &self,
+        organisation_id: Option<LedgerId>,
+        account_id: LedgerId,
+    ) -> Result<AccountType, KoloError> {
+        let sql = format!(
+            "SELECT a.\"Type\" FROM {schema}.\"Accounts\" a \
+             WHERE a.\"Id\" = $1::uuid \
+               AND ($2::uuid IS NULL OR a.\"OrganisationId\" = $2::uuid)",
+            schema = self.schema
+        );
+        let text = sqlx::query_scalar::<_, String>(sql.as_str())
+            .bind(account_id.to_string())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("account_type: {error}")))?
+            .ok_or_else(|| KoloError::NotFound(format!("account {account_id}")))?;
+        account_type_from_text(&text)
+            .ok_or_else(|| KoloError::Store(format!("unknown account type {text:?}")))
+    }
+
+    async fn latest_snapshot(
+        &self,
+        organisation_id: Option<LedgerId>,
+        book_id: Option<LedgerId>,
+        account_id: LedgerId,
+        through_sequence: i64,
+    ) -> Result<Option<(i64, Money)>, KoloError> {
+        let sql = format!(
+            "SELECT s.\"ThroughSequenceNumber\", s.\"NetDebitPositive\"::text \
+             FROM {schema}.\"BalanceSnapshots\" s \
+             WHERE COALESCE(s.\"OrganisationId\", '00000000-0000-0000-0000-000000000000'::uuid) \
+                   = COALESCE($1::uuid, '00000000-0000-0000-0000-000000000000'::uuid) \
+               AND s.\"BookId\" = $2::uuid \
+               AND s.\"AccountId\" = $3::uuid \
+               AND s.\"ThroughSequenceNumber\" <= $4::bigint \
+             ORDER BY s.\"ThroughSequenceNumber\" DESC LIMIT 1",
+            schema = self.schema
+        );
+        let row = sqlx::query(sql.as_str())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .bind(book_id.map(|id| id.to_string()))
+            .bind(account_id.to_string())
+            .bind(through_sequence)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("latest_snapshot: {error}")))?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let sequence: i64 = row.get(0);
+        let balance: String = row.get(1);
+        Ok(Some((sequence, Money::parse(&balance)?)))
+    }
+
+    async fn list_deltas(
+        &self,
+        organisation_id: Option<LedgerId>,
+        book_id: Option<LedgerId>,
+        account_id: LedgerId,
+        after_sequence: i64,
+        through_sequence: i64,
+    ) -> Result<Vec<BalanceDelta>, KoloError> {
+        let sql = format!(
+            "SELECT e.\"SequenceNumber\", l.\"Amount\"::text, l.\"EntryType\" \
+             FROM {schema}.\"JournalLines\" l \
+             JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
+             WHERE l.\"AccountId\" = $1::uuid \
+               AND ($2::uuid IS NULL OR e.\"OrganisationId\" = $2::uuid) \
+               AND ($3::uuid IS NULL OR e.\"BookId\" = $3::uuid) \
+               AND e.\"SequenceNumber\" > $4::bigint \
+               AND e.\"SequenceNumber\" <= $5::bigint \
+             ORDER BY e.\"SequenceNumber\", l.\"Id\"",
+            schema = self.schema
+        );
+        let rows = sqlx::query(sql.as_str())
+            .bind(account_id.to_string())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .bind(book_id.map(|id| id.to_string()))
+            .bind(after_sequence)
+            .bind(through_sequence)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("list_deltas: {error}")))?;
+        rows.into_iter()
+            .map(|row| {
+                Ok(BalanceDelta {
+                    sequence_number: row.get(0),
+                    amount: Money::parse(row.get::<String, _>(1).as_str())?,
+                    is_debit: row.get::<String, _>(2) == "Debit",
+                })
+            })
+            .collect()
+    }
+
+    async fn count_entries(&self, filter: &JournalFilter) -> Result<usize, KoloError> {
+        let mut builder =
+            QueryBuilder::<Postgres>::new(format!("SELECT COUNT(*) FROM {}.", self.schema));
+        builder.push("\"JournalEntries\" e WHERE 1=1");
+        push_filters(&mut builder, filter);
+        let count: i64 = builder
+            .build_query_scalar()
+            .fetch_one(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("count_entries: {error}")))?;
+        Ok(count as usize)
+    }
+
+    async fn lines_by_entry(
+        &self,
+        ids: &[String],
+    ) -> Result<HashMap<String, Vec<JournalLineV3>>, KoloError> {
+        if ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let sql = format!(
+            "SELECT l.\"JournalEntryId\"::text, l.\"Id\"::text, l.\"AccountId\"::text, \
+             l.\"Amount\"::text, l.\"EntryType\", l.\"Currency\", l.\"BalanceBefore\"::text, \
+             l.\"BalanceAfter\"::text, l.\"Description\", l.\"CreatedByUserId\", l.\"MetadataJson\"::text \
+             FROM {schema}.\"JournalLines\" l \
+             WHERE l.\"JournalEntryId\" = ANY($1::uuid[]) \
+             ORDER BY l.\"Id\"",
+            schema = self.schema
+        );
+        let rows = sqlx::query(sql.as_str())
+            .bind(ids)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(|error| KoloError::Store(format!("lines_by_entry: {error}")))?;
+        let mut grouped: HashMap<String, Vec<JournalLineV3>> = HashMap::new();
+        for row in rows {
+            let entry_id: String = row.get(0);
+            grouped.entry(entry_id).or_default().push(JournalLineV3 {
+                id: parse_ledger_id(row.get::<String, _>(1).as_str())?,
+                account_id: parse_ledger_id(row.get::<String, _>(2).as_str())?,
+                amount: Money::parse(row.get::<String, _>(3).as_str())?,
+                is_debit: row.get::<String, _>(4) == "Debit",
+                currency: row.get(5),
+                balance_before: Money::parse(row.get::<String, _>(6).as_str())?,
+                balance_after: Money::parse(row.get::<String, _>(7).as_str())?,
+                description: row.get(8),
+                created_by_user_id: row.get(9),
+                metadata_json: row.get(10),
+            });
+        }
+        Ok(grouped)
+    }
+}
+
+fn push_filters(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
+    if let Some(organisation_id) = filter.organisation_id {
+        builder
+            .push(" AND e.\"OrganisationId\" = ")
+            .push_bind(organisation_id.to_string())
+            .push("::uuid");
+    }
+    if !filter.book_ids.is_empty() {
+        let books: Vec<String> = filter.book_ids.iter().map(ToString::to_string).collect();
+        builder
+            .push(" AND e.\"BookId\" = ANY(")
+            .push_bind(books)
+            .push("::uuid[])");
+    }
+    if !filter.account_ids.is_empty() {
+        let accounts: Vec<String> = filter.account_ids.iter().map(ToString::to_string).collect();
+        builder
+            .push(" AND EXISTS (SELECT 1 FROM \"JournalLines\" fl WHERE fl.\"JournalEntryId\" = e.\"Id\" AND fl.\"AccountId\" = ANY(")
+            .push_bind(accounts)
+            .push("::uuid[]))");
+    }
+    if !filter.account_codes.is_empty() {
+        builder
+            .push(" AND EXISTS (SELECT 1 FROM \"JournalLines\" fl JOIN \"Accounts\" fa ON fa.\"Id\" = fl.\"AccountId\" WHERE fl.\"JournalEntryId\" = e.\"Id\" AND fa.\"Code\" = ANY(")
+            .push_bind(filter.account_codes.clone())
+            .push("::text[]))");
+    }
+    if let Some(from) = filter.date_from {
+        builder
+            .push(" AND e.\"EntryDate\" >= ")
+            .push_bind(from.format_dotnet_o())
+            .push("::timestamptz");
+    }
+    if let Some(to) = filter.date_to {
+        builder
+            .push(" AND e.\"EntryDate\" <= ")
+            .push_bind(to.format_dotnet_o())
+            .push("::timestamptz");
+    }
+    if let Some(from) = filter.sequence_from {
+        builder
+            .push(" AND e.\"SequenceNumber\" >= ")
+            .push_bind(from);
+    }
+    if let Some(to) = filter.sequence_to {
+        builder.push(" AND e.\"SequenceNumber\" <= ").push_bind(to);
+    }
+    if let Some(source) = &filter.source {
+        builder
+            .push(" AND e.\"Source\" = ")
+            .push_bind(source.clone());
+    }
+    if let Some(reference) = &filter.reference_contains {
+        builder
+            .push(" AND strpos(e.\"Reference\", ")
+            .push_bind(reference.clone())
+            .push(") > 0");
+    }
+    if let Some(user) = &filter.created_by_user_id {
+        builder
+            .push(" AND e.\"CreatedByUserId\" = ")
+            .push_bind(user.clone());
+    }
+    if let Some(is_reversal) = filter.is_reversal {
+        builder
+            .push(" AND e.\"IsReversal\" = ")
+            .push_bind(is_reversal);
+    }
+    if let Some(currency) = &filter.currency {
+        builder
+            .push(" AND EXISTS (SELECT 1 FROM \"JournalLines\" cl WHERE cl.\"JournalEntryId\" = e.\"Id\" AND cl.\"Currency\" = ")
+            .push_bind(currency.clone())
+            .push(")");
+    }
+    if let Some(key) = &filter.metadata_key {
+        builder
+            .push(" AND e.\"Metadata\" ? ")
+            .push_bind(key.clone());
+    }
+    if let (Some(key), Some(value)) = (&filter.metadata_key, &filter.metadata_value) {
+        builder
+            .push(" AND e.\"Metadata\"->>")
+            .push_bind(key.clone())
+            .push(" = ")
+            .push_bind(value.clone());
+    }
+}
+
+fn entry_from_row(row: &PgRow, lines: Vec<JournalLineV3>) -> Result<JournalEntryV3, KoloError> {
+    Ok(JournalEntryV3 {
+        sequence_number: row.get(1),
+        reference: row.get(2),
+        description: row.get(3),
+        previous_hash: row.get(4),
+        source: row.get(5),
+        signature_version: row.get(6),
+        organisation_id: parse_optional_id(row.get(7))?,
+        book_id: parse_ledger_id(row.get::<String, _>(8).as_str())?,
+        key_id: row.get(9),
+        created_by_user_id: row.get(10),
+        created_by_user_name: row.get(11),
+        approved_by_user_id: row.get(12),
+        approved_at: row.get::<Option<i64>, _>(13).map(micros_to_timestamp),
+        reversed_entry_id: parse_optional_id(row.get(14))?,
+        reversal_reason: row.get(15),
+        correlation_id: row.get(16),
+        request_ip: row.get(17),
+        user_agent: row.get(18),
+        entry_date: micros_to_timestamp(row.get(19)),
+        created_at: micros_to_timestamp(row.get(20)),
+        lines,
+        metadata: parse_metadata(row.get(21))?,
+    })
+}
+
+fn parse_optional_id(value: Option<String>) -> Result<Option<LedgerId>, KoloError> {
+    value.as_deref().map(parse_ledger_id).transpose()
+}
+
+fn micros_to_timestamp(micros: i64) -> Timestamp {
+    Timestamp::from_unix_nanos(i128::from(micros) * 1_000)
+}
+
+fn parse_metadata(value: Option<String>) -> Result<Option<BTreeMap<String, String>>, KoloError> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    if value.is_empty() {
+        return Ok(None);
+    }
+    let json: serde_json::Value = serde_json::from_str(&value)?;
+    let Some(object) = json.as_object() else {
+        return Ok(None);
+    };
+    let mut metadata = BTreeMap::new();
+    for (key, value) in object {
+        let text = value.as_str().ok_or_else(|| {
+            KoloError::Validation(format!(
+                "metadata key {key:?} is not a string; v3 parity requires string values"
+            ))
+        })?;
+        metadata.insert(key.clone(), text.to_owned());
+    }
+    Ok(Some(metadata))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn microsecond_timestamps_round_trip() {
+        let ts = Timestamp::from_unix_nanos(1_704_067_200_123_456_000);
+        assert_eq!(micros_to_timestamp(1_704_067_200_123_456), ts);
+        assert_eq!(ts.format_dotnet_o(), "2024-01-01T00:00:00.1234560Z");
+    }
+
+    #[test]
+    fn metadata_parsing_rejects_non_string_values() {
+        let parsed = parse_metadata(Some(r#"{"note":"ok","amount":1.5}"#.to_owned()));
+        assert!(parsed.is_err());
+        let parsed = parse_metadata(Some(r#"{"note":"ok"}"#.to_owned()))
+            .unwrap()
+            .unwrap();
+        assert_eq!(parsed.get("note").map(String::as_str), Some("ok"));
+    }
+}

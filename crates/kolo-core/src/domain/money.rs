@@ -7,8 +7,10 @@ use crate::KoloError;
 
 /// Fixed-point money. Never `f64`, never a JSON number.
 ///
-/// `units` is the value scaled by `10^scale`. Storage scale defaults to 4 to
-/// match the finance schema, but `round_to` is explicit so call sites choose.
+/// `units` is the value scaled by `10^scale`. Storage scale defaults to 8:
+/// C# 0.3.1 stores `numeric(20,8)` and v3 uses `decimal` F8, so formatted
+/// values carry eight fractional digits. `round_to` stays explicit so call
+/// sites choose when to rescale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Money {
     units: i128,
@@ -16,7 +18,11 @@ pub struct Money {
 }
 
 impl Money {
-    pub const DEFAULT_SCALE: u8 = 4;
+    pub const DEFAULT_SCALE: u8 = 8;
+
+    /// C# 0.3.1 stores `numeric(20,8)` and v3 uses `decimal` F8, so values are
+    /// capped at 20 total digits: 12 integral and 8 fractional.
+    pub const MAX_TOTAL_DIGITS: u8 = 20;
 
     pub const fn from_units(units: i128, scale: u8) -> Self {
         Self { units, scale }
@@ -113,6 +119,50 @@ impl Money {
         let body = if scale == 0 {
             digits
         } else if digits.len() <= scale {
+            format!("0.{}{}", "0".repeat(scale - digits.len()), digits)
+        } else {
+            let split = digits.len() - scale;
+            format!("{}.{}", &digits[..split], &digits[split..])
+        };
+        if negative {
+            format!("-{body}")
+        } else {
+            body
+        }
+    }
+
+    /// Render with exactly eight fractional digits, quantised to the shared
+    /// storage scale.
+    ///
+    /// C# `decimal.ToString("F8")` rounds **half away from zero**, unlike
+    /// `decimal.Round(..., ToEven)` used for arithmetic. The hash preimage
+    /// depends on the formatting rule, so this method is deliberately separate
+    /// from [`Money::round_to`].
+    pub fn format_f8(&self) -> String {
+        let target = Self::DEFAULT_SCALE;
+        let units = if self.scale > target {
+            let factor = pow10((self.scale - target) as u32).unwrap_or(1);
+            let quotient = self.units / factor;
+            let remainder = self.units % factor;
+            if remainder.unsigned_abs() * 2 >= factor.unsigned_abs() {
+                if self.units < 0 {
+                    quotient - 1
+                } else {
+                    quotient + 1
+                }
+            } else {
+                quotient
+            }
+        } else {
+            self.units
+                .checked_mul(pow10((target - self.scale) as u32).unwrap_or(1))
+                .unwrap_or(self.units)
+        };
+
+        let negative = units < 0;
+        let digits = units.unsigned_abs().to_string();
+        let scale = target as usize;
+        let body = if digits.len() <= scale {
             format!("0.{}{}", "0".repeat(scale - digits.len()), digits)
         } else {
             let split = digits.len() - scale;
@@ -226,5 +276,71 @@ mod tests {
         assert_eq!(money.units(), 12345);
         assert_eq!(money.scale(), 2);
         assert_eq!(money.to_string(), "123.45");
+    }
+
+    #[test]
+    fn format_f8_uses_exactly_eight_fractional_digits() {
+        assert_eq!("12.5".parse::<Money>().unwrap().format_f8(), "12.50000000");
+        assert_eq!(
+            "-0.00000001".parse::<Money>().unwrap().format_f8(),
+            "-0.00000001"
+        );
+        assert_eq!("0".parse::<Money>().unwrap().format_f8(), "0.00000000");
+    }
+
+    #[test]
+    fn format_f8_rounds_half_away_from_zero_like_dotnet() {
+        // Vectors captured from decimal.ToString("F8", InvariantCulture).
+        let cases = [
+            ("1.234567855", "1.23456786"),
+            ("0.000000005", "0.00000001"),
+            ("-0.000000005", "-0.00000001"),
+            ("2.000000005", "2.00000001"),
+            ("3.141592655", "3.14159266"),
+            ("1.234567845", "1.23456785"),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(input.parse::<Money>().unwrap().format_f8(), expected);
+        }
+    }
+
+    #[test]
+    fn rusty_money_half_even_cross_check() {
+        // rusty-money is a safety cross-check for parse/rounding, not the
+        // preimage formatter. 1,000 deterministic values exercise ties and
+        // both signs; our banker's `round_to` must agree with HalfEven.
+        use rusty_money::{iso, Money as RustyMoney, Round};
+
+        for step in 0..1_000i64 {
+            let sign = if step % 2 == 0 { "" } else { "-" };
+            let units = (step * 7919) % 10_000_000;
+            let text = format!("{sign}{}.{:08}", units / 100_000_000, units % 100_000_000);
+            let ours: Money = text.parse().unwrap();
+            let theirs = RustyMoney::from_str(&text, iso::NGN)
+                .unwrap()
+                .round(8, Round::HalfEven);
+            let their_text = theirs.amount().to_string();
+            let their_money: Money = their_text.parse().unwrap();
+            assert_eq!(
+                ours.round_to(8).unwrap(),
+                their_money.round_to(8).unwrap(),
+                "value {text} disagreed with rusty-money"
+            );
+        }
+    }
+
+    #[test]
+    fn format_f8_negative_zero_is_positive_zero() {
+        assert_eq!("-0".parse::<Money>().unwrap().format_f8(), "0.00000000");
+        assert_eq!(
+            "-0.000000001".parse::<Money>().unwrap().format_f8(),
+            "0.00000000"
+        );
+    }
+
+    #[test]
+    fn default_scale_is_eight() {
+        assert_eq!(Money::DEFAULT_SCALE, 8);
+        assert_eq!(Money::MAX_TOTAL_DIGITS, 20);
     }
 }

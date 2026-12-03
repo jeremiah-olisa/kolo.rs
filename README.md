@@ -6,21 +6,25 @@ providers/transports.
 
 ## Status
 
-This is the **scaffold** for the phase-gated port in
-`kolo.net/docs/kolo-rust-port-plan.md` (§3, §15). It is not a parity-complete
-ledger yet.
+This is an **early port**, not a parity-complete ledger. The Day-1 hash gate is
+green; the write path is still intentionally incomplete.
 
-- `accounts.create_account` is the complete reference feature.
+- `accounts.create_account`, `accounts.get_balance` and
+  `reporting.list_journal_entries` are implemented.
 - `journal_entries` is registered but intentionally has no fake action yet;
-  `record_entry` lands at the Day 1/Day 3 gate.
+  `record_entry` lands next, with the real hash chain.
 - The Postgres schema in `migrations/postgres/0001_init.sql` is generated from
-  the C# EF Core migrations (`dotnet ef migrations script`), so the Rust writer
-  targets the same tables/columns/triggers as the .NET package. `0002` adds
-  statement-level TRUNCATE guards, which row triggers do not cover.
-- The v3 hash module fixes the single-authority boundary only. Its current
-  `V3Fields` shape is a **probe, not the C# v3 preimage**; Day 1 implements the
-  exact 22-part layout and proves it with the oracle corpus. See
-  `docs/HASH-STATUS.md` before trusting any hash.
+  the C# EF Core migrations (`dotnet ef migrations script --project Kolo.Ledger`),
+  so the Rust writer targets the same tables/columns/triggers as .NET. `0002`
+  adds statement-level TRUNCATE guards; `0003` adds sequence-keyed balance
+  snapshots for the fast read path.
+- The v3 preimage is the exact 22-part C# layout, proven against a 10,240-case
+  C# oracle corpus at **100.000%**. Probe hashes were deleted, not persisted.
+  See `docs/HASH-SPEC-v3.md` and `docs/HASH-STATUS.md`.
+- Read path: `accounts.get_balance` keeps the authoritative C# mode and adds
+  opt-in `snapshot` mode; `reporting.list_journal_entries` supports book,
+  account, date, sequence, reversal, currency and text filters with
+  C#-compatible keyset cursors. See `docs/JOBS-AND-V2.md`.
 
 ## Workspace
 
@@ -30,6 +34,7 @@ crates/kolo-service/           one crate, modules inside, registry + call(op, re
 crates/kolo-store-postgres/    KoloStore provider, SQL, append-only triggers
 crates/kolo-server/            axum door; routes call the dispatcher only
 crates/kolo-app/               binary composition root (store + server + dispatcher)
+crates/kolo-jobs/              Postgres outbox + durable worker (no ledger writes)
 crates/kolo-archtests/         source-level architecture rules A1–A13
 crates/kolo-conformance/       differential corpus runner
 migrations/postgres/           Day-2 schema scaffold

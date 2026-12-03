@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::config::LedgerConfig;
 use crate::domain::ids::LedgerId;
-use crate::ports::{AuditSink, Authz, Clock, IdSource, KoloStore};
+use crate::ports::{AuditSink, Authz, Clock, IdSource, KoloStore, LedgerReadStore};
 use crate::records::{AuditEvent, Principal};
 use crate::KoloError;
 
@@ -23,9 +23,24 @@ pub struct ActionContext {
     pub authz: Arc<dyn Authz>,
     pub audit: Arc<dyn AuditSink>,
     pub store: Arc<dyn KoloStore>,
+    /// Optional read port. Write-only deployments may leave it unset; read
+    /// actions fail closed with a configuration error rather than inventing
+    /// data.
+    pub reads: Option<Arc<dyn LedgerReadStore>>,
 }
 
 impl ActionContext {
+    /// Attach the read port used by balance and query actions.
+    pub fn with_reads(mut self, reads: Arc<dyn LedgerReadStore>) -> Self {
+        self.reads = Some(reads);
+        self
+    }
+
+    pub fn read_store(&self) -> Result<&Arc<dyn LedgerReadStore>, KoloError> {
+        self.reads
+            .as_ref()
+            .ok_or_else(|| KoloError::Config("read store is not configured".to_owned()))
+    }
     pub fn tenant_id(&self) -> Option<LedgerId> {
         self.principal.organisation_id
     }

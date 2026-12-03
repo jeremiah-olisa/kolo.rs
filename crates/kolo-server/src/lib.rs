@@ -53,6 +53,7 @@ pub fn build_context(
         authz,
         audit,
         store,
+        reads: None,
     }
 }
 

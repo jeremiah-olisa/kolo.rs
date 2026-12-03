@@ -1,6 +1,7 @@
 //! The modular monolith. One registry, one dispatcher, modules inside.
 
 pub mod modules;
+pub mod v2;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -70,6 +71,9 @@ pub fn default_ledger(context: ActionContext) -> Result<Ledger, KoloError> {
 
     #[cfg(feature = "journal")]
     modules::journal_entries::JournalEntriesModule::register(&mut ledger);
+
+    #[cfg(feature = "reporting")]
+    modules::reporting::ReportingModule::register(&mut ledger);
 
     Ok(ledger)
 }
