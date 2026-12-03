@@ -90,7 +90,15 @@ impl PostgresStore {
             .into_iter()
             .collect();
         let accounts = self
-            .account_balances(&mut tx, request.organisation_id, &account_ids)
+            .account_balances(&mut tx, request.organisation_id, None, &account_ids)
+            .await?;
+        let book_accounts = self
+            .account_balances(
+                &mut tx,
+                request.organisation_id,
+                Some(request.book_id),
+                &account_ids,
+            )
             .await?;
 
         let mut balances: HashMap<LedgerId, (AccountState, Money, Money)> = HashMap::new();
@@ -122,6 +130,11 @@ impl PostgresStore {
                 .checked_add(net_change)?
                 .round_to(Money::DEFAULT_SCALE)?;
             let before = round_money(*before);
+            let guard_state = book_accounts.get(account_id).unwrap_or(state);
+            let guard_after = guard_state
+                .balance
+                .checked_add(net_change)?
+                .round_to(Money::DEFAULT_SCALE)?;
             if !request.is_reversal && net_change.units() < 0 && !state.allow_contra_normal_posting
             {
                 return Err(KoloError::Validation(format!(
@@ -298,6 +311,7 @@ impl PostgresStore {
         &self,
         tx: &mut Transaction<'_, Postgres>,
         organisation_id: Option<LedgerId>,
+        book_id: Option<LedgerId>,
         account_ids: &[String],
     ) -> Result<HashMap<LedgerId, AccountState>, KoloError> {
         let sql = format!(
@@ -310,6 +324,7 @@ impl PostgresStore {
              LEFT JOIN {schema}.\"JournalEntries\" e \
                     ON e.\"Id\" = l.\"JournalEntryId\" \
                    AND e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+                   AND ($3::uuid IS NULL OR e.\"BookId\" = $3::uuid) \
              WHERE a.\"Id\" = ANY($2::uuid[]) \
                AND (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
              GROUP BY a.\"Id\", a.\"Type\", a.\"AllowNegativeBalance\", \
@@ -319,6 +334,7 @@ impl PostgresStore {
         let rows = sqlx::query(sql.as_str())
             .bind(organisation_id.map(|id| id.to_string()))
             .bind(account_ids.to_vec())
+            .bind(book_id.map(|id| id.to_string()))
             .fetch_all(&mut **tx)
             .await
             .map_err(|error| KoloError::Store(format!("account_balances: {error}")))?;

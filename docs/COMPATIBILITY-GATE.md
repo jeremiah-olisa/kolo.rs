@@ -157,3 +157,12 @@ tenants. Each tenant sees only its own balance, trial-balance row and general
 ledger lines. This required allowing system accounts through the balance
 account-type lookup.
 - Migrated trusted-token suite in one command: **31 passed**.
+
+## Known semantic gap: book-scoped debit sufficiency
+
+C# `CheckSufficientBalanceAsync` requires a *debit* to be funded by the book's
+prior balance (unless the account opted into contra-normal postings). The Rust
+port enforces book-scoped negative/floor guards but not that funding rule,
+because it would reject normal first postings from a zero balance. The S22
+`Book_scoped_sufficiency_refuses_a_debit_funded_by_another_book` case is
+therefore **not ported**; the rest of S22 (sequence, lock, attribution) is.
