@@ -166,3 +166,34 @@ port enforces book-scoped negative/floor guards but not that funding rule,
 because it would reject normal first postings from a zero balance. The S22
 `Book_scoped_sufficiency_refuses_a_debit_funded_by_another_book` case is
 therefore **not ported**; the rest of S22 (sequence, lock, attribution) is.
+
+## Contra-normal and floor batch (S27/S28)
+
+`RustS27S28ContraAndFloorTests` — 7 cases:
+
+- a liability debit without the opt-in is refused (message contains
+  `contra-normal`) and nothing is persisted;
+- an opted-in liability may be debited to `-100`; the recorded line carries
+  before `0` / after `-100`; the trial balance still balances (100/100) and
+  the contra row reports `-100`;
+- an opted-in asset may be credited symmetrically, and reversing it restores
+  both accounts to `0`;
+- the opt-in is per account: a neighbour without it is still refused;
+- a floor of `-120` accepts `-100` and refuses `-200` with both numbers in the
+  message, leaving the balance and the ledger untouched;
+- an opt-in without a floor stays unbounded (`-200` allowed);
+- replaying the same reference under an opt-in writes once.
+
+Two defects surfaced and were fixed:
+
+- the balance guards evaluated the tenant-wide aggregate, so funds held in
+  another book could authorise an overdraw in this book. Guards now evaluate
+  the entry's own book; the before/after recorded on the line stay aggregate so
+  audit recomputation still only needs tenant-wide history.
+- the trial-balance adapter left `TotalDebits`, `TotalCredits` and `IsBalanced`
+  at their defaults, so every migrated report claimed to be unbalanced. The
+  adapter now derives them from the rows exactly as the C# query did.
+
+Still not ported: S22's *debit sufficiency* rule (a debit must be funded by the
+book's prior balance). It is a different rule from overdraw protection and
+would refuse a normal first debit from a zero balance.

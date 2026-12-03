@@ -130,6 +130,10 @@ impl PostgresStore {
                 .checked_add(net_change)?
                 .round_to(Money::DEFAULT_SCALE)?;
             let before = round_money(*before);
+            // Guards evaluate the entry's own book: funds held in another book must
+            // not authorise a posting that would overdraw this one. The before/after
+            // figures recorded on the line stay aggregate, so audit recomputation
+            // still only needs the tenant-wide history.
             let guard_state = book_accounts.get(account_id).unwrap_or(state);
             let guard_after = guard_state
                 .balance
@@ -141,20 +145,24 @@ impl PostgresStore {
                     "account {account_id} does not permit contra-normal posting"
                 )));
             }
-            if after.units() < 0
-                && !state.allow_negative_balance
-                && !state.allow_contra_normal_posting
+            if guard_after.units() < 0
+                && !guard_state.allow_negative_balance
+                && !guard_state.allow_contra_normal_posting
             {
                 return Err(KoloError::Validation(format!(
-                    "posting would make account {account_id} negative"
+                    "posting would make account {account_id} negative in book {}",
+                    request.book_id
                 )));
             }
-            if let (true, Some(floor)) = (state.allow_contra_normal_posting, state.minimum_balance)
-            {
-                if after < floor {
+            if let (true, Some(floor)) = (
+                guard_state.allow_contra_normal_posting,
+                guard_state.minimum_balance,
+            ) {
+                if guard_after < floor {
                     return Err(KoloError::Validation(format!(
-                        "posting would breach the minimum balance for account {account_id}:                          projected {}, floor {}",
-                        after.format_f8(),
+                        "posting would breach the minimum balance for account {account_id}: \
+                         projected {}, floor {}",
+                        guard_after.format_f8(),
                         floor.format_f8()
                     )));
                 }
