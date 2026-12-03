@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-core/src/ports.rs": {
-    "mtime": 1796300820.4070358,
-    "seen": 1796301243.985583,
-    "ast_hash": "e2eec0a9f64c915b7ccbe9b4ed63099f",
+    "mtime": 1796303310.4623237,
+    "seen": 1796303441.884161,
+    "ast_hash": "eab3148264fa323dc54e9205820cddd7",
     "semantic_hash": ""
   },
   "crates/kolo-core/src/records.rs": {
@@ -198,8 +198,8 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/lib.rs": {
-    "mtime": 1796302275.8049288,
-    "seen": 1796302436.730386,
+    "mtime": 1796303267.1753178,
+    "seen": 1796303441.892637,
     "ast_hash": "3fb5d1d0f46fdc2692e9034663b9db3d",
     "semantic_hash": ""
   },
@@ -1050,9 +1050,9 @@
     "semantic_hash": ""
   },
   "docs/COMPATIBILITY-GATE.md": {
-    "mtime": 1796302423.3208735,
-    "seen": 1796302436.731004,
-    "ast_hash": "90b53cbacce67aeadb0d2a6a6cef7097",
+    "mtime": 1796303422.3369324,
+    "seen": 1796303441.89329,
+    "ast_hash": "e21e97879324532a380faf68e5ba341e",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/reporting/features/export_csv/command.rs": {
