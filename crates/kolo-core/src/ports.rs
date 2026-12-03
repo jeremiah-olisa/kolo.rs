@@ -119,6 +119,9 @@ pub struct NewJournalEntry {
     pub is_reversal: bool,
     pub reversed_entry_id: Option<LedgerId>,
     pub reversal_reason: Option<String>,
+    /// Mirrors C# `LedgerOptions.AllowPostingToSystemAccounts`. When false the
+    /// store refuses a request whose lines touch a shared system account.
+    pub allow_system_accounts: bool,
 }
 
 /// Write-side journal port. `record_entry` must be atomic: sequence

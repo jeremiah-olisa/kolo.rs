@@ -40,6 +40,7 @@ impl Action for RecordEntryCommand {
             is_reversal: false,
             reversed_entry_id: None,
             reversal_reason: None,
+            allow_system_accounts: ctx.config.allow_system_account_posting,
             lines: validated
                 .lines
                 .into_iter()

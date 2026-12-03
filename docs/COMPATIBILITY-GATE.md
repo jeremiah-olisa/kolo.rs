@@ -208,3 +208,36 @@ with the HTTP base URL, HS256 secret, FFI database URL and legacy HMAC key set:
 Coverage of the original suite: 96 files under `tests/Kolo.Ledger.Tests`;
 43 still construct a `FinanceDbContext`, 27 are ported `Rust*`/`Migrated*`
 classes, and the rest are pure unit tests (hash, money, metadata, options).
+
+## System-account posting and entry-date batch (S13)
+
+Rust had no system-account posting guard, so any tenant could post to a shared
+chart-of-accounts header. The store now mirrors C#
+`ValidateEntryCommand.EnsureSystemAccountPostingAllowed`:
+
+- `LedgerConfig.allow_system_account_posting` defaults to **false**;
+- `KOLO_ALLOW_SYSTEM_ACCOUNT_POSTING=true` opts a host in;
+- the refusal names the account codes and runs before anything is written;
+- reversals always carry `allow_system_accounts = true`, because correcting an
+  already-accepted entry must not be blocked by the posting policy;
+- `/health` reports `policy.allow_system_account_posting`.
+
+`RustS13SystemAccountAndEntryDateTests` ports F-06 and F-21:
+
+- a default door refuses the posting, names `1000-SYS-...`, leaves the balance
+  at zero and records nothing;
+- a door started with the opt-in accepts the same posting;
+- an `Unspecified` entry date is treated as UTC and round-trips unchanged;
+- a `Local` entry date is converted to the same instant C#
+  `TimeZoneInfo.ConvertTimeToUtc` produces.
+
+`RustS08SharedAccountTests` now runs against the opt-in door
+(`KOLO_RUST_HTTP_BASE_URL_SYSTEM_POSTING`), because a shared system account
+cannot be posted to by default.
+
+Not ported from S13: the ambient-transaction cases. The Rust door owns one
+transaction per operation; there is no ambient transaction to join, and the
+Serializable-retry rule is enforced internally.
+
+Single-command gate: **47 passed, 0 failed**. Rust workspace with a live
+Postgres: **161 passed, 0 failed**.

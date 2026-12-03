@@ -53,6 +53,9 @@ impl Action for ReverseEntryCommand {
             is_reversal: true,
             reversed_entry_id: Some(entry_id),
             reversal_reason: Some(reason.to_owned()),
+            // A reversal corrects a posting that was already accepted, so the
+            // system-account policy must not block the correction path.
+            allow_system_accounts: true,
             lines: original
                 .lines
                 .iter()

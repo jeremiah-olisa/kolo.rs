@@ -92,6 +92,7 @@ impl PostgresStore {
         let accounts = self
             .account_balances(&mut tx, request.organisation_id, None, &account_ids)
             .await?;
+        assert_system_accounts_postable(request, &accounts)?;
         let book_accounts = self
             .account_balances(
                 &mut tx,
@@ -103,14 +104,14 @@ impl PostgresStore {
 
         let mut balances: HashMap<LedgerId, (AccountState, Money, Money)> = HashMap::new();
         for line in &request.lines {
-            let state = accounts.get(&line.account_id).copied().ok_or_else(|| {
+            let state = accounts.get(&line.account_id).cloned().ok_or_else(|| {
                 KoloError::NotFound(format!(
                     "account {} is not visible to this tenant",
                     line.account_id
                 ))
             })?;
             let totals = balances.entry(line.account_id).or_insert((
-                state,
+                state.clone(),
                 state.balance,
                 Money::from_units(0, 8),
             ));
@@ -326,7 +327,8 @@ impl PostgresStore {
             "SELECT a.\"Id\"::text, a.\"Type\", \
                     COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
                     COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
-                    a.\"AllowNegativeBalance\", a.\"AllowContraNormalPosting\", a.\"MinimumBalance\"::text \
+                    a.\"AllowNegativeBalance\", a.\"AllowContraNormalPosting\", a.\"MinimumBalance\"::text, \
+                    a.\"Code\", a.\"IsSystem\" \
              FROM {schema}.\"Accounts\" a \
              LEFT JOIN {schema}.\"JournalLines\" l ON l.\"AccountId\" = a.\"Id\" \
              LEFT JOIN {schema}.\"JournalEntries\" e \
@@ -336,7 +338,7 @@ impl PostgresStore {
              WHERE a.\"Id\" = ANY($2::uuid[]) \
                AND (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
              GROUP BY a.\"Id\", a.\"Type\", a.\"AllowNegativeBalance\", \
-                      a.\"AllowContraNormalPosting\", a.\"MinimumBalance\"",
+                      a.\"AllowContraNormalPosting\", a.\"MinimumBalance\", a.\"Code\", a.\"IsSystem\"",
             schema = self.schema
         );
         let rows = sqlx::query(sql.as_str())
@@ -371,6 +373,8 @@ impl PostgresStore {
                         Some(value) => Some(Money::parse(&value)?),
                         None => None,
                     },
+                    code: row.get(7),
+                    is_system: row.get(8),
                 },
             );
         }
@@ -488,13 +492,46 @@ impl PostgresStore {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct AccountState {
     account_type: AccountType,
     balance: Money,
     allow_negative_balance: bool,
     allow_contra_normal_posting: bool,
     minimum_balance: Option<Money>,
+    code: String,
+    is_system: bool,
+}
+
+/// Mirrors C# `ValidateEntryCommand.EnsureSystemAccountPostingAllowed`: a
+/// system account is a chart-of-accounts header shared by every organisation,
+/// so a posting that touches one is refused unless the host opted in. Reversals
+/// carry `allow_system_accounts = true` because a correction must always be
+/// possible for an entry that was accepted earlier.
+fn assert_system_accounts_postable(
+    request: &NewJournalEntry,
+    accounts: &HashMap<LedgerId, AccountState>,
+) -> Result<(), KoloError> {
+    if request.allow_system_accounts {
+        return Ok(());
+    }
+    let mut blocked: Vec<&str> = accounts
+        .values()
+        .filter(|state| state.is_system)
+        .map(|state| state.code.as_str())
+        .collect();
+    blocked.sort_unstable();
+    blocked.dedup();
+    if blocked.is_empty() {
+        return Ok(());
+    }
+    Err(KoloError::Validation(format!(
+        "journal entries cannot be posted to system account(s) {}. System accounts are \
+         chart-of-accounts headers shared by every organisation; post to an organisation-owned \
+         child account instead, or set allow_system_account_posting = true to accept the \
+         shared-account posting.",
+        blocked.join(", ")
+    )))
 }
 
 fn validate_request(request: &NewJournalEntry) -> Result<(), KoloError> {

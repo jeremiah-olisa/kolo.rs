@@ -278,6 +278,7 @@ fn posting(
         is_reversal: false,
         reversed_entry_id: None,
         reversal_reason: None,
+        allow_system_accounts: false,
         lines: vec![
             NewJournalLine {
                 account_id: id(cash),
@@ -297,6 +298,65 @@ fn posting(
             },
         ],
     }
+}
+
+#[tokio::test]
+async fn system_accounts_are_refused_unless_the_host_opts_in() {
+    let _guard = serial().await;
+    let Ok(url) = std::env::var("KOLO_TEST_DATABASE_URL") else {
+        eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
+        return;
+    };
+
+    let store = PostgresStore::connect(&url, "finance")
+        .await
+        .expect("connect");
+    let tenant = Uuid::now_v7().to_string();
+    let book = Uuid::now_v7().to_string();
+    let system_code = format!("1000-SYS-{tenant}");
+    let shared = Uuid::now_v7().to_string();
+    let payable = Uuid::now_v7().to_string();
+    seed_system(
+        store.pool(),
+        &tenant,
+        &book,
+        &shared,
+        &payable,
+        &system_code,
+    )
+    .await;
+
+    let key = b"kolo-integration-hmac-key-000000";
+    let error = store
+        .record_entry(posting(&tenant, &book, &shared, &payable, "10.00", 1), key)
+        .await
+        .expect_err("a shared system account must not accept a posting by default");
+    let message = error.to_string();
+    assert!(
+        message.contains("system account") && message.contains(&system_code),
+        "message should name the account code: {message}"
+    );
+
+    let entries: i64 = sqlx::query_scalar(
+        r#"SELECT COUNT(*) FROM finance."JournalEntries" WHERE "OrganisationId" = $1::uuid"#,
+    )
+    .bind(&tenant)
+    .fetch_one(store.pool())
+    .await
+    .expect("count");
+    assert_eq!(
+        entries, 0,
+        "the refusal must run before anything is written"
+    );
+
+    let mut allowed = posting(&tenant, &book, &shared, &payable, "10.00", 2);
+    allowed.allow_system_accounts = true;
+    let entry = store
+        .record_entry(allowed, key)
+        .await
+        .expect("opting in accepts the shared-account posting");
+    assert_eq!(entry.sequence_number, 1);
+    assert_eq!(entry.lines.len(), 2);
 }
 
 async fn stored_hash(pool: &sqlx::PgPool, tenant: &str, sequence: i64) -> String {
@@ -326,4 +386,28 @@ VALUES
         .execute(pool)
         .await
         .expect("seed tenant");
+}
+
+async fn seed_system(
+    pool: &sqlx::PgPool,
+    tenant: &str,
+    book: &str,
+    shared: &str,
+    payable: &str,
+    system_code: &str,
+) {
+    let sql = format!(
+        r#"
+INSERT INTO finance."Books" ("Id","Name","Code","DefaultCurrencyCode","Type","OrganisationId","IsActive","CreatedAt")
+VALUES ('{book}','Shared','SYS-{book}','NGN','General','{tenant}',true,now());
+INSERT INTO finance."Accounts" ("Id","Code","Name","Type","Currency","OrganisationId","IsSystem","AllowNegativeBalance","CreatedAt","UpdatedAt")
+VALUES
+ ('{shared}','{system_code}','Shared Cash','Asset','NGN',NULL,true,false,now(),now()),
+ ('{payable}','2000-{book}','Payable','Liability','NGN','{tenant}',false,false,now(),now());
+"#
+    );
+    sqlx::raw_sql(&sql)
+        .execute(pool)
+        .await
+        .expect("seed tenant with a system account");
 }

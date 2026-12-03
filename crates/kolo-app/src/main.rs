@@ -43,9 +43,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
         );
     }
 
+    let allow_system_account_posting = parse_bool_env("KOLO_ALLOW_SYSTEM_ACCOUNT_POSTING", false)?;
     let config = LedgerConfig {
         schema: schema.clone(),
         multi_tenant,
+        allow_system_account_posting,
         ..LedgerConfig::default()
     };
     config.validate()?;

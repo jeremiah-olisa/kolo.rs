@@ -127,6 +127,9 @@ fn health_body(config: &LedgerConfig, operations: Vec<&'static str>) -> Value {
     json!({
         "status": if degraded { "degraded" } else { "ok" },
         "features": config.feature_status(),
+        "policy": {
+            "allow_system_account_posting": config.allow_system_account_posting,
+        },
         "operations": operations,
     })
 }

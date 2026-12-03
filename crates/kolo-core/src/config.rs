@@ -64,6 +64,10 @@ pub struct LedgerConfig {
     /// Explicit double opt-in required before delegated authorization is
     /// accepted in multi-tenant mode.
     pub allow_delegated_authz: bool,
+    /// Mirrors C# `LedgerOptions.AllowPostingToSystemAccounts`. A system
+    /// account is a chart-of-accounts header shared by every organisation, so
+    /// posting to one is refused unless the host opts in.
+    pub allow_system_account_posting: bool,
     pub schema: String,
     pub max_page_size: usize,
 }
@@ -74,6 +78,7 @@ impl Default for LedgerConfig {
             features: LedgerFeatures::default(),
             multi_tenant: false,
             allow_delegated_authz: false,
+            allow_system_account_posting: false,
             schema: "finance".to_owned(),
             max_page_size: 100,
         }

@@ -151,7 +151,10 @@ tenancy, S18 aggregate/per-book balance, trial balance and S14 audit scenarios.
 contra-normal opt-in. Bearer permissions are enforced through the principal
 when `KOLO_AUTH_JWT_SECRET` is set. `record_entry` now enforces
 contra-normal, negative-balance and minimum-floor guards from the account row
-inside the write transaction. Guards read the entry's own book, so funds held
+inside the write transaction, and refuses postings that touch a shared system
+account unless `KOLO_ALLOW_SYSTEM_ACCOUNT_POSTING=true` (the C#
+`AllowPostingToSystemAccounts` policy). Reversals are exempt so a correction
+can always be recorded. Guards read the entry's own book, so funds held
 in another book cannot authorise an overdraw, while the before/after recorded
 on each line stay tenant-wide for audit recomputation. Reversals bypass the
 contra-normal mode but still honour the negative and floor guards, matching the
