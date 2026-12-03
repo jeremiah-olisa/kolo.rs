@@ -87,3 +87,23 @@ internals, so it is combined with a direct schema comparison:
 That is the strongest available schema-parity proof without an EF provider:
 the Rust DDL and the C# migration result produce the same `finance` schema.
 Rust additions `0002`-`0004` are intentional append-only/read-path extras.
+
+## Repository-shaped compatibility layer (chosen path)
+
+Instead of an EF provider, `Kolo.Rust.Client` now exposes repository-shaped
+surfaces that mirror the EF commands/queries:
+
+```text
+RustLedgerRepositories
+  Books      create / list
+  Accounts   create / update / list / get account balance / get book balance
+  Journal    record / reverse / get / next sequence / entry reference
+  Reporting  trial balance / general ledger
+  Audit      verify integrity / verify audit chain
+```
+
+`RustS05ReversalTenancyTests` is the first **actual EF test class ported onto
+this layer**: two tenant tokens, tenant B cannot reverse tenant A's entry,
+tenant A can, and the resulting chain verifies. This validates the approach:
+emulate the command/query intents, keep DTOs, and let the Rust dispatcher own
+persistence.
