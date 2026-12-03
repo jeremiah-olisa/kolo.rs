@@ -115,3 +115,14 @@ persistence.
   `reverse-{prefix}-{hash}` reference, `Reversal:` line descriptions.
 - `RustS04AccountMutationTests` — tenant ownership, account-manage permission,
   and `AllowNegativeBalance` frozen after the first posting.
+
+## Next repository-layer batch
+
+- `RustS01SchemaShapeTests` — tenant-scoped indexes, filtered reversal index,
+  nullable audit sequence.
+- `RustS23RequestValidationTests` — unbalanced, mixed-currency, 9dp, zero and
+  single-line requests rejected through the repository API.
+- `RustS07ReadTenancyTests` — reference, detail and trial balance are
+  tenant-scoped.
+- Adapter fix: amounts are serialized with their caller scale, so 9dp is
+  rejected instead of silently rounded to F8.
