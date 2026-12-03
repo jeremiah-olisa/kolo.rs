@@ -77,27 +77,6 @@ impl LedgerReadStore for PostgresStore {
             BalanceSource::Authoritative
         };
 
-        if source == BalanceSource::Snapshot {
-            // Snapshot mode must produce the same number as the authoritative
-            // path; a mismatch means drift, which is never served.
-            let authoritative = self
-                .list_deltas(
-                    query.organisation_id,
-                    query.book_id,
-                    query.account_id,
-                    0,
-                    through_sequence,
-                )
-                .await?;
-            let (expected, _, _) = balance_from_snapshot(None, &authoritative)?;
-            if expected != net {
-                return Err(KoloError::Integrity(format!(
-                    "balance snapshot drift for account {} at sequence {}",
-                    query.account_id, through_sequence
-                )));
-            }
-        }
-
         Ok(BalanceReading {
             account_id: query.account_id,
             account_type,
@@ -254,6 +233,45 @@ impl LedgerReadStore for PostgresStore {
 }
 
 impl PostgresStore {
+    /// Recompute a snapshot against full history. This is an audit/job method,
+    /// not the read path: a snapshot read is O(delta), verification is O(history).
+    pub async fn verify_balance_snapshot(
+        &self,
+        organisation_id: Option<LedgerId>,
+        book_id: LedgerId,
+        account_id: LedgerId,
+        through_sequence: i64,
+    ) -> Result<bool, KoloError> {
+        let Some((snapshot_sequence, snapshot_balance)) = self
+            .latest_snapshot(organisation_id, Some(book_id), account_id, through_sequence)
+            .await?
+        else {
+            return Ok(false);
+        };
+        let deltas = self
+            .list_deltas(
+                organisation_id,
+                Some(book_id),
+                account_id,
+                snapshot_sequence,
+                through_sequence,
+            )
+            .await?;
+        let (from_snapshot, _, _) =
+            balance_from_snapshot(Some((snapshot_sequence, snapshot_balance)), &deltas)?;
+        let all = self
+            .list_deltas(
+                organisation_id,
+                Some(book_id),
+                account_id,
+                0,
+                through_sequence,
+            )
+            .await?;
+        let (full, _, _) = balance_from_snapshot(None, &all)?;
+        Ok(from_snapshot == full)
+    }
+
     /// Build and persist a snapshot at `through_sequence` from authoritative
     /// rows. This is a derived read-model write; it never touches journal rows.
     /// Callers should run it outside the posting transaction (job or lazy read
@@ -316,7 +334,7 @@ impl PostgresStore {
              e.\"ReversedEntryId\"::text, \
              e.\"ReversalReason\", e.\"CorrelationId\", e.\"RequestIp\", e.\"UserAgent\", \
              (extract(epoch from e.\"EntryDate\")*1000000)::bigint, \
-             (extract(epoch from e.\"CreatedAt\")*1000000)::bigint, e.\"Metadata\"::text \
+             (extract(epoch from e.\"CreatedAt\")*1000000)::bigint, e.\"Metadata\"::text, e.\"Hash\" \
              FROM {schema}.\"JournalEntries\" e WHERE 1=1",
             schema = self.schema
         )
@@ -461,8 +479,10 @@ impl PostgresStore {
         let sql = format!(
             "SELECT l.\"JournalEntryId\"::text, l.\"Id\"::text, l.\"AccountId\"::text, \
              l.\"Amount\"::text, l.\"EntryType\", l.\"Currency\", l.\"BalanceBefore\"::text, \
-             l.\"BalanceAfter\"::text, l.\"Description\", l.\"CreatedByUserId\", l.\"MetadataJson\"::text \
+             l.\"BalanceAfter\"::text, l.\"Description\", l.\"CreatedByUserId\", l.\"MetadataJson\"::text, \
+             a.\"Type\" \
              FROM {schema}.\"JournalLines\" l \
+             JOIN {schema}.\"Accounts\" a ON a.\"Id\" = l.\"AccountId\" \
              WHERE l.\"JournalEntryId\" = ANY($1::uuid[]) \
              ORDER BY l.\"Id\"",
             schema = self.schema
@@ -486,6 +506,11 @@ impl PostgresStore {
                 description: row.get(8),
                 created_by_user_id: row.get(9),
                 metadata_json: row.get(10),
+                account_type: Some(
+                    crate::account_type_from_text(&row.get::<String, _>(11)).ok_or_else(|| {
+                        KoloError::Store("unknown account type on journal line".to_owned())
+                    })?,
+                ),
             });
         }
         Ok(grouped)
@@ -582,6 +607,8 @@ fn push_filters(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter
 
 fn entry_from_row(row: &PgRow, lines: Vec<JournalLineV3>) -> Result<JournalEntryV3, KoloError> {
     Ok(JournalEntryV3 {
+        id: Some(parse_ledger_id(row.get::<String, _>(0).as_str())?),
+        hash: Some(row.get::<String, _>(22)),
         sequence_number: row.get(1),
         reference: row.get(2),
         description: row.get(3),

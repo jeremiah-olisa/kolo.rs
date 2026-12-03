@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::domain::{ids::LedgerId, money::Money, time::Timestamp};
+use crate::reads::natural_balance;
 use crate::KoloError;
 
 pub const REALM_ACCOUNT_MANAGE: &str = "finance.account.manage";
@@ -180,11 +181,22 @@ pub struct JournalLineV3 {
     pub description: Option<String>,
     pub created_by_user_id: Option<String>,
     pub metadata_json: Option<String>,
+    /// Present on rows read from the ledger; optional so the hash corpus stays
+    /// unchanged (the preimage does not use account type).
+    #[serde(default)]
+    pub account_type: Option<AccountType>,
 }
 
 /// One entry in the shape required by the exact C# `BuildV3Preimage`.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct JournalEntryV3 {
+    /// Present for persisted rows; absent in hash-corpus payloads.
+    #[serde(default)]
+    pub id: Option<LedgerId>,
+    /// Stored digest for persisted rows; absent in hash-corpus payloads and
+    /// never part of the preimage.
+    #[serde(default)]
+    pub hash: Option<String>,
     pub sequence_number: i64,
     pub reference: String,
     pub description: String,
@@ -255,60 +267,78 @@ pub(crate) fn compare_money_value(left: &Money, right: &Money) -> Ordering {
     }
 }
 
-/// Recompute line balances without writing anything back.
+/// Recompute entry balances without writing anything back.
 ///
-/// Lines are visited in their supplied (sequence) order and the running
-/// balance is tracked per account, so consecutive postings on the same account
-/// must chain `stored_before == previous computed_after`. Every mismatch is
-/// reported; this function never repairs stored values. Overflow is the only
-/// error path.
-pub fn recompute_line_balances(
-    lines: &[JournalLineV3],
+/// C# `RecordEntryCommand.CalculateBalancesAsync` computes one `before` and
+/// one `after` per account for the whole entry, then stamps every line of that
+/// account with the same pair. This function reproduces that rule in sequence
+/// order: the running balance is natural (credit-normal accounts flip), and a
+/// mutation in any stored `BalanceBefore`/`BalanceAfter` is reported as drift.
+pub fn recompute_entry_balances(
+    entries: &[JournalEntryV3],
 ) -> Result<BalanceRecomputeReport, KoloError> {
+    let mut ordered: Vec<&JournalEntryV3> = entries.iter().collect();
+    ordered.sort_by_key(|entry| entry.sequence_number);
+
     let mut running: BTreeMap<LedgerId, Money> = BTreeMap::new();
     let mut drift = Vec::new();
+    let mut lines_checked = 0usize;
+    let zero = Money::from_units(0, Money::DEFAULT_SCALE);
 
-    for (index, line) in lines.iter().enumerate() {
-        let sequence_number = index as i64 + 1;
-        let signed = if line.is_debit {
-            line.amount
-        } else {
-            line.amount.negate()?
-        };
-        let computed_after = line.balance_before.checked_add(signed)?;
-
-        if compare_money_value(&line.balance_after, &computed_after) != Ordering::Equal {
-            drift.push(BalanceDrift {
-                account_id: line.account_id,
-                sequence_number,
-                line_id: line.id,
-                stored_before: line.balance_before,
-                computed_before: line.balance_before,
-                stored_after: line.balance_after,
-                computed_after,
-            });
+    for entry in ordered {
+        let mut groups: BTreeMap<LedgerId, Vec<&JournalLineV3>> = BTreeMap::new();
+        for line in &entry.lines {
+            groups.entry(line.account_id).or_default().push(line);
         }
 
-        if let Some(previous_after) = running.get(&line.account_id) {
-            if compare_money_value(&line.balance_before, previous_after) != Ordering::Equal {
-                drift.push(BalanceDrift {
-                    account_id: line.account_id,
-                    sequence_number,
-                    line_id: line.id,
-                    stored_before: line.balance_before,
-                    computed_before: *previous_after,
-                    stored_after: line.balance_after,
-                    computed_after,
-                });
+        for (account_id, lines) in groups {
+            let before = running.get(&account_id).copied().unwrap_or(zero);
+            let mut signed_net = zero;
+            for line in &lines {
+                let signed = if line.is_debit {
+                    line.amount
+                } else {
+                    line.amount.negate()?
+                };
+                signed_net = signed_net.checked_add(signed)?;
             }
-        }
 
-        running.insert(line.account_id, computed_after);
+            let account_type =
+                lines
+                    .iter()
+                    .find_map(|line| line.account_type)
+                    .ok_or_else(|| {
+                        KoloError::Validation(format!(
+                            "account {account_id} has no type; cannot recompute natural balances"
+                        ))
+                    })?;
+            let net_change = natural_balance(account_type, signed_net)?;
+            let computed_after = before.checked_add(net_change)?;
+
+            for line in &lines {
+                lines_checked += 1;
+                if compare_money_value(&line.balance_before, &before) != Ordering::Equal
+                    || compare_money_value(&line.balance_after, &computed_after) != Ordering::Equal
+                {
+                    drift.push(BalanceDrift {
+                        account_id,
+                        sequence_number: entry.sequence_number,
+                        line_id: line.id,
+                        stored_before: line.balance_before,
+                        computed_before: before,
+                        stored_after: line.balance_after,
+                        computed_after,
+                    });
+                }
+            }
+
+            running.insert(account_id, computed_after);
+        }
     }
 
     Ok(BalanceRecomputeReport {
         tenant: None,
-        lines_checked: lines.len(),
+        lines_checked,
         drift,
     })
 }
@@ -325,7 +355,14 @@ mod tests {
         text.parse().expect("decimal money")
     }
 
-    fn line(account: &str, amount: &str, debit: bool, before: &str, after: &str) -> JournalLineV3 {
+    fn line(
+        account: &str,
+        account_type: AccountType,
+        amount: &str,
+        debit: bool,
+        before: &str,
+        after: &str,
+    ) -> JournalLineV3 {
         JournalLineV3 {
             id: id("00000000-0000-0000-0000-00000000000a"),
             account_id: id(account),
@@ -337,14 +374,16 @@ mod tests {
             description: None,
             created_by_user_id: None,
             metadata_json: None,
+            account_type: Some(account_type),
         }
     }
 
-    #[test]
-    fn journal_records_serialize_wire_conventions() {
-        let mut entry = JournalEntryV3 {
-            sequence_number: 7,
-            reference: "REF".into(),
+    fn entry(sequence: i64, lines: Vec<JournalLineV3>) -> JournalEntryV3 {
+        JournalEntryV3 {
+            id: None,
+            hash: None,
+            sequence_number: sequence,
+            reference: format!("REF-{sequence}"),
             description: "d".into(),
             previous_hash: "GENESIS".into(),
             source: "API".into(),
@@ -363,15 +402,24 @@ mod tests {
             user_agent: None,
             entry_date: Timestamp::UNIX_EPOCH,
             created_at: Timestamp::UNIX_EPOCH,
-            lines: vec![line(
+            lines,
+            metadata: None,
+        }
+    }
+
+    #[test]
+    fn journal_records_serialize_wire_conventions() {
+        let mut entry = entry(
+            7,
+            vec![line(
                 "00112233-4455-6677-8899-aabbccddeeff",
+                AccountType::Asset,
                 "1.00",
                 true,
                 "0",
                 "1.00",
             )],
-            metadata: None,
-        };
+        );
 
         let json = serde_json::to_string(&entry).expect("serialise entry");
         assert!(json.contains("\"organisation_id\":\"00112233-4455-6677-8899-aabbccddeeff\""));
@@ -392,36 +440,81 @@ mod tests {
     }
 
     #[test]
-    fn recompute_reports_arithmetic_and_chain_drift_without_repair() {
-        let account = "00112233-4455-6677-8899-aabbccddeeff";
-        let lines = vec![
-            line(account, "1.00", true, "0", "1.00"),
-            line(account, "0.50", false, "1.00", "0.60"),
-        ];
-        let report = recompute_line_balances(&lines).expect("recompute");
+    fn recompute_agrees_with_the_csharp_per_entry_balance_rule() {
+        let cash = "00112233-4455-6677-8899-aabbccddeeff";
+        let payable = "10000000-0000-0000-0000-000000000000";
+        let entries = vec![entry(
+            1,
+            vec![
+                line(cash, AccountType::Asset, "10.00", true, "0", "10.00"),
+                // Credit-normal account: a 10 credit increases the natural balance.
+                line(
+                    payable,
+                    AccountType::Liability,
+                    "10.00",
+                    false,
+                    "0",
+                    "10.00",
+                ),
+            ],
+        )];
+        let report = recompute_entry_balances(&entries).expect("recompute");
         assert_eq!(report.lines_checked, 2);
-        assert!(report.tenant.is_none());
-        assert_eq!(report.drift.len(), 1);
-        assert_eq!(report.drift[0].sequence_number, 2);
-        assert_eq!(report.drift[0].stored_after.to_plain_string(), "0.60");
-        assert_eq!(report.drift[0].computed_after.to_plain_string(), "0.50");
-        // Reporting must not mutate the stored lines.
-        assert_eq!(lines[1].balance_after.to_plain_string(), "0.60");
+        assert!(report.drift.is_empty());
     }
 
     #[test]
-    fn recompute_reports_broken_account_chain() {
-        let a = "00112233-4455-6677-8899-aabbccddeeff";
-        let b = "10000000-0000-0000-0000-000000000000";
-        let lines = vec![
-            line(a, "1.00", true, "0", "1.00"),
-            line(b, "2.00", true, "0", "2.00"),
-            line(a, "1.00", false, "5.00", "4.00"),
+    fn recompute_reports_a_mutated_balance_without_repair() {
+        let cash = "00112233-4455-6677-8899-aabbccddeeff";
+        let entries = vec![entry(
+            1,
+            vec![line(cash, AccountType::Asset, "10.00", true, "0", "11.00")],
+        )];
+        let report = recompute_entry_balances(&entries).expect("recompute");
+        assert_eq!(report.lines_checked, 1);
+        assert_eq!(report.drift.len(), 1);
+        assert_eq!(report.drift[0].sequence_number, 1);
+        assert_eq!(report.drift[0].stored_after.format_f8(), "11.00000000");
+        assert_eq!(report.drift[0].computed_after.format_f8(), "10.00000000");
+        // Reporting must not mutate the stored line.
+        assert_eq!(entries[0].lines[0].balance_after.to_plain_string(), "11.00");
+    }
+
+    #[test]
+    fn recompute_reports_a_broken_running_chain_across_entries() {
+        let cash = "00112233-4455-6677-8899-aabbccddeeff";
+        let entries = vec![
+            entry(
+                1,
+                vec![line(cash, AccountType::Asset, "10.00", true, "0", "10.00")],
+            ),
+            entry(
+                2,
+                vec![line(
+                    cash,
+                    AccountType::Asset,
+                    "5.00",
+                    true,
+                    "10.00",
+                    "15.00",
+                )],
+            ),
+            entry(
+                3,
+                vec![line(
+                    cash,
+                    AccountType::Asset,
+                    "1.00",
+                    true,
+                    "99.00",
+                    "100.00",
+                )],
+            ),
         ];
-        let report = recompute_line_balances(&lines).expect("recompute");
+        let report = recompute_entry_balances(&entries).expect("recompute");
         assert_eq!(report.drift.len(), 1);
         assert_eq!(report.drift[0].sequence_number, 3);
-        assert_eq!(report.drift[0].computed_before.to_plain_string(), "1.00");
-        assert_eq!(report.drift[0].stored_before.to_plain_string(), "5.00");
+        assert_eq!(report.drift[0].computed_before.format_f8(), "15.00000000");
+        assert_eq!(report.drift[0].stored_before.format_f8(), "99.00000000");
     }
 }

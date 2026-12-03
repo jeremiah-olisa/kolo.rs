@@ -16,6 +16,7 @@ use kolo_core::{KoloError, LedgerId, Timestamp};
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use sqlx::Executor;
 
+mod journal;
 mod reads;
 
 /// Conservative pool size for the scaffold. Tune per deployment.

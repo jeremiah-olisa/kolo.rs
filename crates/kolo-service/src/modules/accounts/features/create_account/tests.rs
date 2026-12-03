@@ -55,6 +55,8 @@ fn context(principal: Principal, store: Arc<dyn KoloStore>, granted: &[&str]) ->
         audit: Arc::new(NoopAuditSink),
         store,
         reads: None,
+        journals: None,
+        hash_keys: Arc::new(kolo_core::ports::StaticHashKeyProvider::dev()),
     }
 }
 

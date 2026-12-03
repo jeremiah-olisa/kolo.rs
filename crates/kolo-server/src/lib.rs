@@ -12,7 +12,9 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use kolo_core::ports::{AuditSink, Authz, KoloStore, MonotonicIdSource, SystemClock};
+use kolo_core::ports::{
+    AuditSink, Authz, HashKeyProvider, KoloStore, MonotonicIdSource, SystemClock,
+};
 use kolo_core::{ActionContext, KoloError, LedgerConfig, Principal};
 use kolo_service::Ledger;
 use serde_json::{json, Value};
@@ -44,6 +46,7 @@ pub fn build_context(
     authz: Arc<dyn Authz>,
     audit: Arc<dyn AuditSink>,
     store: Arc<dyn KoloStore>,
+    hash_keys: Arc<dyn HashKeyProvider>,
 ) -> ActionContext {
     ActionContext {
         config: Arc::new(config),
@@ -54,6 +57,8 @@ pub fn build_context(
         audit,
         store,
         reads: None,
+        journals: None,
+        hash_keys,
     }
 }
 

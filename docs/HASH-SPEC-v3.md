@@ -73,7 +73,7 @@ copied verbatim; it is not re-serialised.
 `BalanceBefore` and `BalanceAfter` are mandatory, non-null values in both the
 C# schema and the Rust `JournalLineV3` record. C# `JournalLineDetailDto`
 already exposes both properties, so carrying them in Rust is backward
-compatible with existing API consumers. `recompute_line_balances` only reports
+compatible with existing API consumers. `recompute_entry_balances` only reports
 drift; it never repairs stored balances.
 
 ## Formatting rules

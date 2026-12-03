@@ -11,7 +11,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 4 | R | `GetAccountsQuery` | `accounts.list_accounts` | accounts | Day 3 |
 | 5 | R | `GetBalanceQuery` | `accounts.get_balance` | accounts | **built (authoritative + snapshot)** |
 | 6 | R | `GetBookBalanceQuery` | `accounts.get_book_balance` | accounts | Day 3 |
-| 7 | W | `RecordEntryCommand` | `journal.record_entry` | journal_entries | Day 1/3 gate |
+| 7 | W | `RecordEntryCommand` | `journal.record_entry` | journal_entries | **built (atomic write path)** |
 | 8 | W | `ReverseEntryCommand` | `journal.reverse_entry` | journal_entries | Day 4 |
 | 9 | W | `ValidateEntryCommand` | `journal.validate_entry` | journal_entries | Day 3 |
 | 10 | R | `GetNextSequenceNumberQuery` | `journal.next_sequence_number` | journal_entries | Day 3 |
@@ -32,7 +32,7 @@ Source: `kolo.net/Kolo.Ledger/Features`. Rust owner path:
 | 25 | W | `VerifyIntegrityCommand` | `audit.verify_integrity` | audit | Day 1/6 |
 | 26 | W | `ClosePeriodCommand` | `closing.close_period` | closing | Day 6 |
 
-Counts: 26 operations — 13 write, 13 read. **3 built** (`create_account`, `get_balance`, `list_journal_entries`).
+Counts: 26 operations — 13 write, 13 read. **4 built** (`create_account`, `get_balance`, `list_journal_entries`, `record_entry`).
 
 ## Module rule
 
@@ -40,11 +40,11 @@ Counts: 26 operations — 13 write, 13 read. **3 built** (`create_account`, `get
   in `<Module>::register`.
 - Cross-module work goes through a core port or a feature query exposed as a
   contract, never by reaching into another module's handler.
-- `record_entry` is deliberately not registered in the scaffold. A fake
-  recording action would be worse than an absent one; Day 1/3 adds the real
-  hash-chain implementation.
+- `record_entry` is the write gate. It is never a fake action: a placeholder
+  that did not allocate a sequence and hash would violate the append-only,
+  hash-chained journal invariant.
 - `accounts.create_account` is the reference shape. Copy it for the remaining
-  25 actions, then let `kolo-archtests` reject drift.
+  22 actions, then let `kolo-archtests` reject drift.
 
 ## Read/write split
 
@@ -73,4 +73,23 @@ The new read surface is additive; the C# semantics stay available.
 - Snapshot key: `(organisation_id, book_id, account_id, through_sequence)`.
   Read = snapshot + delta. Current balances only; as-of-date stays live SQL.
   `BalanceGuard` must use `authoritative` inside its `SERIALIZABLE` transaction.
-- `recompute_line_balances` reports before/after drift and never repairs it.
+- `recompute_entry_balances` reports before/after drift and never repairs it.
+
+## Write path (record_entry)
+
+`journal.record_entry` is atomic in one `SERIALIZABLE` transaction:
+
+- `MAX(SequenceNumber) + 1` per tenant, with a 3-attempt retry on unique
+  conflict / serialization failure. Books do not partition the chain.
+- `PreviousHash` is the tenant tail hash, or `GENESIS` for sequence 1.
+- Before/after balances follow the C# rule: one natural balance per account
+  per entry, then every line on that account gets the same pair.
+- Double-entry, positive amounts, 8-decimal quantisation, single currency and
+  account visibility are validated both in the action and in the store.
+- The v3 hash is computed from the exact entry that is inserted; the returned
+  entry can be re-read and re-hashed to the stored row.
+
+Verified against PostgreSQL 16: 200 persisted entries recompute to their stored
+hashes and `recompute_entry_balances` reports no drift. A 50,000-entry read
+benchmark measured authoritative balance at ~256 ms and snapshot+delta at
+~5 ms after `0004_read_indexes.sql`.

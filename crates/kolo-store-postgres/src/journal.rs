@@ -1,0 +1,474 @@
+//! Atomic journal write path: sequence allocation, authoritative balances,
+//! v3 hash chain and entry/line insert in one `SERIALIZABLE` transaction.
+
+use std::collections::HashMap;
+
+use async_trait::async_trait;
+use kolo_core::hash::{compute_entry_hash_v3, GENESIS_HASH, SIGNATURE_VERSION};
+use kolo_core::ports::{JournalStore, NewJournalEntry};
+use kolo_core::reads::natural_balance;
+use kolo_core::records::{AccountType, JournalEntryV3, JournalLineV3};
+use kolo_core::{KoloError, LedgerId, Money, Timestamp};
+use sqlx::postgres::Postgres;
+use sqlx::{Row, Transaction};
+use uuid::Uuid;
+
+use crate::{account_type_from_text, parse_ledger_id, PostgresStore};
+
+const MAX_SEQUENCE_ATTEMPTS: usize = 20;
+
+#[async_trait]
+impl JournalStore for PostgresStore {
+    async fn record_entry(
+        &self,
+        request: NewJournalEntry,
+        key: &[u8],
+    ) -> Result<JournalEntryV3, KoloError> {
+        let mut last_error = None;
+        for attempt in 0..MAX_SEQUENCE_ATTEMPTS {
+            match self.try_record_entry(&request, key).await {
+                Ok(entry) => return Ok(entry),
+                Err(error) if is_retryable(&error) => {
+                    last_error = Some(error);
+                    tokio::time::sleep(std::time::Duration::from_millis(5 * (attempt as u64 + 1)))
+                        .await;
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Err(last_error.unwrap_or_else(|| {
+            KoloError::Conflict("sequence allocation lost every retry".to_owned())
+        }))
+    }
+}
+
+impl PostgresStore {
+    async fn try_record_entry(
+        &self,
+        request: &NewJournalEntry,
+        key: &[u8],
+    ) -> Result<JournalEntryV3, KoloError> {
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .map_err(|error| KoloError::Store(format!("record_entry: begin: {error}")))?;
+        validate_request(request)?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+            .execute(&mut *tx)
+            .await
+            .map_err(|error| KoloError::Store(format!("record_entry: isolation: {error}")))?;
+
+        self.assert_period_open(&mut tx, request).await?;
+        let sequence_number = self.next_sequence(&mut tx, request).await?;
+        let previous_hash = self
+            .previous_hash(&mut tx, request, sequence_number)
+            .await?;
+
+        let entry_date = truncate_microseconds(request.entry_date);
+        let created_at = truncate_microseconds(request.created_at);
+        if entry_date > created_at {
+            return Err(KoloError::Validation(
+                "entry_date must be <= created_at".to_owned(),
+            ));
+        }
+
+        let account_ids: Vec<String> = request
+            .lines
+            .iter()
+            .map(|line| line.account_id.to_string())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let accounts = self
+            .account_balances(&mut tx, request.organisation_id, &account_ids)
+            .await?;
+
+        let mut balances: HashMap<LedgerId, (AccountType, Money, Money)> = HashMap::new();
+        for line in &request.lines {
+            let (account_type, before) =
+                accounts.get(&line.account_id).copied().ok_or_else(|| {
+                    KoloError::NotFound(format!(
+                        "account {} is not visible to this tenant",
+                        line.account_id
+                    ))
+                })?;
+            let totals = balances.entry(line.account_id).or_insert((
+                account_type,
+                before,
+                Money::from_units(0, 8),
+            ));
+            let signed = if line.is_debit {
+                line.amount
+            } else {
+                line.amount.negate()?
+            };
+            totals.2 = totals.2.checked_add(signed)?;
+        }
+
+        let mut lines = Vec::with_capacity(request.lines.len());
+        let mut after_by_account = HashMap::new();
+        for (account_id, (account_type, before, signed_net)) in &balances {
+            let net_change = natural_balance(*account_type, *signed_net)?;
+            let after = before
+                .checked_add(net_change)?
+                .round_to(Money::DEFAULT_SCALE)?;
+            after_by_account.insert(*account_id, (round_money(*before), after));
+        }
+
+        for line in &request.lines {
+            let (before, after) = after_by_account
+                .get(&line.account_id)
+                .copied()
+                .ok_or_else(|| KoloError::Store("missing computed balance".to_owned()))?;
+            lines.push(JournalLineV3 {
+                id: new_ledger_id(),
+                account_id: line.account_id,
+                amount: line.amount.round_to(Money::DEFAULT_SCALE)?,
+                is_debit: line.is_debit,
+                currency: line.currency.clone(),
+                balance_before: before,
+                balance_after: after,
+                description: line.description.clone(),
+                created_by_user_id: Some(request.created_by_user_id.clone()),
+                metadata_json: line.metadata_json.clone(),
+                account_type: Some(balances[&line.account_id].0),
+            });
+        }
+
+        let entry_id = new_ledger_id();
+        let mut entry = JournalEntryV3 {
+            id: Some(entry_id),
+            hash: None,
+            sequence_number,
+            reference: request.reference.clone(),
+            description: request.description.clone(),
+            previous_hash,
+            source: request.source.clone(),
+            signature_version: SIGNATURE_VERSION.to_owned(),
+            organisation_id: request.organisation_id,
+            book_id: request.book_id,
+            key_id: request.key_id.clone(),
+            created_by_user_id: request.created_by_user_id.clone(),
+            created_by_user_name: request.created_by_user_name.clone(),
+            approved_by_user_id: request.approved_by_user_id.clone(),
+            approved_at: request.approved_at.map(truncate_microseconds),
+            reversed_entry_id: None,
+            reversal_reason: None,
+            correlation_id: request.correlation_id.clone(),
+            request_ip: request.request_ip.clone(),
+            user_agent: request.user_agent.clone(),
+            entry_date,
+            created_at,
+            lines,
+            metadata: request.metadata.clone(),
+        };
+        let hash = compute_entry_hash_v3(&entry, key);
+        entry.hash = Some(hash.clone());
+        self.insert_entry(&mut tx, entry_id, &entry, &hash).await?;
+        for line in &entry.lines {
+            self.insert_line(&mut tx, entry_id, line).await?;
+        }
+
+        tx.commit().await.map_err(map_write_error)?;
+        Ok(entry)
+    }
+
+    async fn assert_period_open(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        request: &NewJournalEntry,
+    ) -> Result<(), KoloError> {
+        let sql = format!(
+            "SELECT 1 FROM {schema}.\"AccountingPeriods\" p \
+             WHERE p.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+               AND p.\"IsLocked\" \
+               AND p.\"PeriodStart\" <= $2::timestamptz \
+               AND p.\"PeriodEnd\" >= $2::timestamptz LIMIT 1",
+            schema = self.schema
+        );
+        let locked = sqlx::query_scalar::<_, i32>(sql.as_str())
+            .bind(request.organisation_id.map(|id| id.to_string()))
+            .bind(request.entry_date.format_dotnet_o())
+            .fetch_optional(&mut **tx)
+            .await
+            .map_err(|error| KoloError::Store(format!("period check: {error}")))?
+            .is_some();
+        if locked {
+            return Err(KoloError::PeriodLocked(format!(
+                "accounting period for {} is locked",
+                request.entry_date.format_dotnet_o()
+            )));
+        }
+        Ok(())
+    }
+
+    async fn next_sequence(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        request: &NewJournalEntry,
+    ) -> Result<i64, KoloError> {
+        let sql = format!(
+            "SELECT (COALESCE(MAX(e.\"SequenceNumber\"), 0) + 1)::bigint \
+             FROM {schema}.\"JournalEntries\" e \
+             WHERE e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid",
+            schema = self.schema
+        );
+        sqlx::query_scalar::<_, i64>(sql.as_str())
+            .bind(request.organisation_id.map(|id| id.to_string()))
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|error| KoloError::Store(format!("next_sequence: {error}")))
+    }
+
+    async fn previous_hash(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        request: &NewJournalEntry,
+        sequence_number: i64,
+    ) -> Result<String, KoloError> {
+        if sequence_number == 1 {
+            let exists = sqlx::query_scalar::<_, i64>(&format!(
+                "SELECT COUNT(*)::bigint FROM {schema}.\"JournalEntries\" e \
+                 WHERE e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid",
+                schema = self.schema
+            ))
+            .bind(request.organisation_id.map(|id| id.to_string()))
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|error| KoloError::Store(format!("previous_hash: {error}")))?;
+            if exists == 0 {
+                return Ok(GENESIS_HASH.to_owned());
+            }
+        }
+        let sql = format!(
+            "SELECT e.\"Hash\" FROM {schema}.\"JournalEntries\" e \
+             WHERE e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+               AND e.\"SequenceNumber\" = $2::bigint",
+            schema = self.schema
+        );
+        sqlx::query_scalar::<_, String>(sql.as_str())
+            .bind(request.organisation_id.map(|id| id.to_string()))
+            .bind(sequence_number - 1)
+            .fetch_optional(&mut **tx)
+            .await
+            .map_err(|error| KoloError::Store(format!("previous_hash: {error}")))?
+            .ok_or_else(|| {
+                KoloError::Conflict(format!(
+                    "chain tail missing before sequence {sequence_number}"
+                ))
+            })
+    }
+
+    async fn account_balances(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        organisation_id: Option<LedgerId>,
+        account_ids: &[String],
+    ) -> Result<HashMap<LedgerId, (AccountType, Money)>, KoloError> {
+        let sql = format!(
+            "SELECT a.\"Id\"::text, a.\"Type\", \
+                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
+                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::text \
+             FROM {schema}.\"Accounts\" a \
+             LEFT JOIN {schema}.\"JournalLines\" l ON l.\"AccountId\" = a.\"Id\" \
+             LEFT JOIN {schema}.\"JournalEntries\" e \
+                    ON e.\"Id\" = l.\"JournalEntryId\" \
+                   AND e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+             WHERE a.\"Id\" = ANY($2::uuid[]) \
+               AND (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
+             GROUP BY a.\"Id\", a.\"Type\"",
+            schema = self.schema
+        );
+        let rows = sqlx::query(sql.as_str())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .bind(account_ids.to_vec())
+            .fetch_all(&mut **tx)
+            .await
+            .map_err(|error| KoloError::Store(format!("account_balances: {error}")))?;
+
+        let mut balances = HashMap::new();
+        for row in rows {
+            let account_id = parse_ledger_id(row.get::<String, _>(0).as_str())?;
+            let account_type = account_type_from_text(&row.get::<String, _>(1))
+                .ok_or_else(|| KoloError::Store("unknown account type".to_owned()))?;
+            let debits = Money::parse(row.get::<String, _>(2).as_str())?;
+            let credits = Money::parse(row.get::<String, _>(3).as_str())?;
+            let natural = match account_type {
+                AccountType::Asset | AccountType::Expense => debits.checked_sub(credits)?,
+                AccountType::Liability | AccountType::Equity | AccountType::Revenue => {
+                    credits.checked_sub(debits)?
+                }
+            };
+            balances.insert(account_id, (account_type, round_money(natural)));
+        }
+        Ok(balances)
+    }
+
+    async fn insert_entry(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        entry_id: LedgerId,
+        entry: &JournalEntryV3,
+        hash: &str,
+    ) -> Result<(), KoloError> {
+        let sql = format!(
+            "INSERT INTO {schema}.\"JournalEntries\" \
+             (\"Id\",\"EntryDate\",\"Reference\",\"Description\",\"SequenceNumber\",\"PreviousHash\",\
+              \"Hash\",\"SignatureVersion\",\"IsReversal\",\"BookId\",\"OrganisationId\",\"KeyId\",\
+              \"CreatedByUserId\",\"CreatedByUserName\",\"CorrelationId\",\"RequestIp\",\"UserAgent\",\
+              \"Metadata\",\"CreatedAt\",\"ApprovedByUserId\",\"ApprovedAt\",\"Source\") \
+             VALUES ($1::uuid,$2::timestamptz,$3,$4,$5::bigint,$6,$7,$8,false,$9::uuid,$10::uuid,$11,\
+                     $12,$13,$14,$15,$16,$17::jsonb,$18::timestamptz,$19,$20::timestamptz,$21)",
+            schema = self.schema
+        );
+        let metadata = entry
+            .metadata
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()?;
+        sqlx::query(sql.as_str())
+            .bind(entry_id.to_string())
+            .bind(entry.entry_date.format_dotnet_o())
+            .bind(&entry.reference)
+            .bind(&entry.description)
+            .bind(entry.sequence_number)
+            .bind(&entry.previous_hash)
+            .bind(hash)
+            .bind(&entry.signature_version)
+            .bind(entry.book_id.to_string())
+            .bind(entry.organisation_id.map(|id| id.to_string()))
+            .bind(&entry.key_id)
+            .bind(&entry.created_by_user_id)
+            .bind(&entry.created_by_user_name)
+            .bind(&entry.correlation_id)
+            .bind(&entry.request_ip)
+            .bind(&entry.user_agent)
+            .bind(metadata)
+            .bind(entry.created_at.format_dotnet_o())
+            .bind(&entry.approved_by_user_id)
+            .bind(entry.approved_at.map(|ts| ts.format_dotnet_o()))
+            .bind(&entry.source)
+            .execute(&mut **tx)
+            .await
+            .map_err(map_write_error)?;
+        Ok(())
+    }
+
+    async fn insert_line(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        entry_id: LedgerId,
+        line: &JournalLineV3,
+    ) -> Result<(), KoloError> {
+        let sql = format!(
+            "INSERT INTO {schema}.\"JournalLines\" \
+             (\"Id\",\"JournalEntryId\",\"AccountId\",\"Amount\",\"EntryType\",\"Currency\",\
+              \"Description\",\"CreatedByUserId\",\"BalanceBefore\",\"BalanceAfter\",\"MetadataJson\") \
+             VALUES ($1::uuid,$2::uuid,$3::uuid,$4::numeric,$5,$6,$7,$8,$9::numeric,$10::numeric,$11::jsonb)",
+            schema = self.schema
+        );
+        sqlx::query(sql.as_str())
+            .bind(line.id.to_string())
+            .bind(entry_id.to_string())
+            .bind(line.account_id.to_string())
+            .bind(line.amount.format_f8())
+            .bind(if line.is_debit { "Debit" } else { "Credit" })
+            .bind(&line.currency)
+            .bind(&line.description)
+            .bind(&line.created_by_user_id)
+            .bind(line.balance_before.format_f8())
+            .bind(line.balance_after.format_f8())
+            .bind(&line.metadata_json)
+            .execute(&mut **tx)
+            .await
+            .map_err(map_write_error)?;
+        Ok(())
+    }
+}
+
+fn validate_request(request: &NewJournalEntry) -> Result<(), KoloError> {
+    if request.lines.len() < 2 {
+        return Err(KoloError::Validation(
+            "a journal entry needs at least two lines".to_owned(),
+        ));
+    }
+    let mut debits = Money::from_units(0, Money::DEFAULT_SCALE);
+    let mut credits = Money::from_units(0, Money::DEFAULT_SCALE);
+    for line in &request.lines {
+        if line.amount.scale() > Money::DEFAULT_SCALE {
+            return Err(KoloError::Validation(
+                "amount must have at most 8 decimal places".to_owned(),
+            ));
+        }
+        if line.amount.is_zero() || line.amount.units() < 0 {
+            return Err(KoloError::Validation("amount must be positive".to_owned()));
+        }
+        if line.is_debit {
+            debits = debits.checked_add(line.amount)?;
+        } else {
+            credits = credits.checked_add(line.amount)?;
+        }
+    }
+    if debits != credits {
+        return Err(KoloError::Validation(
+            "journal entry is not balanced: total debits must equal total credits".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn new_ledger_id() -> LedgerId {
+    LedgerId::parse_dotnet_str(&Uuid::now_v7().to_string()).expect("uuid text is a valid GUID")
+}
+
+fn truncate_microseconds(value: Timestamp) -> Timestamp {
+    Timestamp::from_unix_nanos(value.unix_nanos / 1_000 * 1_000)
+}
+
+fn round_money(value: Money) -> Money {
+    value.round_to(Money::DEFAULT_SCALE).unwrap_or(value)
+}
+
+fn is_retryable(error: &KoloError) -> bool {
+    matches!(error, KoloError::Conflict(_))
+}
+
+fn map_write_error(error: sqlx::Error) -> KoloError {
+    if let sqlx::Error::Database(database) = &error {
+        match database.code().as_deref() {
+            Some("23505") => return KoloError::Conflict("sequence conflict".to_owned()),
+            Some("40001") => return KoloError::Conflict("serialization retry".to_owned()),
+            _ => {}
+        }
+    }
+    KoloError::Store(format!("journal write: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn microsecond_truncation_is_stable() {
+        let ts = Timestamp::from_unix_nanos(1_704_067_200_123_456_789);
+        assert_eq!(
+            truncate_microseconds(ts).format_dotnet_o(),
+            "2024-01-01T00:00:00.1234560Z"
+        );
+    }
+
+    #[test]
+    fn sequence_conflicts_are_retryable() {
+        let conflict = map_write_error(sqlx::Error::Protocol("x".into()));
+        assert!(!is_retryable(&conflict));
+        assert!(is_retryable(&KoloError::Conflict("x".into())));
+    }
+
+    #[test]
+    fn generated_ids_are_valid_ledger_ids() {
+        let id = new_ledger_id();
+        assert!(!id.is_zero());
+        assert_eq!(id.to_string().len(), 36);
+    }
+}

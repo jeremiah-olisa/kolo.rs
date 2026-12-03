@@ -147,10 +147,15 @@ KOLO_JOBS_ENABLED=true              # default true
 ```
 
 The worker connects with the same database URL, ensures the job table, and
-registers an in-memory no-op handler for every seeded kind while the real
-feature handlers are being wired. A no-op success never touches the ledger, so
-the loop is safe on a fresh deployment. Set `KOLO_JOBS_ENABLED=false` to keep
-the HTTP server unchanged and run no background work.
+registers handlers as follows:
+
+| Kind | Handler |
+|---|---|
+| `snapshot_rebuild`, `snapshot_verify` | real: `PostgresStore::build_balance_snapshot` / `verify_balance_snapshot` |
+| `integrity_verify`, `audit_chain_verify`, `period_rollover`, `close_period`, `outbound_webhook`, others | explicit `configuration_invalid`: the job is retried then dead-lettered instead of silently succeeding |
+
+A failure never touches the ledger. Set `KOLO_JOBS_ENABLED=false` to keep the
+HTTP server unchanged and run no background work.
 
 Shutdown uses a `tokio::sync::oneshot` channel; the sender is signalled after
 the HTTP server stops. A job claimed at shutdown is left leased and is
@@ -234,11 +239,11 @@ Rules:
 
 - Current balances only. `EntryDate` is backdatable, so as-of-date reads use
   live SQL; never a date-based cache.
-- Read = snapshot + delta. A mismatch between the snapshot path and a full
-  recompute is drift: the read fails, and the snapshot is discarded, never
-  repaired.
+- Read = snapshot + delta. Drift is checked by the `snapshot_verify` job
+  (`verify_balance_snapshot`), not on every read; a drifted snapshot is
+  discarded, never repaired. The read path stays O(delta).
 - Every line already carries `BalanceBefore`/`BalanceAfter`; the v3 preimage
-  hashes both. `recompute_line_balances` reports drift without writing.
+  hashes both. `recompute_entry_balances` reports drift without writing.
 - `build_balance_snapshot` computes the prefix from authoritative rows and
   anchors it to the chain hash. It is a derived read-model write and must run
   outside the posting transaction (job or lazy read miss).

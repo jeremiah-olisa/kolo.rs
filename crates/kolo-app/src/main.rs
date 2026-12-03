@@ -7,12 +7,15 @@ use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kolo_core::ports::{NoopAuditSink, StaticAuthz};
+use base64::Engine as _;
+use kolo_core::ports::{HashKeyProvider, NoopAuditSink, StaticAuthz};
+use kolo_core::KoloError;
 use kolo_core::{LedgerConfig, LedgerId, Principal};
-use kolo_jobs::{noop_handlers, oneshot, run_worker, PostgresJobQueue};
+use kolo_jobs::{oneshot, run_worker, Job, JobHandler, JobKind, PostgresJobQueue};
 use kolo_server::{build_context, router};
 use kolo_service::{default_ledger, feature_warnings};
 use kolo_store_postgres::PostgresStore;
+use serde_json::Value;
 use tokio::net::TcpListener;
 
 const DEFAULT_SCHEMA: &str = "finance";
@@ -52,14 +55,19 @@ async fn main() -> Result<(), Box<dyn Error>> {
         StaticAuthz::allow(permissions.iter().cloned())
     };
 
+    let hash_keys = Arc::new(load_hash_key()?);
+    let reads_store = Arc::new(store.clone());
+    let journal_store = Arc::new(store.clone());
     let context = build_context(
         config,
         principal,
         Arc::new(authz),
         Arc::new(NoopAuditSink),
         Arc::new(store.clone()),
+        hash_keys,
     )
-    .with_reads(Arc::new(store));
+    .with_reads(reads_store)
+    .with_journal_store(journal_store);
     let ledger = default_ledger(context)?;
 
     for warning in feature_warnings(ledger.context().config.as_ref()) {
@@ -67,6 +75,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let jobs_enabled = parse_bool_env("KOLO_JOBS_ENABLED", true)?;
+    let worker_store = Arc::new(store);
     let (jobs_shutdown, jobs_shutdown_rx) = oneshot::channel();
     if jobs_enabled {
         match PostgresJobQueue::connect(database_url.as_str()).await {
@@ -76,7 +85,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 tokio::spawn(async move {
                     if let Err(error) = run_worker(
                         worker_queue,
-                        noop_handlers(),
+                        job_handlers(worker_store),
                         Duration::from_secs(2),
                         worker_shutdown,
                     )
@@ -211,4 +220,166 @@ mod tests {
             ]
         );
     }
+}
+
+struct EnvHashKeyProvider {
+    key_id: Option<String>,
+    key: Vec<u8>,
+}
+
+impl HashKeyProvider for EnvHashKeyProvider {
+    fn resolve(&self, key_id: Option<&str>) -> Result<(Option<String>, Vec<u8>), KoloError> {
+        if let (Some(expected), Some(requested)) = (self.key_id.as_deref(), key_id) {
+            if expected != requested {
+                return Err(KoloError::Config(format!(
+                    "no HMAC key configured for key id {requested:?}"
+                )));
+            }
+        }
+        Ok((self.key_id.clone(), self.key.clone()))
+    }
+}
+
+fn load_hash_key() -> Result<EnvHashKeyProvider, Box<dyn Error>> {
+    let encoded = required_env("KOLO_HMAC_KEY")?;
+    let key = base64::engine::general_purpose::STANDARD
+        .decode(encoded.trim())
+        .map_err(|error| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!("KOLO_HMAC_KEY must be valid Base64: {error}"),
+            )
+        })?;
+    if key.len() < 16 {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "KOLO_HMAC_KEY must decode to at least 16 bytes",
+        )
+        .into());
+    }
+    Ok(EnvHashKeyProvider {
+        key_id: env_or_none("KOLO_HMAC_KEY_ID"),
+        key,
+    })
+}
+
+#[derive(Clone)]
+struct SnapshotJobHandler {
+    kind: JobKind,
+    store: Arc<PostgresStore>,
+}
+
+#[async_trait::async_trait]
+impl JobHandler for SnapshotJobHandler {
+    fn kind(&self) -> JobKind {
+        self.kind
+    }
+
+    async fn handle(&self, job: Job) -> Result<(), KoloError> {
+        let payload = SnapshotPayload::parse(&job)?;
+        let organisation_id = match job.tenant.as_deref() {
+            Some(value) => Some(
+                LedgerId::parse_dotnet_str(value)
+                    .map_err(|_| KoloError::Validation("job tenant is not a GUID".to_owned()))?,
+            ),
+            None => None,
+        };
+        match self.kind {
+            JobKind::SnapshotRebuild => {
+                self.store
+                    .build_balance_snapshot(
+                        organisation_id,
+                        payload.book_id,
+                        payload.account_id,
+                        payload.through_sequence,
+                    )
+                    .await?;
+                Ok(())
+            }
+            JobKind::SnapshotVerify => {
+                let ok = self
+                    .store
+                    .verify_balance_snapshot(
+                        organisation_id,
+                        payload.book_id,
+                        payload.account_id,
+                        payload.through_sequence,
+                    )
+                    .await?;
+                if ok {
+                    Ok(())
+                } else {
+                    Err(KoloError::Integrity(format!(
+                        "snapshot drift for account {} at sequence {}",
+                        payload.account_id, payload.through_sequence
+                    )))
+                }
+            }
+            _ => Err(KoloError::Config("not a snapshot job".to_owned())),
+        }
+    }
+}
+
+struct SnapshotPayload {
+    book_id: LedgerId,
+    account_id: LedgerId,
+    through_sequence: i64,
+}
+
+impl SnapshotPayload {
+    fn parse(job: &Job) -> Result<Self, KoloError> {
+        let value: Value = job.payload.clone();
+        let text = |key: &str| {
+            value
+                .get(key)
+                .and_then(Value::as_str)
+                .ok_or_else(|| KoloError::Validation(format!("job payload missing {key}")))
+        };
+        Ok(Self {
+            book_id: LedgerId::parse_dotnet_str(text("bookId")?)
+                .map_err(|_| KoloError::Validation("job bookId is not a GUID".to_owned()))?,
+            account_id: LedgerId::parse_dotnet_str(text("accountId")?)
+                .map_err(|_| KoloError::Validation("job accountId is not a GUID".to_owned()))?,
+            through_sequence: value
+                .get("throughSequence")
+                .and_then(Value::as_i64)
+                .ok_or_else(|| {
+                    KoloError::Validation("job payload missing throughSequence".to_owned())
+                })?,
+        })
+    }
+}
+
+struct UnwiredJobHandler {
+    kind: JobKind,
+}
+
+#[async_trait::async_trait]
+impl JobHandler for UnwiredJobHandler {
+    fn kind(&self) -> JobKind {
+        self.kind
+    }
+
+    async fn handle(&self, _job: Job) -> Result<(), KoloError> {
+        Err(KoloError::Config(format!(
+            "job kind {:?} has no operational handler yet",
+            self.kind
+        )))
+    }
+}
+
+fn job_handlers(store: Arc<PostgresStore>) -> Vec<Arc<dyn JobHandler>> {
+    let mut handlers: Vec<Arc<dyn JobHandler>> = Vec::new();
+    for kind in [JobKind::SnapshotRebuild, JobKind::SnapshotVerify] {
+        handlers.push(Arc::new(SnapshotJobHandler {
+            kind,
+            store: store.clone(),
+        }));
+    }
+    for kind in JobKind::ALL {
+        if !matches!(kind, JobKind::SnapshotRebuild | JobKind::SnapshotVerify) {
+            handlers.push(Arc::new(UnwiredJobHandler { kind }));
+        }
+    }
+    handlers
 }

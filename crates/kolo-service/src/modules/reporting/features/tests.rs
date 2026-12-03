@@ -61,6 +61,8 @@ impl LedgerReadStore for MockReads {
 
 fn entry(sequence: i64) -> JournalEntryV3 {
     JournalEntryV3 {
+        id: None,
+        hash: None,
         sequence_number: sequence,
         reference: format!("REF-{sequence}"),
         description: "entry".into(),
@@ -110,6 +112,8 @@ fn context(granted: &[&str], reads: Option<Arc<dyn LedgerReadStore>>) -> ActionC
         audit: Arc::new(NoopAuditSink) as Arc<dyn AuditSink>,
         store: Arc::new(NoopStore) as Arc<dyn KoloStore>,
         reads,
+        journals: None,
+        hash_keys: Arc::new(kolo_core::ports::StaticHashKeyProvider::dev()),
     }
 }
 

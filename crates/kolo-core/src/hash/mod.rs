@@ -203,6 +203,7 @@ mod tests {
             description: Some("memo".into()),
             created_by_user_id: None,
             metadata_json: None,
+            account_type: None,
         }
     }
 
@@ -210,6 +211,8 @@ mod tests {
         let mut metadata = BTreeMap::new();
         metadata.insert("k".to_owned(), "v".to_owned());
         JournalEntryV3 {
+            id: None,
+            hash: None,
             sequence_number: 42,
             reference: "REF-42".into(),
             description: "v3 test".into(),

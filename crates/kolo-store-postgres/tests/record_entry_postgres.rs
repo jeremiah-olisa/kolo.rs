@@ -1,0 +1,228 @@
+//! PostgreSQL write-path integration test.
+//!
+//! ```bash
+//! KOLO_TEST_DATABASE_URL=postgres://postgres:pg@localhost:5432/postgres \
+//!   cargo test -p kolo-store-postgres --test record_entry_postgres -- --nocapture
+//! ```
+
+use std::collections::BTreeMap;
+
+use kolo_core::hash::{compute_entry_hash_v3, GENESIS_HASH};
+use kolo_core::ports::{JournalStore, NewJournalEntry, NewJournalLine};
+use kolo_core::records::recompute_entry_balances;
+use kolo_core::{LedgerId, Money, Timestamp};
+use kolo_store_postgres::PostgresStore;
+use uuid::Uuid;
+
+fn id(text: &str) -> LedgerId {
+    LedgerId::parse_dotnet_str(text).expect("valid fixture GUID")
+}
+
+fn money(text: &str) -> Money {
+    text.parse().expect("decimal money")
+}
+
+#[tokio::test]
+async fn record_entry_allocates_sequence_chains_hash_and_writes_balances() {
+    let Ok(url) = std::env::var("KOLO_TEST_DATABASE_URL") else {
+        eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
+        return;
+    };
+
+    let store = PostgresStore::connect(&url, "finance")
+        .await
+        .expect("connect");
+    let tenant = Uuid::now_v7().to_string();
+    let book = Uuid::now_v7().to_string();
+    let cash = Uuid::now_v7().to_string();
+    let payable = Uuid::now_v7().to_string();
+    seed(store.pool(), &tenant, &book, &cash, &payable).await;
+
+    let key = b"kolo-integration-hmac-key-000000";
+    let first = store
+        .record_entry(posting(&tenant, &book, &cash, &payable, "10.00", 1), key)
+        .await
+        .expect("first entry");
+    assert_eq!(first.sequence_number, 1);
+    assert_eq!(first.previous_hash, GENESIS_HASH);
+    assert_eq!(first.lines.len(), 2);
+    for line in &first.lines {
+        assert_eq!(line.balance_before.format_f8(), "0.00000000");
+        assert_eq!(line.balance_after.format_f8(), "10.00000000");
+        assert!(line.account_type.is_some());
+    }
+
+    let first_hash = stored_hash(store.pool(), &tenant, 1).await;
+    assert_eq!(first_hash, compute_entry_hash_v3(&first, key));
+
+    let second = store
+        .record_entry(posting(&tenant, &book, &cash, &payable, "5.00", 2), key)
+        .await
+        .expect("second entry");
+    assert_eq!(second.sequence_number, 2);
+    assert_eq!(second.previous_hash, first_hash);
+    let cash_line = second
+        .lines
+        .iter()
+        .find(|line| line.is_debit)
+        .expect("debit line");
+    assert_eq!(cash_line.balance_before.format_f8(), "10.00000000");
+    assert_eq!(cash_line.balance_after.format_f8(), "15.00000000");
+
+    let report = recompute_entry_balances(&[first, second]).expect("recompute");
+    assert_eq!(report.lines_checked, 4);
+    assert!(report.drift.is_empty());
+}
+
+#[tokio::test]
+async fn two_hundred_persisted_rows_recompute_to_the_same_hash() {
+    let Ok(url) = std::env::var("KOLO_TEST_DATABASE_URL") else {
+        eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let store = PostgresStore::connect(&url, "finance")
+        .await
+        .expect("connect");
+    let tenant = Uuid::now_v7().to_string();
+    let book = Uuid::now_v7().to_string();
+    let cash = Uuid::now_v7().to_string();
+    let payable = Uuid::now_v7().to_string();
+    seed(store.pool(), &tenant, &book, &cash, &payable).await;
+
+    let key = b"kolo-integration-hmac-key-000000";
+    let mut entries = Vec::with_capacity(200);
+    for marker in 1..=200i64 {
+        entries.push(
+            store
+                .record_entry(
+                    posting(&tenant, &book, &cash, &payable, "1.00", marker),
+                    key,
+                )
+                .await
+                .unwrap_or_else(|error| panic!("entry {marker}: {error}")),
+        );
+    }
+
+    for entry in &entries {
+        let stored = stored_hash(store.pool(), &tenant, entry.sequence_number).await;
+        assert_eq!(
+            stored,
+            compute_entry_hash_v3(entry, key),
+            "row {} did not round-trip",
+            entry.sequence_number
+        );
+    }
+
+    let report = recompute_entry_balances(&entries).expect("recompute 200");
+    assert_eq!(report.lines_checked, 400);
+    assert!(report.drift.is_empty(), "drift: {:?}", report.drift);
+    assert_eq!(entries.last().unwrap().sequence_number, 200);
+    let last_cash = entries
+        .last()
+        .unwrap()
+        .lines
+        .iter()
+        .find(|line| line.is_debit)
+        .unwrap();
+    assert_eq!(last_cash.balance_after.format_f8(), "200.00000000");
+}
+
+#[tokio::test]
+async fn nine_decimal_place_amounts_are_rejected_by_the_store() {
+    let Ok(url) = std::env::var("KOLO_TEST_DATABASE_URL") else {
+        eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let store = PostgresStore::connect(&url, "finance")
+        .await
+        .expect("connect");
+    let tenant = Uuid::now_v7().to_string();
+    let book = Uuid::now_v7().to_string();
+    let cash = Uuid::now_v7().to_string();
+    let payable = Uuid::now_v7().to_string();
+    seed(store.pool(), &tenant, &book, &cash, &payable).await;
+
+    let error = store
+        .record_entry(
+            posting(&tenant, &book, &cash, &payable, "10.000000001", 1),
+            b"kolo-integration-hmac-key-000000",
+        )
+        .await
+        .expect_err("9dp amount must be rejected before insert");
+    assert!(error.to_string().contains("8 decimal"));
+}
+
+fn posting(
+    tenant: &str,
+    book: &str,
+    cash: &str,
+    payable: &str,
+    amount: &str,
+    marker: i64,
+) -> NewJournalEntry {
+    NewJournalEntry {
+        organisation_id: Some(id(tenant)),
+        book_id: id(book),
+        reference: format!("INV-{marker:04}"),
+        description: "integration posting".to_owned(),
+        entry_date: Timestamp::from_unix_nanos(1_700_000_000_000_000_000),
+        created_at: Timestamp::from_unix_nanos(1_700_000_001_000_000_000),
+        source: "API".to_owned(),
+        created_by_user_id: "u-1".to_owned(),
+        created_by_user_name: Some("User One".to_owned()),
+        correlation_id: None,
+        request_ip: None,
+        user_agent: None,
+        metadata: Some(BTreeMap::from([("note".to_owned(), "ok".to_owned())])),
+        approved_by_user_id: None,
+        approved_at: None,
+        key_id: Some("dev-key".to_owned()),
+        lines: vec![
+            NewJournalLine {
+                account_id: id(cash),
+                amount: money(amount),
+                is_debit: true,
+                currency: "NGN".to_owned(),
+                description: None,
+                metadata_json: None,
+            },
+            NewJournalLine {
+                account_id: id(payable),
+                amount: money(amount),
+                is_debit: false,
+                currency: "NGN".to_owned(),
+                description: None,
+                metadata_json: None,
+            },
+        ],
+    }
+}
+
+async fn stored_hash(pool: &sqlx::PgPool, tenant: &str, sequence: i64) -> String {
+    sqlx::query_scalar::<_, String>(
+        r#"SELECT "Hash" FROM finance."JournalEntries"
+           WHERE "OrganisationId" = $1::uuid AND "SequenceNumber" = $2::bigint"#,
+    )
+    .bind(tenant)
+    .bind(sequence)
+    .fetch_one(pool)
+    .await
+    .expect("stored hash")
+}
+
+async fn seed(pool: &sqlx::PgPool, tenant: &str, book: &str, cash: &str, payable: &str) {
+    let sql = format!(
+        r#"
+INSERT INTO finance."Books" ("Id","Name","Code","DefaultCurrencyCode","Type","OrganisationId","IsActive","CreatedAt")
+VALUES ('{book}','Isolated','ISO-{book}','NGN','General','{tenant}',true,now());
+INSERT INTO finance."Accounts" ("Id","Code","Name","Type","Currency","OrganisationId","IsSystem","AllowNegativeBalance","CreatedAt","UpdatedAt")
+VALUES
+ ('{cash}','1000-{book}','Cash','Asset','NGN','{tenant}',false,false,now(),now()),
+ ('{payable}','2000-{book}','Payable','Liability','NGN','{tenant}',false,false,now(),now());
+"#
+    );
+    sqlx::raw_sql(&sql)
+        .execute(pool)
+        .await
+        .expect("seed tenant");
+}

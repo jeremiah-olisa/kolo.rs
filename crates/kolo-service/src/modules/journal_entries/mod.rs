@@ -1,17 +1,21 @@
 //! Journal entries module.
 //!
-//! `record_entry` lands at Day 3. This module intentionally registers no
-//! actions yet: a placeholder that pretends to persist a journal entry would
-//! violate the append-only, hash-chained journal invariant.
+//! `record_entry` is the write gate: it allocates the tenant sequence, computes
+//! authoritative before/after balances, links the hash chain and inserts the
+//! entry and lines in one transaction. Later actions build on it.
+
+pub mod features;
 
 use crate::Ledger;
+
+pub use self::features::record_entry::RecordEntryCommand;
 
 /// Registers every journal-entry action with the ledger.
 pub struct JournalEntriesModule;
 
 impl JournalEntriesModule {
-    pub fn register(_ledger: &mut Ledger) {
-        // Intentionally empty: record_entry lands at Day 3.
+    pub fn register(ledger: &mut Ledger) {
+        ledger.register::<RecordEntryCommand>();
     }
 }
 

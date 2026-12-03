@@ -5,12 +5,102 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 
-use crate::domain::{ids::LedgerId, time::Timestamp};
+use std::collections::BTreeMap;
+
+use crate::domain::{ids::LedgerId, money::Money, time::Timestamp};
 use crate::reads::{
     BalanceQuery, BalanceReading, BalanceSnapshot, JournalPage, JournalPageRequest,
 };
 use crate::records::{Account, AuditEvent, JournalEntryV3, NewAccount, Principal};
 use crate::KoloError;
+
+/// Resolves the HMAC key for a signature version. v3 stores a key id on the
+/// entry so rotation does not invalidate history.
+pub trait HashKeyProvider: Send + Sync {
+    fn resolve(&self, key_id: Option<&str>) -> Result<(Option<String>, Vec<u8>), KoloError>;
+}
+
+/// Deterministic provider for tests and single-key deployments.
+#[derive(Clone, Debug)]
+pub struct StaticHashKeyProvider {
+    pub key_id: Option<String>,
+    pub key: Vec<u8>,
+}
+
+impl StaticHashKeyProvider {
+    pub fn new(key_id: Option<String>, key: Vec<u8>) -> Self {
+        Self { key_id, key }
+    }
+
+    pub fn dev() -> Self {
+        Self {
+            key_id: Some("dev-key".to_owned()),
+            key: b"kolo-dev-key-32-bytes-long-000000".to_vec(),
+        }
+    }
+}
+
+impl HashKeyProvider for StaticHashKeyProvider {
+    fn resolve(&self, key_id: Option<&str>) -> Result<(Option<String>, Vec<u8>), KoloError> {
+        if let (Some(expected), Some(requested)) = (self.key_id.as_deref(), key_id) {
+            if expected != requested {
+                return Err(KoloError::Config(format!(
+                    "no HMAC key configured for key id {requested:?}"
+                )));
+            }
+        }
+        Ok((self.key_id.clone(), self.key.clone()))
+    }
+}
+
+/// One line supplied to the write path. IDs and balances are assigned by the
+/// store inside the transaction, never by the caller.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewJournalLine {
+    pub account_id: LedgerId,
+    pub amount: Money,
+    pub is_debit: bool,
+    pub currency: String,
+    pub description: Option<String>,
+    pub metadata_json: Option<String>,
+}
+
+/// A validated posting request. `organisation_id` comes from `Principal`;
+/// `sequence_number`, `previous_hash`, `created_at` and every balance are
+/// assigned by the store.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewJournalEntry {
+    pub organisation_id: Option<LedgerId>,
+    pub book_id: LedgerId,
+    pub reference: String,
+    pub description: String,
+    pub entry_date: Timestamp,
+    pub created_at: Timestamp,
+    pub source: String,
+    pub created_by_user_id: String,
+    pub created_by_user_name: Option<String>,
+    pub correlation_id: Option<String>,
+    pub request_ip: Option<String>,
+    pub user_agent: Option<String>,
+    pub metadata: Option<BTreeMap<String, String>>,
+    pub approved_by_user_id: Option<String>,
+    pub approved_at: Option<Timestamp>,
+    pub key_id: Option<String>,
+    pub lines: Vec<NewJournalLine>,
+}
+
+/// Write-side journal port. `record_entry` must be atomic: sequence
+/// allocation, authoritative balance lookup, hash computation, entry insert
+/// and line inserts happen in one transaction. Providers retry sequence
+/// conflicts; callers never see a partial entry.
+#[async_trait]
+pub trait JournalStore: Send + Sync {
+    async fn record_entry(
+        &self,
+        request: NewJournalEntry,
+        key: &[u8],
+    ) -> Result<JournalEntryV3, KoloError>;
+}
 
 /// Wall clock. Handlers must receive time from this port, never call
 /// `SystemTime::now` / `Utc::now` directly.

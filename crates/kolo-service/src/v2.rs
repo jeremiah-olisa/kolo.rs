@@ -600,6 +600,8 @@ mod tests {
             audit: Arc::new(NoopAuditSink) as Arc<dyn AuditSink>,
             store: Arc::new(NoopStore) as Arc<dyn KoloStore>,
             reads: None,
+            journals: None,
+            hash_keys: Arc::new(kolo_core::ports::StaticHashKeyProvider::dev()),
         };
         Ledger::new(context).expect("empty ledger must build")
     }

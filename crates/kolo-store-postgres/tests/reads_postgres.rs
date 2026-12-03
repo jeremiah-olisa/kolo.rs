@@ -13,10 +13,14 @@ use kolo_core::reads::{
 };
 use kolo_core::LedgerId;
 use kolo_store_postgres::PostgresStore;
+use uuid::Uuid;
 
-const ORG: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
-const BOOK: &str = "11111111-1111-1111-1111-111111111111";
-const CASH: &str = "22222222-2222-2222-2222-222222222222";
+struct Fixture {
+    tenant: String,
+    book: String,
+    cash: String,
+    payable: String,
+}
 
 fn id(value: &str) -> LedgerId {
     LedgerId::parse_dotnet_str(value).expect("valid fixture GUID")
@@ -32,13 +36,16 @@ async fn snapshot_and_authoritative_balances_agree() {
     let store = PostgresStore::connect(&url, "finance")
         .await
         .expect("connect");
-    seed(store.pool()).await;
+    let fixture = seed(store.pool()).await;
+    let organisation = Some(id(&fixture.tenant));
+    let book = Some(id(&fixture.book));
+    let cash = id(&fixture.cash);
 
     let authoritative = store
         .read_balance(BalanceQuery {
-            organisation_id: Some(id(ORG)),
-            book_id: Some(id(BOOK)),
-            account_id: id(CASH),
+            organisation_id: organisation,
+            book_id: book,
+            account_id: cash,
             through_sequence: Some(2),
             mode: BalanceMode::Authoritative,
         })
@@ -49,9 +56,9 @@ async fn snapshot_and_authoritative_balances_agree() {
 
     let snapshot = store
         .read_balance(BalanceQuery {
-            organisation_id: Some(id(ORG)),
-            book_id: Some(id(BOOK)),
-            account_id: id(CASH),
+            organisation_id: organisation,
+            book_id: book,
+            account_id: cash,
             through_sequence: Some(2),
             mode: BalanceMode::Snapshot,
         })
@@ -65,15 +72,15 @@ async fn snapshot_and_authoritative_balances_agree() {
     assert_eq!(snapshot.delta_lines, 1);
 
     store
-        .build_balance_snapshot(Some(id(ORG)), id(BOOK), id(CASH), 2)
+        .build_balance_snapshot(organisation, id(&fixture.book), cash, 2)
         .await
         .expect("build snapshot");
 
     let after = store
         .read_balance(BalanceQuery {
-            organisation_id: Some(id(ORG)),
-            book_id: Some(id(BOOK)),
-            account_id: id(CASH),
+            organisation_id: organisation,
+            book_id: book,
+            account_id: cash,
             through_sequence: Some(2),
             mode: BalanceMode::Snapshot,
         })
@@ -81,6 +88,10 @@ async fn snapshot_and_authoritative_balances_agree() {
         .expect("snapshot after upsert");
     assert_eq!(after.snapshot_sequence, Some(2));
     assert_eq!(after.delta_lines, 0);
+    assert!(store
+        .verify_balance_snapshot(organisation, id(&fixture.book), cash, 2)
+        .await
+        .expect("verify snapshot"));
 }
 
 #[tokio::test]
@@ -93,13 +104,13 @@ async fn filtered_keyset_query_returns_lines_and_count() {
     let store = PostgresStore::connect(&url, "finance")
         .await
         .expect("connect");
-    seed(store.pool()).await;
+    let fixture = seed(store.pool()).await;
 
     let page = store
         .list_journal_entries(JournalPageRequest {
             filter: JournalFilter {
-                organisation_id: Some(id(ORG)),
-                book_ids: vec![id(BOOK)],
+                organisation_id: Some(id(&fixture.tenant)),
+                book_ids: vec![id(&fixture.book)],
                 sequence_from: Some(1),
                 sequence_to: Some(2),
                 ..JournalFilter::default()
@@ -120,40 +131,53 @@ async fn filtered_keyset_query_returns_lines_and_count() {
         page.items[1].lines[0].balance_after.format_f8(),
         "10.00000000"
     );
+    assert!(page.items[0].lines[0].account_type.is_some());
 }
 
-async fn seed(pool: &sqlx::PgPool) {
-    let sql = r#"
-DELETE FROM finance."BalanceSnapshots"
-WHERE "OrganisationId" = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
-  AND "AccountId" = '22222222-2222-2222-2222-222222222222';
+async fn seed(pool: &sqlx::PgPool) -> Fixture {
+    let fixture = Fixture {
+        tenant: Uuid::now_v7().to_string(),
+        book: Uuid::now_v7().to_string(),
+        cash: Uuid::now_v7().to_string(),
+        payable: Uuid::now_v7().to_string(),
+    };
+    let sql = format!(
+        r#"
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 INSERT INTO finance."Books" ("Id","Name","Code","DefaultCurrencyCode","Type","OrganisationId","IsActive","CreatedAt")
-VALUES ('11111111-1111-1111-1111-111111111111','Test','TEST','NGN','General','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',true,now())
-ON CONFLICT ("Id") DO NOTHING;
+VALUES ('{book}','Test','TEST-{book}','NGN','General','{tenant}',true,now());
 INSERT INTO finance."Accounts" ("Id","Code","Name","Type","Currency","OrganisationId","IsSystem","AllowNegativeBalance","CreatedAt","UpdatedAt")
 VALUES
- ('22222222-2222-2222-2222-222222222222','1000','Cash','Asset','NGN','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',false,false,now(),now()),
- ('33333333-3333-3333-3333-333333333333','2000','Payable','Liability','NGN','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',false,false,now(),now())
-ON CONFLICT ("Id") DO NOTHING;
+ ('{cash}','1000-{book}','Cash','Asset','NGN','{tenant}',false,false,now(),now()),
+ ('{payable}','2000-{book}','Payable','Liability','NGN','{tenant}',false,false,now(),now());
 INSERT INTO finance."JournalEntries"
 ("Id","EntryDate","Reference","Description","SequenceNumber","PreviousHash","Hash","SignatureVersion","IsReversal","BookId","Source","CreatedByUserId","CreatedAt","OrganisationId")
 VALUES
- ('44444444-4444-4444-4444-444444444444',now()-interval '2 hours','R1','first',1,'GENESIS',repeat('a',64),'HMAC-SHA256-v3',false,'11111111-1111-1111-1111-111111111111','API','u1',now()-interval '1 hour','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
- ('55555555-5555-5555-5555-555555555555',now()-interval '1 hour','R2','second',2,repeat('a',64),repeat('b',64),'HMAC-SHA256-v3',false,'11111111-1111-1111-1111-111111111111','API','u1',now(),'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')
-ON CONFLICT ("Id") DO NOTHING;
+ (gen_random_uuid(),now()-interval '2 hours','R1','first',1,'GENESIS',repeat('a',64),'HMAC-SHA256-v3',false,'{book}','API','u1',now()-interval '1 hour','{tenant}'),
+ (gen_random_uuid(),now()-interval '1 hour','R2','second',2,repeat('a',64),repeat('b',64),'HMAC-SHA256-v3',false,'{book}','API','u1',now(),'{tenant}');
 INSERT INTO finance."JournalLines" ("Id","JournalEntryId","AccountId","Amount","EntryType","Currency","Description","CreatedByUserId","BalanceBefore","BalanceAfter")
-VALUES
- ('66666666-6666-6666-6666-666666666661','44444444-4444-4444-4444-444444444444','22222222-2222-2222-2222-222222222222',10.00000000,'Debit','NGN',null,'u1',0.00000000,10.00000000),
- ('66666666-6666-6666-6666-666666666662','44444444-4444-4444-4444-444444444444','33333333-3333-3333-3333-333333333333',10.00000000,'Credit','NGN',null,'u1',0.00000000,-10.00000000),
- ('66666666-6666-6666-6666-666666666663','55555555-5555-5555-5555-555555555555','22222222-2222-2222-2222-222222222222',5.00000000,'Debit','NGN',null,'u1',10.00000000,15.00000000),
- ('66666666-6666-6666-6666-666666666664','55555555-5555-5555-5555-555555555555','33333333-3333-3333-3333-333333333333',5.00000000,'Credit','NGN',null,'u1',-10.00000000,-15.00000000)
-ON CONFLICT ("Id") DO NOTHING;
+SELECT gen_random_uuid(), e."Id", '{cash}'::uuid, 10.00000000, 'Debit', 'NGN', null, 'u1', 0, 10.00000000
+FROM finance."JournalEntries" e WHERE e."OrganisationId"='{tenant}'::uuid AND e."SequenceNumber"=1;
+INSERT INTO finance."JournalLines" ("Id","JournalEntryId","AccountId","Amount","EntryType","Currency","Description","CreatedByUserId","BalanceBefore","BalanceAfter")
+SELECT gen_random_uuid(), e."Id", '{payable}'::uuid, 10.00000000, 'Credit', 'NGN', null, 'u1', 0, 10.00000000
+FROM finance."JournalEntries" e WHERE e."OrganisationId"='{tenant}'::uuid AND e."SequenceNumber"=1;
+INSERT INTO finance."JournalLines" ("Id","JournalEntryId","AccountId","Amount","EntryType","Currency","Description","CreatedByUserId","BalanceBefore","BalanceAfter")
+SELECT gen_random_uuid(), e."Id", '{cash}'::uuid, 5.00000000, 'Debit', 'NGN', null, 'u1', 10.00000000, 15.00000000
+FROM finance."JournalEntries" e WHERE e."OrganisationId"='{tenant}'::uuid AND e."SequenceNumber"=2;
+INSERT INTO finance."JournalLines" ("Id","JournalEntryId","AccountId","Amount","EntryType","Currency","Description","CreatedByUserId","BalanceBefore","BalanceAfter")
+SELECT gen_random_uuid(), e."Id", '{payable}'::uuid, 5.00000000, 'Credit', 'NGN', null, 'u1', 10.00000000, 15.00000000
+FROM finance."JournalEntries" e WHERE e."OrganisationId"='{tenant}'::uuid AND e."SequenceNumber"=2;
 INSERT INTO finance."BalanceSnapshots" ("OrganisationId","BookId","AccountId","ThroughSequenceNumber","NetDebitPositive","ChainHash")
-VALUES ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222',1,10.00000000,repeat('a',64))
-ON CONFLICT DO NOTHING;
-"#;
-    sqlx::raw_sql(sql)
+VALUES ('{tenant}','{book}','{cash}',1,10.00000000,repeat('a',64));
+"#,
+        tenant = fixture.tenant,
+        book = fixture.book,
+        cash = fixture.cash,
+        payable = fixture.payable,
+    );
+    sqlx::raw_sql(&sql)
         .execute(pool)
         .await
         .expect("seed fixture");
+    fixture
 }
