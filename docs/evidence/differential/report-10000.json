@@ -1,19 +1,19 @@
 {
   "audit": {
     "left": {
-      "entriesChecked": 163,
+      "entriesChecked": 8476,
       "failures": 0,
-      "linesChecked": 326,
+      "linesChecked": 16952,
       "ok": true
     },
     "right": {
-      "entriesChecked": 163,
+      "entriesChecked": 8476,
       "failures": 0,
-      "linesChecked": 326,
+      "linesChecked": 16952,
       "ok": true
     }
   },
-  "generatedAt": "2026-12-04T18:53:24.0960030Z",
+  "generatedAt": "2026-12-04T19:48:52.9473350Z",
   "notes": [
     "Ids, CreatedAt, UpdatedAt, EntryHash, PreviousHash and report generatedAt are not compared.",
     "Journal reversal entryDate is a wall-clock timestamp on both sides; it is replaced by the sentinel REVERSAL_TIMESTAMP.",
@@ -21,15 +21,15 @@
     "FinanceAuditEntries is not compared row-by-row; audit integrity is proven by running the real audit.verify_integrity action on both databases.",
     "Both harness drivers use a no-op access logger for this run, so FinanceAuditEntries counts are informational and expected to be zero on both sides."
   ],
-  "ops": 200,
+  "ops": 10000,
   "result": "PASS",
   "seed": 42,
   "tables": {
     "Accounts": {
       "firstDivergence": null,
-      "leftRows": 8,
+      "leftRows": 26,
       "match": true,
-      "rightRows": 8
+      "rightRows": 26
     },
     "Books": {
       "firstDivergence": null,
@@ -45,15 +45,15 @@
     },
     "JournalEntries": {
       "firstDivergence": null,
-      "leftRows": 163,
+      "leftRows": 8476,
       "match": true,
-      "rightRows": 163
+      "rightRows": 8476
     },
     "JournalLines": {
       "firstDivergence": null,
-      "leftRows": 326,
+      "leftRows": 16952,
       "match": true,
-      "rightRows": 326
+      "rightRows": 16952
     },
     "Periods": {
       "firstDivergence": null,
@@ -64,8 +64,8 @@
   },
   "tenant": "22222222-2222-4222-8222-222222222222",
   "timings": {
-    "compareMs": 10960,
-    "csharpMs": 64198,
-    "rustMs": 39885
+    "compareMs": 665,
+    "csharpMs": 679355,
+    "rustMs": 189347
   }
 }

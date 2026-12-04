@@ -53,6 +53,10 @@ both drivers, generates the script, replays, compares, and writes evidence:
 ```bash
 scripts/gate-diff.sh --ops 200
 scripts/gate-diff.sh --ops 10000
+
+# Point the gate at a dedicated Postgres (recommended for 10k):
+KOLO_DIFF_PORT=5440 KOLO_DIFF_CONTAINER=kolo-diff-pg \
+  scripts/gate-diff.sh --ops 10000
 ```
 
 The gate exits non-zero on the first mismatch.
@@ -68,8 +72,10 @@ The first line is the header:
 Every later line is one operation. Logical keys are account code, book code and
 entry reference; each driver resolves them to ids at runtime.
 
-Setup is 8 accounts (`1000..8000`, including the closing accounts `3000` and
-`3100`), 2 books (`MAIN`, `ALT`), and 12 periods in 2025. The mixed phase is:
+Setup is 26 accounts (`1000..8000`, including the closing accounts `3000` and
+`3100` and exactly one Revenue `4000` and one Expense `5000`), 2 books (`MAIN`,
+`ALT`), and 12 periods in 2025. Postings are spread across the balance-sheet
+accounts so the oracle's per-account balance sum does not dominate the run. The mixed phase is:
 
 - 70% `record_entry` — balanced 2-line entries with explicit `entryDate` and
   8-decimal amounts;
@@ -111,6 +117,15 @@ src/
 - Tests, if added, go in `tests.rs` / `tests/` (A17).
 - Every function stays under 30 statements (A18).
 - `lib.rs` and `mod.rs` are facades only.
+
+## Harness-only database tuning
+
+Both scratch databases run with `synchronous_commit = off` and
+`enable_nestloop = off`. Neither changes a row. The planner setting avoids the
+C# oracle's correlated balance query degenerating into thousands of primary-key
+lookups per post, which otherwise makes a 10k replay take hours instead of
+minutes. It is scoped to the disposable harness databases, never to a deployed
+ledger.
 
 ## Comparison scope and known representational normalisations
 

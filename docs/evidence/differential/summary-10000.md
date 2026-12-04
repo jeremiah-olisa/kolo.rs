@@ -3,30 +3,30 @@
 **Result:** PASS
 
 - Tenant: `22222222-2222-4222-8222-222222222222`
-- Generated: 2026-12-04T18:53:24.0960030Z
-- Operations: 200 (seed 42)
+- Generated: 2026-12-04T19:48:52.9473350Z
+- Operations: 10000 (seed 42)
 
 ## Timings
 
-- Rust replay: 39885 ms
-- C# replay: 64198 ms
-- Compare: 10960 ms
+- Rust replay: 189347 ms
+- C# replay: 679355 ms
+- Compare: 665 ms
 
 ## Tables compared
 
 | Table | Rust rows | C# rows | Match |
 |---|---:|---:|:---:|
-| Accounts | 8 | 8 | yes |
+| Accounts | 26 | 26 | yes |
 | Books | 2 | 2 | yes |
 | FinanceAuditEntries | 0 | 0 | n/a |
-| JournalEntries | 163 | 163 | yes |
-| JournalLines | 326 | 326 | yes |
+| JournalEntries | 8476 | 8476 | yes |
+| JournalLines | 16952 | 16952 | yes |
 | Periods | 12 | 12 | yes |
 
 ## Audit integrity
 
-- Rust: ok=true, entries=163, lines=326, failures=0
-- C#: ok=true, entries=163, lines=326, failures=0
+- Rust: ok=true, entries=8476, lines=16952, failures=0
+- C#: ok=true, entries=8476, lines=16952, failures=0
 
 ## Notes
 

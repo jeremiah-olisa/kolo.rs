@@ -7,3 +7,10 @@
 
 CREATE INDEX IF NOT EXISTS "IX_JournalLines_JournalEntryId_AccountId"
     ON finance."JournalLines" ("JournalEntryId", "AccountId");
+
+-- Balance reads filter one account and project amount/type/entry. The
+-- single-column AccountId index still fetches every row from the heap; this
+-- covering index makes the per-account sum an index-only scan.
+CREATE INDEX IF NOT EXISTS "IX_JournalLines_AccountId_Covering"
+    ON finance."JournalLines" ("AccountId", "JournalEntryId")
+    INCLUDE ("Amount", "EntryType");

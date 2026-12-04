@@ -20,7 +20,6 @@ COPY Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml clippy.toml ./
 COPY crates ./crates
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/usr/local/rustup \
     --mount=type=cache,target=/src/target \
     cargo build --release --locked -p kolo-app \
     && cp /src/target/release/kolo-server /usr/local/bin/kolo-server

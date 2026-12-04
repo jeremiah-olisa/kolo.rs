@@ -10,21 +10,21 @@
         {
           "Alias": "s",
           "Async Capable": false,
-          "Index Cond": "((COALESCE(\"OrganisationId\", '00000000-0000-0000-0000-000000000000'::uuid) = '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid) AND (\"BookId\" = '01a2424f-9845-7419-b833-f4bda9d56d52'::uuid) AND (\"AccountId\" = '01a2424f-9845-7419-b833-f4bedc3b00cc'::uuid) AND (\"ThroughSequenceNumber\" <= 300))",
-          "Index Name": "UX_BalanceSnapshots_Prefix",
+          "Index Cond": "((COALESCE(\"OrganisationId\", '00000000-0000-0000-0000-000000000000'::uuid) = '01a2429b-f718-7681-9619-1cf3f4a63fae'::uuid) AND (\"BookId\" = '01a2429b-f718-7681-9619-1cf44c824b1c'::uuid) AND (\"AccountId\" = '01a2429b-f718-7681-9619-1cf5450223ba'::uuid) AND (\"ThroughSequenceNumber\" <= 300))",
+          "Index Name": "IX_BalanceSnapshots_Lookup",
           "Node Type": "Index Scan",
           "Parallel Aware": false,
           "Parent Relationship": "Outer",
-          "Plan Rows": 350,
+          "Plan Rows": 36,
           "Plan Width": 40,
           "Relation Name": "BalanceSnapshots",
-          "Scan Direction": "Backward",
+          "Scan Direction": "Forward",
           "Startup Cost": 0.28,
-          "Total Cost": 111.72
+          "Total Cost": 63.61
         }
       ],
       "Startup Cost": 0.28,
-      "Total Cost": 0.6
+      "Total Cost": 2.04
     }
   }
 ]

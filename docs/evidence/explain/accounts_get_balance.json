@@ -37,42 +37,42 @@
                   "Plans": [
                     {
                       "Async Capable": false,
-                      "Index Cond": "(\"BookId\" = '01a2424f-9845-7419-b833-f4bda9d56d52'::uuid)",
+                      "Index Cond": "(\"BookId\" = '01a2429b-f718-7681-9619-1cf44c824b1c'::uuid)",
                       "Index Name": "IX_JournalEntries_BookId",
                       "Node Type": "Bitmap Index Scan",
                       "Parallel Aware": false,
                       "Parent Relationship": "Member",
-                      "Plan Rows": 297,
+                      "Plan Rows": 305,
                       "Plan Width": 0,
                       "Startup Cost": 0.0,
-                      "Total Cost": 6.52
+                      "Total Cost": 6.58
                     },
                     {
                       "Async Capable": false,
-                      "Index Cond": "(\"OrganisationId\" = '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid)",
+                      "Index Cond": "(\"OrganisationId\" = '01a2429b-f718-7681-9619-1cf3f4a63fae'::uuid)",
                       "Index Name": "IX_JournalEntries_OrganisationId_Reference",
                       "Node Type": "Bitmap Index Scan",
                       "Parallel Aware": false,
                       "Parent Relationship": "Member",
-                      "Plan Rows": 297,
+                      "Plan Rows": 305,
                       "Plan Width": 0,
                       "Startup Cost": 0.0,
-                      "Total Cost": 14.64
+                      "Total Cost": 14.7
                     }
                   ],
-                  "Startup Cost": 21.41,
-                  "Total Cost": 21.41
+                  "Startup Cost": 21.53,
+                  "Total Cost": 21.53
                 }
               ],
-              "Recheck Cond": "((\"BookId\" = '01a2424f-9845-7419-b833-f4bda9d56d52'::uuid) AND (\"OrganisationId\" = '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid))",
+              "Recheck Cond": "((\"BookId\" = '01a2429b-f718-7681-9619-1cf44c824b1c'::uuid) AND (\"OrganisationId\" = '01a2429b-f718-7681-9619-1cf3f4a63fae'::uuid))",
               "Relation Name": "JournalEntries",
-              "Startup Cost": 21.41,
-              "Total Cost": 29.28
+              "Startup Cost": 21.53,
+              "Total Cost": 29.4
             },
             {
               "Alias": "l",
               "Async Capable": false,
-              "Index Cond": "((\"JournalEntryId\" = e.\"Id\") AND (\"AccountId\" = '01a2424f-9845-7419-b833-f4bedc3b00cc'::uuid))",
+              "Index Cond": "((\"JournalEntryId\" = e.\"Id\") AND (\"AccountId\" = '01a2429b-f718-7681-9619-1cf5450223ba'::uuid))",
               "Index Name": "IX_JournalLines_JournalEntryId_AccountId",
               "Node Type": "Index Scan",
               "Parallel Aware": false,
@@ -85,16 +85,16 @@
               "Total Cost": 8.44
             }
           ],
-          "Startup Cost": 21.83,
-          "Total Cost": 46.18
+          "Startup Cost": 21.95,
+          "Total Cost": 46.3
         }
       ],
       "Sort Key": [
         "e.\"SequenceNumber\"",
         "l.\"Id\""
       ],
-      "Startup Cost": 46.19,
-      "Total Cost": 46.2
+      "Startup Cost": 46.31,
+      "Total Cost": 46.32
     }
   }
 ]

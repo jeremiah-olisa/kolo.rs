@@ -33,10 +33,7 @@ async fn month_report(ledger: &kolo_service::Ledger, month: u32) -> Result<Value
         )
         .await
         .map_err(|error| DiffError::message(error.to_string()))?;
-    let accounts = response["accounts"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
+    let accounts = response["accounts"].as_array().cloned().unwrap_or_default();
     let mut rows: Vec<Value> = accounts.iter().map(row).collect();
     rows.sort_by(|left, right| left["code"].as_str().cmp(&right["code"].as_str()));
     let total_debits = sum(&rows, "debit")?;

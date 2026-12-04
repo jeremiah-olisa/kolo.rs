@@ -5,27 +5,27 @@
       "Node Type": "Limit",
       "Parallel Aware": false,
       "Plan Rows": 51,
-      "Plan Width": 460,
+      "Plan Width": 463,
       "Plans": [
         {
           "Alias": "e",
           "Async Capable": false,
           "Filter": "((\"EntryDate\" >= '2026-06-01 00:00:00+00'::timestamp with time zone) AND (\"EntryDate\" <= '2026-06-30 23:59:59+00'::timestamp with time zone))",
-          "Index Cond": "(\"OrganisationId\" = '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid)",
+          "Index Cond": "(\"OrganisationId\" = '01a2429b-f718-7681-9619-1cf3f4a63fae'::uuid)",
           "Index Name": "IX_JournalEntries_OrganisationId_SequenceNumber",
           "Node Type": "Index Scan",
           "Parallel Aware": false,
           "Parent Relationship": "Outer",
-          "Plan Rows": 249,
-          "Plan Width": 460,
+          "Plan Rows": 254,
+          "Plan Width": 463,
           "Relation Name": "JournalEntries",
           "Scan Direction": "Backward",
           "Startup Cost": 0.41,
-          "Total Cost": 610.9
+          "Total Cost": 630.3
         }
       ],
       "Startup Cost": 0.41,
-      "Total Cost": 125.45
+      "Total Cost": 126.89
     }
   }
 ]

@@ -623,3 +623,36 @@ that resolves all 21 interfaces and asserts the concrete Rust types behind
 Single-command gate: **93 passed, 0 failed**. Rust workspace with a live
 Postgres: the full `cargo test --workspace` suite; the current count is printed
 by the `database` CI job and by `just check`.
+
+## Differential replay (Day 5)
+
+`scripts/gate-diff.sh` runs one seeded 10,000-operation script through the C#
+oracle and the Rust service on separate disposable databases, then compares
+deterministic business rows with zero tolerance.
+
+Measured result (seed 42, 10,040 operations):
+
+| Table | Rust | C# | Match |
+|---|---:|---:|:---:|
+| Accounts | 26 | 26 | yes |
+| Books | 2 | 2 | yes |
+| Periods | 12 | 12 | yes |
+| JournalEntries | 8,476 | 8,476 | yes |
+| JournalLines | 16,952 | 16,952 | yes |
+
+Both chains verify with 8,476 entries and 16,952 lines, zero failures. The
+12-month trial-balance report is captured from both DTO surfaces and compared
+directly; the documents are identical.
+
+Deliberately **not** compared: generated ids, `CreatedAt`, `UpdatedAt`,
+`EntryHash`, `PreviousHash` and report `generatedAt`. The v3 preimage includes
+the wall-clock `CreatedAt` and line ids, and the two implementations generate
+UUIDv7 independently, so live runs cannot produce identical digests. Hash
+equality is proven separately by the 10,240-case corpus and the 200-entry
+golden fixture. `FinanceAuditEntries` is excluded row-by-row because the two
+harnesses log different operation names; chain validity is asserted instead.
+
+The harness sets `enable_nestloop = off` and `synchronous_commit = off` on the
+disposable databases. Neither changes a row; the planner setting avoids the
+oracle's correlated balance query degenerating into thousands of primary-key
+lookups per post.

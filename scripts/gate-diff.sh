@@ -27,11 +27,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-HOST="127.0.0.1"
-PORT="5439"
-DB_USER="postgres"
-DB_PASSWORD="postgres"
-CONTAINER="kolo-pg16"
+HOST="${KOLO_DIFF_HOST:-127.0.0.1}"
+PORT="${KOLO_DIFF_PORT:-5439}"
+DB_USER="${KOLO_DIFF_USER:-postgres}"
+DB_PASSWORD="${KOLO_DIFF_PASSWORD:-postgres}"
+CONTAINER="${KOLO_DIFF_CONTAINER:-kolo-pg16}"
 RS_DB="kolo_diff_rs"
 CS_DB="kolo_diff_cs"
 RS_URL="postgresql://${DB_USER}:${DB_PASSWORD}@${HOST}:${PORT}/${RS_DB}"
@@ -105,6 +105,10 @@ for database in "$RS_DB" "$CS_DB"; do
   # off keeps the 10k replay to minutes instead of tens of minutes on a
   # container-backed filesystem. Determinism is unaffected.
   admin_sql "ALTER DATABASE \"$database\" SET synchronous_commit = off"
+  # The C# oracle's per-account balance query uses a correlated join that the
+  # planner turns into 5k+ primary-key lookups. A hash join is ~5x faster and
+  # changes no data; the setting is scoped to this disposable harness database.
+  admin_sql "ALTER DATABASE \"$database\" SET enable_nestloop = off"
   for migration in "$RS_ROOT"/crates/kolo-store-postgres/migrations/000{1,2,3,4}_*.sql; do
     apply_file "$database" "$migration"
   done
