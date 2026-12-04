@@ -40,6 +40,10 @@ gate-restore:
 gate-rollback:
     ./scripts/rollback-rehearsal.sh
 
+# Release evidence pack: static gates, optional DB/perf/docker gates, artifact ingest.
+release-evidence:
+    ./scripts/release-evidence.sh
+
 # Non-author runbook dry run (AC5.6). Requires KOLO_DRY_RUN_EXECUTOR,
 # KOLO_DRY_RUN_EXECUTOR_EMAIL, KOLO_DRY_RUN_ATTEST_NON_AUTHOR=1 and a signing key.
 dry-run:

@@ -29,6 +29,13 @@ window. An unsigned or partially completed sheet is a **NO-GO**.
 
 Every row must be checked with a link to the run, not a verbal claim.
 
+Generate the reproducible part in one pass: `bash scripts/release-evidence.sh`
+(static gates, DB gates when `KOLO_TEST_DATABASE_URL` is set, and ingestion of
+the committed restore/rollback/differential/explain artifacts). It writes
+`docs/evidence/release-<sha12>-<UTC>.json`, which is the evidence link for
+G1–G11. Add `--with-perf` on a quiet host and `--with-docker` for the packaging
+gate.
+
 | # | Gate | Command / source | Evidence link | Pass |
 |---|---|---|---|---|
 | G1 | Format | `cargo fmt --all -- --check` | | [ ] |

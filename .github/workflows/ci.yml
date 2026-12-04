@@ -21,6 +21,24 @@ jobs:
       - name: architecture
         run: cargo test -p kolo-archtests -- --nocapture
 
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shell syntax
+        run: for script in scripts/*.sh; do bash -n "$script"; done
+      - name: no unresolved placeholders in the go-live package
+        run: |
+          if grep -rniE 'TODO|TBD|FIXME|XXX' docs/RUNBOOK.md docs/MIGRATION-GUIDE.md \
+              docs/ERROR-CATALOGUE.md docs/GO-NO-GO.md docs/evidence/README.md; then
+            echo "unresolved placeholder found" >&2
+            exit 1
+          fi
+      - name: go/no-go sheet has the human-only section
+        run: |
+          grep -q "Non-author dry run (human sign-off)" docs/GO-NO-GO.md
+          grep -q "## 10. Signature" docs/RUNBOOK-DRY-RUN.md
+
   contract:
     runs-on: ubuntu-latest
     steps:

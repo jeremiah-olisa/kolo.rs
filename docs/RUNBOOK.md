@@ -24,7 +24,7 @@ Related documents: `docs/MIGRATION-GUIDE.md` (Path A/Path B),
 | P2 | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace` all pass on the release SHA. | CI run URL on the go/no-go sheet. |
 | P3 | Backup taken **and restore-tested**; restore evidence exists. | `docs/evidence/restore-<timestamp>.json`, `status: PASS`. |
 | P4 | Rollback rehearsed twice, each < 15 min. | Two `docs/evidence/rollback-<timestamp>.json`, `status: PASS`, `elapsed_seconds < 900`. |
-| P5 | Runbook dry-run performed by a **non-author**, signed. | `docs/RUNBOOK-DRY-RUN.md` signature block. |
+| P5 | Runbook dry-run performed by a **non-author**, signed. | `docs/evidence/dry-run-<timestamp>.json` plus its `.sig`/`.asc`; executor name and fingerprint on `docs/GO-NO-GO.md` §5. |
 | P6 | `audit.verify_integrity` on the cutover database returns `failures: []`. | Operation output captured in the ticket. |
 | P7 | HMAC key ring matches the data (`KOLO_HMAC_KEY`, `KOLO_HMAC_KEY_RING`, `KOLO_HMAC_KEY_ID`); dev key refused when `KOLO_ENV=production`. | Startup log; health JSON. |
 | P8 | p95 `record_entry` < 25 ms under the staging load. | Perf gate output (`just gate-perf`). |

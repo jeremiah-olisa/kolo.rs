@@ -412,6 +412,8 @@ The default suite is not the whole gate. Each focused gate proves one claim:
 | `just gate-diff` | The same 10k script produces identical business rows on the C# oracle and the Rust service |
 | `just gate-docker` | Migrations are idempotent and the server image reaches `/health` |
 | `just gate-restore` / `just gate-rollback` | Backup, restore and rollback are timed and complete under 15 minutes |
+| `just release-evidence` | Runs the reproducible gates and writes one `docs/evidence/release-<sha12>-<UTC>.json` for the go/no-go sheet |
+| `just dry-run` | Non-author runbook dry run (AC5.6): refuses an author, runs both rehearsals, validates the evidence, and signs the artifact |
 
 `just gate-all` runs `check`, `arch`, `gate-openapi`, `gate-rls`, `gate-explain`,
 `gate-diff`, `gate-docker` and `gate-perf`. The differential gate needs .NET 10;

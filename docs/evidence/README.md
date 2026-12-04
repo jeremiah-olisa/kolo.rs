@@ -179,5 +179,6 @@ ssh-keygen -Y verify -f /tmp/allowed -I jane@example.com -n kolo-dry-run \
 | `differential/report-<ops>.json` | `scripts/gate-diff.sh` | One seeded script produces identical `Accounts`, `Books`, `Periods`, `JournalEntries` and `JournalLines` rows on the C# oracle and the Rust service, and both chains verify. |
 | `differential/summary-<ops>.md` | `scripts/gate-diff.sh` | The same result in a human-readable form for the go/no-go packet. |
 | `differential/reports-<ops>.json` | `scripts/gate-diff.sh` | The trial balance for all 12 periods is identical between the C# DTOs and the Rust DTOs (8-dp strings, order, totals, balance flag). |
+| `release-<sha12>-<UTC>.json` | `scripts/release-evidence.sh` | One gate-by-gate record for a build: format, lint, archtests, conformance, OpenAPI, DB suite, plans, RLS, plus the ingested differential and restore/rollback artifacts. This is the link target for `docs/GO-NO-GO.md` §2. |
 
 These are also generated, never edited. Re-run the command to refresh them.
