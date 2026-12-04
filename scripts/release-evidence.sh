@@ -71,7 +71,10 @@ step() { printf '\n== %s\n' "$*"; }
 # record_gate <id> <status> <seconds> <command> <logfile>
 record_gate() {
   local id="$1" status="$2" seconds="$3" command="$4" log="$5" tail_text passed failed
-  tail_text="$(tail -n 12 "$log" 2>/dev/null | tr '\t' ' ')"
+  # Keep the lines that carry a verdict, not just the last lines of build noise.
+  tail_text="$(grep -hE 'T-PERF|test result:|^PASS |^FAIL ' "$log" 2>/dev/null \
+    | tail -n 12 | tr '\t' ' ')"
+  [ -n "$tail_text" ] || tail_text="$(tail -n 12 "$log" 2>/dev/null | tr '\t' ' ')"
   read -r passed failed < <(
     grep -h '^test result:' "$log" 2>/dev/null \
       | sed -E 's/.* ([0-9]+) passed; ([0-9]+) failed.*/\1 \2/' \
