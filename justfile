@@ -53,4 +53,4 @@ dry-run:
     ./scripts/non-author-dry-run.sh
 
 # Every gate. Requires Docker, Node, .NET 10 and a local Postgres for diff/explain.
-gate-all: check arch gate-openapi gate-rls gate-explain gate-diff gate-docker gate-perf
+gate-all: check arch gate-openapi gate-schema gate-rls gate-explain gate-diff gate-docker gate-perf

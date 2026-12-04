@@ -21,7 +21,10 @@ ambiguity is a failure of the runbook, not of the reader.
 
 - [ ] You have a clean checkout. Record `git rev-parse HEAD` in the **Build
       SHA** field above before you start, and use only that build.
-- [ ] You have Docker access to the `kolo-pg16` container.
+- [ ] You have `git`, `python3`, Docker with Compose, and either `psql`/`pg_dump`
+      or the `kolo-pg16` container (the scripts fall back to it). `cargo` is
+      needed for the gate commands. `just` is optional: every `just <target>`
+      has its underlying command in these documents.
 - [ ] You have a Postgres URL for the staging/test source.
 - [ ] You have read `docs/RUNBOOK.md` once end to end.
 - [ ] You have **not** been given verbal instructions beyond this checklist.
@@ -69,7 +72,10 @@ Open `docs/RUNBOOK.md` §1 and verify each precondition can actually be checked:
 Run the clean-source drill. The empty `KOLO_SOURCE_URL` is what selects clean
 mode; without it the script drills the default source database instead. Clean
 mode rebuilds `kolo_restore_source` from migrations `0001..0004` plus the demo
-seed, proves the source has zero violations, then dumps and restores it:
+seed, proves the source has zero violations, then dumps and restores it. Clean
+mode proves this checklist is executable (the procedure gate); it is **not**
+production restore evidence, because its demo hashes are synthetic. For
+`GO-NO-GO.md` O1, run source mode against the real database:
 
 ```bash
 KOLO_SOURCE_URL="" bash scripts/backup-restore.sh
@@ -134,15 +140,23 @@ KOLO_SOURCE_URL='postgres://postgres:<password>@127.0.0.1:5439/kolo_restore_sour
 ```
 
 The local container trusts loopback, so `postgres:postgres` also works; any
-password-enforcing host needs `<password>` replaced with the real value.
+password-enforcing host needs `<password>` replaced with the real value. If you
+ran §3 in source mode, use the **same** source URL here in the editable form:
+
+```bash
+KOLO_SOURCE_URL='postgres://postgres:<password>@<host>:5439/<database>' \
+  bash scripts/rollback-rehearsal.sh
+```
 
 If you prefer, `scripts/non-author-dry-run.sh` executes §3 and §4 for you,
 validates both evidence files, and writes `dry-run-<UTC>.json`, signed when
 `KOLO_DRY_RUN_SSH_KEY` or `KOLO_DRY_RUN_GPG_KEY` is set. Untracked files under
 `docs/evidence/` do not block it, so you may run it before or after the manual
-steps; a tracked change makes the artifact `build_dirty: true`. It does not
-answer §5–§9: you still have to read the runbook and complete the tabletop
-sections, and only a human can provide the signature.
+steps. Any other uncommitted change aborts the run; use
+`KOLO_DRY_RUN_ALLOW_DIRTY=1` only for a non-release rehearsal, and note that the
+artifact then records `build_dirty: true`. It does not answer §5–§9: you still
+have to read the runbook and complete the tabletop sections, and only a human
+can provide the signature.
 
 Record:
 

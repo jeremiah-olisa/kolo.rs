@@ -44,6 +44,8 @@
 #   KOLO_DRY_RUN_ALLOW_DIRTY       1 to record an uncommitted tree (not for
 #                                  release sign-off)
 #
+# Requires: bash, git, python3, docker (or local psql/pg_dump).
+#
 # Exit 0 only when both rehearsals pass, the evidence validates, and the
 # executor is a non-author. A human artifact without a GPG signature is still
 # reported as `signature.status: unsigned`: attach the signature before
@@ -450,7 +452,11 @@ print_summary() {
   fi
 
   say ""
-  say "${BOLD}PASS non-author dry run${OFF} (${REVIEWER_KIND} review)"
+  if [ "$REVIEWER_KIND" = "human" ]; then
+    say "${BOLD}PASS non-author dry run${OFF} (human executor)"
+  else
+    say "${BOLD}PASS automated dry-run steps${OFF} (agent review; does not satisfy AC5.6)"
+  fi
   say "build    : ${BUILD_SHA} (dirty=${BUILD_DIRTY})"
   say "executor : ${EXECUTOR} <${EXECUTOR_EMAIL}>"
   say "restore  : ${restore_elapsed}s  ${restore_file}"

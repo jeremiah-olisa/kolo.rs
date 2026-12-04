@@ -101,6 +101,10 @@ executor's key (`ssh-keygen -Y sign` or `gpg --detach-sign`). Record the scheme
 and fingerprint in the Signature row and attach the `.sig`/`.asc` file. A typed
 name alone is not a signature.
 
+An **agent review** (`executor.kind: agent`) may be attached as supporting
+evidence that the package is executable, but it is not this signature and does
+not close AC5.6. The dry-run runner refuses an author as executor in both cases.
+
 ## 6. Decision
 
 Circle one. Conditions may attach to a GO; an unresolved integrity or

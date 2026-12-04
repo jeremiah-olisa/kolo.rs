@@ -27,7 +27,7 @@ Related documents: `docs/MIGRATION-GUIDE.md` (Path A/Path B),
 | P5 | Runbook dry-run performed by a **non-author**, signed. | `docs/evidence/dry-run-<timestamp>.json` plus its `.sig`/`.asc`; executor name and fingerprint on `docs/GO-NO-GO.md` §5. |
 | P6 | `audit.verify_integrity` on the cutover database returns `failures: []`. | Operation output captured in the ticket. |
 | P7 | HMAC key ring matches the data (`KOLO_HMAC_KEY`, `KOLO_HMAC_KEY_RING`, `KOLO_HMAC_KEY_ID`); dev key refused when `KOLO_ENV=production`. | Startup log; health JSON. |
-| P8 | p95 `record_entry` < 25 ms under the staging load. | Perf gate output (`just gate-perf`). |
+| P8 | p95 `record_entry` < 25 ms under the staging load. | Perf gate output: `KOLO_STRICT_PERF=1 cargo test -p kolo-store-postgres --test perf_envelope -- --test-threads=1 --nocapture` (alias `just gate-perf`). |
 | P9 | Go/no-go signed by the approver. | `docs/GO-NO-GO.md` completed. |
 | P10 | Rollback owner, cutover owner and observer named and reachable. | Go/no-go sheet. |
 
@@ -79,26 +79,40 @@ registered and must stay.
 
 ### Maintenance mode (T-60m → T-0)
 
-There is no hidden service switch: maintenance mode is the database role plus a
-stopped writer, which is exactly what a restore requires.
+There is no hidden service switch: maintenance mode is a stopped writer plus a
+read-only role. It must target the **role and database in the service's own
+`KOLO_DATABASE_URL`**, or it does nothing. The reference `docker-compose.yml`
+uses `postgres://postgres:postgres@postgres:5432/kolo`, so the reference values
+are `APP_ROLE=postgres` and `DB=kolo`; a production deployment must use its
+least-privilege role (for example `kolo_app`) and its own database.
 
 ```bash
-# Enter (T-60m): stop the only writers, then make the app role read-only.
-docker compose stop server worker
-docker exec -i kolo-pg16 psql -U postgres -d <database> -c \
-  "ALTER ROLE kolo_app SET default_transaction_read_only = on;"
-# Prove it: this must fail with "cannot execute INSERT in a read-only transaction".
-docker exec -i kolo-pg16 psql -U kolo_app -d <database> -c \
+# Set these from the service's KOLO_DATABASE_URL, not by guessing.
+APP_ROLE='postgres'        # production: kolo_app, or whatever the URL names
+DB='kolo'                  # production: the database the service writes to
+COMPOSE_SERVICE='server'   # the reference topology has one writer
+
+# Enter (T-60m): stop the writer, then make the role read-only.
+docker compose stop "$COMPOSE_SERVICE"
+docker compose exec -T postgres psql -U postgres -d "$DB" -c \
+  "ALTER ROLE \"$APP_ROLE\" SET default_transaction_read_only = on;"
+# Prove it: this must fail. A role with INSERT privilege reports "cannot execute
+# INSERT in a read-only transaction"; a role without it reports "permission
+# denied". Either failure proves the write was refused.
+docker compose exec -T postgres psql -U "$APP_ROLE" -d "$DB" -c \
   "INSERT INTO finance.\"AccountingPeriods\" (\"Id\") VALUES ('00000000-0000-0000-0000-000000000000');"
 # Prove no writer is active.
-docker exec -i kolo-pg16 psql -U postgres -d <database> -c \
-  "SELECT count(*) FROM pg_stat_activity WHERE usename = 'kolo_app' AND state = 'active';"
+docker compose exec -T postgres psql -U postgres -d "$DB" -c \
+  "SELECT count(*) FROM pg_stat_activity WHERE usename = '$APP_ROLE' AND state = 'active';"
 
-# Exit (T-0): restore write access, then start the writers.
-docker exec -i kolo-pg16 psql -U postgres -d <database> -c \
-  "ALTER ROLE kolo_app RESET default_transaction_read_only;"
-docker compose up -d server worker
+# Exit (T-0): restore write access, then start the writer.
+docker compose exec -T postgres psql -U postgres -d "$DB" -c \
+  "ALTER ROLE \"$APP_ROLE\" RESET default_transaction_read_only;"
+docker compose up -d "$COMPOSE_SERVICE"
 ```
+
+If jobs run as a separate process in your deployment, stop that process too and
+confirm it with `pg_stat_activity`; the reference topology runs them in-process.
 
 The `INSERT` probe is expected to fail; record that failure as the proof that
 maintenance mode is on. Start fresh connections after the role change (the
@@ -113,7 +127,7 @@ or ledger row.
 
 | Step | Action | Target time |
 |---|---|---|
-| R1 | Announce rollback; keep maintenance mode **on**. Stop the Rust service and its job worker. | 1 min |
+| R1 | Announce rollback; keep maintenance mode **on**. Stop the Rust service (and the job worker if it is a separate process). | 1 min |
 | R2 | Record the rollback start timestamp and the current evidence file path. | 1 min |
 | R3 | If **no writes** occurred since the pre-cutover dump, skip the restore and go to R5. | 1 min |
 | R4 | Restore the pre-cutover dump into a clean database (commands below). | 8 min |

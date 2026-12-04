@@ -692,13 +692,13 @@ if [ "$INTEGRITY_MATCHES" != "true" ]; then
   fail "integrity differs: source=${SRC_journal_total} journal violation(s), restore=${RST_journal_total}"
 fi
 
-write_evidence "PASS" ""
 ELAPSED_TOTAL=$(( $(date +%s) - START_EPOCH ))
 if [ "$ELAPSED_TOTAL" -gt "$BUDGET" ]; then
   fail "restore exceeded the ${BUDGET}s budget (${ELAPSED_TOTAL}s)"
 fi
+write_evidence "PASS" ""
 
 echo
 echo "timings: clean_source=${CLEAN_SOURCE_SECONDS}s dump=${DUMP_SECONDS}s restore=${RESTORE_SECONDS}s verify=${VERIFY_SECONDS}s total=${ELAPSED_TOTAL}s"
-echo "PASS backup-restore: ${TABLES_MATCHED}/${#TABLES[@]} tables match, content sha match, dump sha match, journal violations=0, audit chain ${SRC_audit_chain_breaks}=${RST_audit_chain_breaks} (match=${AUDIT_CHAIN_MATCHES}), sha256=${DUMP_SHA}, total=${ELAPSED_TOTAL}s (budget ${BUDGET}s)"
+echo "PASS backup-restore: ${TABLES_MATCHED}/${#TABLES[@]} tables match, content sha match, dump sha match, journal violations source=${SRC_journal_total} restore=${RST_journal_total} (match=${INTEGRITY_MATCHES}), audit chain ${SRC_audit_chain_breaks}=${RST_audit_chain_breaks} (match=${AUDIT_CHAIN_MATCHES}), sha256=${DUMP_SHA}, total=${ELAPSED_TOTAL}s (budget ${BUDGET}s)"
 echo "evidence: ${EVIDENCE_FILE}"
