@@ -4,10 +4,10 @@
 //! PostgreSQL types. The schema name is validated before it is interpolated
 //! into SQL; every user value is bound as a query parameter.
 //!
-//! Migrations live at the workspace root in `migrations/postgres`. They are
-//! applied separately (for example with
-//! `sqlx migrate run --source migrations/postgres`); this adapter does not run
-//! them implicitly.
+//! Migrations live in this crate under `migrations/`. They are applied
+//! separately with `psql -f` (or `scripts/docker-migrate.sh`); the files carry
+//! their own transaction control, so `sqlx migrate` is not used. This adapter
+//! does not run them implicitly.
 
 #[macro_export]
 #[doc(hidden)]

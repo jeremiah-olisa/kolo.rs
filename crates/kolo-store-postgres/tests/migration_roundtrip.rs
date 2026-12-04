@@ -51,28 +51,24 @@ async fn apply(url: &str) {
         .connect(url)
         .await
         .expect("connect");
-    sqlx::raw_sql(include_str!("../../../migrations/postgres/0001_init.sql"))
+    sqlx::raw_sql(include_str!("../migrations/0001_init.sql"))
         .execute(&pool)
         .await
         .expect("0001");
     sqlx::raw_sql(include_str!(
-        "../../../migrations/postgres/0002_append_only_truncate_guards.sql"
+        "../migrations/0002_append_only_truncate_guards.sql"
     ))
     .execute(&pool)
     .await
     .expect("0002");
-    sqlx::raw_sql(include_str!(
-        "../../../migrations/postgres/0003_balance_snapshots.sql"
-    ))
-    .execute(&pool)
-    .await
-    .expect("0003");
-    sqlx::raw_sql(include_str!(
-        "../../../migrations/postgres/0004_read_indexes.sql"
-    ))
-    .execute(&pool)
-    .await
-    .expect("0004");
+    sqlx::raw_sql(include_str!("../migrations/0003_balance_snapshots.sql"))
+        .execute(&pool)
+        .await
+        .expect("0003");
+    sqlx::raw_sql(include_str!("../migrations/0004_read_indexes.sql"))
+        .execute(&pool)
+        .await
+        .expect("0004");
     pool.close().await;
 }
 

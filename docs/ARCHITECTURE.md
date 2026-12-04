@@ -66,7 +66,7 @@ Two layers:
 Feature flags cannot disable invariants. A13 enforces that handlers call
 `ctx.require` / `ctx.record_audit` instead of checking `.features.*` directly.
 
-## Architecture rules A1–A18
+## Architecture rules A1–A19
 
 | Rule | Fails when |
 |---|---|
@@ -88,6 +88,7 @@ Feature flags cannot disable invariants. A13 enforces that handlers call
 | A16 constants and keys | `KOLO_*` / `finance.*` literals outside `constants.rs`, or key bytes outside `keys.rs` |
 | A17 tests separate | an inline `#[cfg(test)] mod tests { ... }` instead of a `tests.rs` |
 | A18 granular functions | any function over 30 AST statements |
+| A19 migrations locality | a root `migrations/`, a non-`kolo-store-*` migrations dir, a malformed migration name, or `.sql` under `src/` |
 
 Each rule has a negative meta-test. A rule that passes because it stopped
 checking is itself a CI failure.

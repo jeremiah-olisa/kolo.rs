@@ -80,7 +80,7 @@ This validates the C# up/down/up migration oracle. It does not exercise Rust
 internals, so it is combined with a direct schema comparison:
 
 - Database A: real C# EF migrations (`dotnet ef database update`).
-- Database B: Rust `migrations/postgres/0001_init.sql`.
+- Database B: Rust `crates/kolo-store-postgres/migrations/0001_init.sql`.
 - `pg_dump --schema=finance --schema-only` diff.
 - Result: **identical except `__EFMigrationsHistory`**.
 
@@ -621,4 +621,5 @@ that resolves all 21 interfaces and asserts the concrete Rust types behind
 `ILedgerService` and `IAccountService`.
 
 Single-command gate: **93 passed, 0 failed**. Rust workspace with a live
-Postgres: **171 passed, 0 failed**.
+Postgres: the full `cargo test --workspace` suite; the current count is printed
+by the `database` CI job and by `just check`.

@@ -11,6 +11,7 @@ mod auth_config;
 mod claims;
 mod constants;
 mod health;
+pub mod openapi;
 mod router;
 
 pub use auth_config::AuthConfig;

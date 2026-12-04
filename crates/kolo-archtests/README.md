@@ -1,6 +1,6 @@
 # kolo-archtests
 
-Source-level architecture test suite for the kolo.rs workspace. It owns rules A1–A18 plus the module-registry protector P1: it parses the real source tree and fails when the workspace drifts from the modular-monolith shape. No crate depends on it at runtime; CI and `just arch` run its tests.
+Source-level architecture test suite for the kolo.rs workspace. It owns rules A1–A19 plus the module-registry protector P1: it parses the real source tree and fails when the workspace drifts from the modular-monolith shape. No crate depends on it at runtime; CI and `just arch` run its tests.
 
 ## What it is / what it is not
 
@@ -32,7 +32,7 @@ The test that matters for the workspace is the real-workspace gate:
 cargo test -p kolo-archtests tests::real_workspace_satisfies_every_rule
 ```
 
-`workspace_root()` derives the root from `CARGO_MANIFEST_DIR` (`<root>/crates/kolo-archtests`). `run_all` runs the complete A1–A18 set and returns a `BTreeMap<&'static str, Vec<String>>` keyed by rule id:
+`workspace_root()` derives the root from `CARGO_MANIFEST_DIR` (`<root>/crates/kolo-archtests`). `run_all` runs the complete A1–A19 set and returns a `BTreeMap<&'static str, Vec<String>>` keyed by rule id:
 
 ```rust
 use kolo_archtests::{run_all, workspace_root};
@@ -162,7 +162,7 @@ crates/kolo-archtests/
 |---|---|---|
 | `Rule` | `src/rule.rs` | Rule descriptor: `id`, `summary`, `run`. |
 | `RuleFn` | `src/rule.rs` | `fn(&Path) -> Vec<String>` signature every rule implements. |
-| `RULES` | `src/constants.rs` | The complete A1–A18 registry; excludes P1. |
+| `RULES` | `src/constants.rs` | The complete A1–A19 registry; excludes P1. |
 | `run_all` | `src/lib.rs` | Runs `RULES` and returns `rule id -> violations`. |
 | `workspace_root` | `src/lib.rs` | Resolves the workspace root from `CARGO_MANIFEST_DIR`. |
 | `MAX_EXECUTE_STATEMENTS` | `src/constants.rs` | A4 threshold, `25`. |
@@ -178,7 +178,7 @@ crates/kolo-archtests/
 ## Conventions and invariants
 
 - A new rule is a `pub fn(&Path) -> Vec<String>` that reports every violation and never panics on missing files.
-- Register the rule in `RULES` with a unique id and a one-line `summary`. `registry_contains_every_rule_once` currently asserts exactly 18 rules, so adding or removing one requires updating that assertion.
+- Register the rule in `RULES` with a unique id and a one-line `summary`. `registry_contains_every_rule_once` currently asserts exactly 19 rules, so adding or removing one requires updating that assertion.
 - Every new rule needs a negative meta-test: write a minimal known-bad fixture, call the rule, and assert the expected violation with `assert_hits`. A rule that silently stops checking must fail CI.
 - Also prove the positive case where the rule is conservative (for example `a2_read_action_does_not_require_validator`, `a7_accepts_keyset_request`, `a14_accepts_one_type_with_impl_blocks`), so the rule is not just "always fails".
 - Use `walk_items` or the `syn::visit::Visit` pattern that returns early on `is_cfg_test`, so test modules never affect a production rule.

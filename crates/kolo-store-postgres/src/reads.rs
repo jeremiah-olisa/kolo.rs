@@ -142,23 +142,31 @@ impl LedgerReadStore for PostgresStore {
         book_id: Option<LedgerId>,
         period: Option<(Timestamp, Timestamp)>,
     ) -> Result<Vec<TrialBalanceRow>, KoloError> {
+        // Two correlated per-account aggregates. The tenant/book/date filters
+        // are real predicates on the joined rows (not CASE arms), so the
+        // planner can resolve each account through an index. The previous
+        // `LEFT JOIN ... GROUP BY` shape forced a full scan of JournalLines
+        // because the tenant filter never bounded the join input.
         let sql = format!(
             "SELECT a.\"Id\"::text, a.\"Code\", a.\"Name\", a.\"Type\", \
-                    COALESCE(SUM(CASE WHEN e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
-                                       AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
-                                       AND ($3::timestamptz IS NULL OR (e.\"EntryDate\" >= $3::timestamptz \
-                                            AND e.\"EntryDate\" < $4::timestamptz)) \
-                                       AND l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
-                    COALESCE(SUM(CASE WHEN e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
-                                       AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
-                                       AND ($3::timestamptz IS NULL OR (e.\"EntryDate\" >= $3::timestamptz \
-                                            AND e.\"EntryDate\" < $4::timestamptz)) \
-                                       AND l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::text \
+                    COALESCE((SELECT SUM(l.\"Amount\") \
+                              FROM {schema}.\"JournalLines\" l \
+                              JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
+                              WHERE l.\"AccountId\" = a.\"Id\" AND l.\"EntryType\" = 'Debit' \
+                                AND e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+                                AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
+                                AND ($3::timestamptz IS NULL OR (e.\"EntryDate\" >= $3::timestamptz \
+                                     AND e.\"EntryDate\" < $4::timestamptz))), 0)::numeric(20,8)::text, \
+                    COALESCE((SELECT SUM(l.\"Amount\") \
+                              FROM {schema}.\"JournalLines\" l \
+                              JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
+                              WHERE l.\"AccountId\" = a.\"Id\" AND l.\"EntryType\" = 'Credit' \
+                                AND e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+                                AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
+                                AND ($3::timestamptz IS NULL OR (e.\"EntryDate\" >= $3::timestamptz \
+                                     AND e.\"EntryDate\" < $4::timestamptz))), 0)::numeric(20,8)::text \
              FROM {schema}.\"Accounts\" a \
-             LEFT JOIN {schema}.\"JournalLines\" l ON l.\"AccountId\" = a.\"Id\" \
-             LEFT JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
              WHERE (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
-             GROUP BY a.\"Id\", a.\"Code\", a.\"Name\", a.\"Type\" \
              ORDER BY a.\"Code\"",
             schema = self.schema
         );

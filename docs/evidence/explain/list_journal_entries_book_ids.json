@@ -1,0 +1,81 @@
+[
+  {
+    "Plan": {
+      "Async Capable": false,
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Plan Rows": 2,
+      "Plan Width": 460,
+      "Plans": [
+        {
+          "Async Capable": false,
+          "Node Type": "Sort",
+          "Parallel Aware": false,
+          "Parent Relationship": "Outer",
+          "Plan Rows": 2,
+          "Plan Width": 460,
+          "Plans": [
+            {
+              "Alias": "e",
+              "Async Capable": false,
+              "Node Type": "Bitmap Heap Scan",
+              "Parallel Aware": false,
+              "Parent Relationship": "Outer",
+              "Plan Rows": 2,
+              "Plan Width": 460,
+              "Plans": [
+                {
+                  "Async Capable": false,
+                  "Node Type": "BitmapAnd",
+                  "Parallel Aware": false,
+                  "Parent Relationship": "Outer",
+                  "Plan Rows": 2,
+                  "Plan Width": 0,
+                  "Plans": [
+                    {
+                      "Async Capable": false,
+                      "Index Cond": "(\"BookId\" = ANY ('{01a2424f-9845-7419-b833-f4bda9d56d52}'::uuid[]))",
+                      "Index Name": "IX_JournalEntries_BookId",
+                      "Node Type": "Bitmap Index Scan",
+                      "Parallel Aware": false,
+                      "Parent Relationship": "Member",
+                      "Plan Rows": 297,
+                      "Plan Width": 0,
+                      "Startup Cost": 0.0,
+                      "Total Cost": 6.52
+                    },
+                    {
+                      "Async Capable": false,
+                      "Index Cond": "(\"OrganisationId\" = '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid)",
+                      "Index Name": "IX_JournalEntries_OrganisationId_SequenceNumber",
+                      "Node Type": "Bitmap Index Scan",
+                      "Parallel Aware": false,
+                      "Parent Relationship": "Member",
+                      "Plan Rows": 297,
+                      "Plan Width": 0,
+                      "Startup Cost": 0.0,
+                      "Total Cost": 14.64
+                    }
+                  ],
+                  "Startup Cost": 21.41,
+                  "Total Cost": 21.41
+                }
+              ],
+              "Recheck Cond": "((\"BookId\" = ANY ('{01a2424f-9845-7419-b833-f4bda9d56d52}'::uuid[])) AND (\"OrganisationId\" = '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid))",
+              "Relation Name": "JournalEntries",
+              "Startup Cost": 21.41,
+              "Total Cost": 29.36
+            }
+          ],
+          "Sort Key": [
+            "\"SequenceNumber\" DESC"
+          ],
+          "Startup Cost": 29.37,
+          "Total Cost": 29.38
+        }
+      ],
+      "Startup Cost": 29.37,
+      "Total Cost": 29.38
+    }
+  }
+]

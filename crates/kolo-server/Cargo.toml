@@ -14,3 +14,7 @@ jsonwebtoken.workspace = true
 kolo-core = { path = "../kolo-core" }
 kolo-service = { path = "../kolo-service" }
 axum.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+tower = { version = "0.5", features = ["util"] }

@@ -50,7 +50,7 @@ adds read indexes.
 docker run -d --rm --name kolo-pg \
   -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16-alpine
 
-for f in migrations/postgres/000*.sql; do
+for f in crates/kolo-store-postgres/migrations/000*.sql; do
   psql "postgres://postgres:postgres@127.0.0.1:5432/postgres" -v ON_ERROR_STOP=1 -f "$f"
 done
 ```
@@ -202,20 +202,21 @@ kolo.rs/
   AGENTS.md                   instructions for AI/code agents in this repo
   README.md                   this file
   docs/                       design, hash spec, jobs, compatibility and feature map
-  migrations/postgres/        0001 init (from C# EF), 0002 append-only guards,
-                              0003 balance snapshots, 0004 read indexes
   tests/differential/         append-only C# oracle corpus for the hash gate
   graphify-out/               generated structural graph and slices
   crates/
     kolo-core/                domain, money, ids, time, hash, ports, reads, Action
     kolo-service/             modules, features, registry, dispatcher, v2 facade
     kolo-store-postgres/      KoloStore implementation, SQL, transactions
+      migrations/             0001 init (from C# EF), 0002 append-only guards,
+                              0003 balance snapshots, 0004 read indexes
     kolo-server/              axum transport and auth
     kolo-app/                 binary composition root (store + server + jobs)
     kolo-jobs/                Postgres outbox, worker, handlers
     kolo-ffi/                 C ABI shim
     kolo-archtests/           source-level architecture rules A1–A18 + P1
     kolo-conformance/         differential hash corpus runner
+    kolo-differential/        seeded 10k replay: C# oracle vs Rust, business-row diff
 ```
 
 Inside `kolo-service` every module follows the same shape:
@@ -247,6 +248,7 @@ src/modules/<module>/
 | [`kolo-ffi`](crates/kolo-ffi/README.md) | C ABI shim: `kolo_init`, `kolo_call`, `kolo_call_as`, `kolo_free`. |
 | [`kolo-archtests`](crates/kolo-archtests/README.md) | Source-level architecture rules (A1–A18, P1). Each rule has a negative meta-test. |
 | [`kolo-conformance`](crates/kolo-conformance/README.md) | Replays the C# oracle corpus against `kolo_core::hash`; the gate is 100.000% with zero failures. |
+| [`kolo-differential`](crates/kolo-differential/README.md) | Runs one seeded 10k script through the C# oracle and the Rust service, then diffs business rows with zero tolerance. |
 
 ---
 
@@ -257,7 +259,7 @@ src/modules/<module>/
 | Add or change an operation | `kolo-service/src/modules/<module>/features/<action>/` and its `tests.rs` |
 | Add a domain rule or value type | `kolo-core` (never I/O there) |
 | Add a trait a store must implement | `kolo-core/src/ports.rs` |
-| Change SQL, transactions or indexing | `kolo-store-postgres` plus a migration in `migrations/postgres/` |
+| Change SQL, transactions or indexing | `kolo-store-postgres` plus a migration in `crates/kolo-store-postgres/migrations/` |
 | Add an HTTP route or auth behaviour | `kolo-server` (route stays a dispatcher call) |
 | Change startup, env or wiring | `kolo-app/src/main.rs` |
 | Change job scheduling, retries or leases | `kolo-jobs` |
@@ -388,10 +390,10 @@ docker run -d --rm --name kolo-pg-test \
   -p 55432:5432 -e POSTGRES_PASSWORD=pg postgres:16-alpine
 
 # 0005 (optional RLS) is applied by scripts/gate-rls.sh, not here.
-for f in migrations/postgres/0001_init.sql \
-         migrations/postgres/0002_append_only_truncate_guards.sql \
-         migrations/postgres/0003_balance_snapshots.sql \
-         migrations/postgres/0004_read_indexes.sql; do
+for f in crates/kolo-store-postgres/migrations/0001_init.sql \
+         crates/kolo-store-postgres/migrations/0002_append_only_truncate_guards.sql \
+         crates/kolo-store-postgres/migrations/0003_balance_snapshots.sql \
+         crates/kolo-store-postgres/migrations/0004_read_indexes.sql; do
   psql "postgres://postgres:pg@127.0.0.1:55432/postgres" -v ON_ERROR_STOP=1 -q -f "$f"
 done
 
@@ -399,13 +401,21 @@ KOLO_TEST_DATABASE_URL='postgres://postgres:pg@127.0.0.1:55432/postgres' \
   cargo test --workspace
 ```
 
-Two gates need more than the default suite. `just gate-rls` creates its own
-database, applies `0005`, and proves append-only and RLS from `psql`.
-`just gate-perf` runs the strict envelope (`KOLO_STRICT_PERF=1`: 50-writer
-burst < 2 s, single-writer p95 < 25 ms, >= 300 rps mixed). Absolute latency is
-only meaningful on a quiet machine, so strict mode skips with a printed reason
-when the 5-minute host load is above 1.0 per CPU; the default suite still runs with
-loose bounds. `just gate-all` runs `check`, `gate-rls`, and `gate-perf`.
+The default suite is not the whole gate. Each focused gate proves one claim:
+
+| Gate | What it proves |
+|---|---|
+| `just gate-rls` | Creates its own database, applies `0005`, and proves append-only and RLS from `psql` |
+| `just gate-perf` | Strict envelope (`KOLO_STRICT_PERF=1`): 50-writer burst < 2 s, single-writer p95 < 25 ms, >= 300 rps mixed. Skips with a printed reason when the 5-minute host load is above 1.0 per CPU |
+| `just gate-openapi` | `openapi.json` is valid and equals the generated document |
+| `just gate-explain` | Every read predicate uses an index and is tenant-scoped |
+| `just gate-diff` | The same 10k script produces identical business rows on the C# oracle and the Rust service |
+| `just gate-docker` | Migrations are idempotent and the server image reaches `/health` |
+| `just gate-restore` / `just gate-rollback` | Backup, restore and rollback are timed and complete under 15 minutes |
+
+`just gate-all` runs `check`, `arch`, `gate-openapi`, `gate-rls`, `gate-explain`,
+`gate-diff`, `gate-docker` and `gate-perf`. The differential gate needs .NET 10;
+the packaging gate needs Docker; both are CI jobs as well.
 
 The C# interoperability gate lives in the sibling `kolo.net` repository
 (`Kolo.Rust.Client` plus `tests/Kolo.Ledger.Tests/Rust*.cs`). It runs the same
@@ -423,6 +433,12 @@ HTTP door and the FFI door against these crates; see
 | [`docs/HASH-STATUS.md`](docs/HASH-STATUS.md) | Oracle corpus results and what they prove |
 | [`docs/JOBS-AND-V2.md`](docs/JOBS-AND-V2.md) | Outbox topology, lifecycle, v1/v2 boundary, snapshot reads |
 | [`docs/FEATURE_MAP.md`](docs/FEATURE_MAP.md) | Every C# feature mapped to its Rust operation and status |
+| [`docs/API-REFERENCE.md`](docs/API-REFERENCE.md) | The 27 operations, auth, request/response shapes and error envelope |
+| [`docs/ERROR-CATALOGUE.md`](docs/ERROR-CATALOGUE.md) | Every error code, HTTP status, meaning and retryability |
+| [`docs/MIGRATION-GUIDE.md`](docs/MIGRATION-GUIDE.md) | Fresh-database and preserve-dev-data paths, with the never-rehash rule |
+| [`docs/DATABASE.md`](docs/DATABASE.md) | Pool sizing, timeouts, PgBouncer transaction pooling and RLS compatibility |
+| [`docs/RUNBOOK.md`](docs/RUNBOOK.md) | Cutover, rollback and restore, with abort criteria per step |
+| [`docs/GO-NO-GO.md`](docs/GO-NO-GO.md) | The staging go-live sign-off checklist |
 | [`docs/COMPATIBILITY-GATE.md`](docs/COMPATIBILITY-GATE.md) | How parity with the C# oracle is proven, gaps included |
 | [`docs/SETUP_DECISIONS.md`](docs/SETUP_DECISIONS.md) | Why Cargo features, why Postgres-first, why one writer |
 | [`tests/differential/README.md`](tests/differential/README.md) | Corpus format and how oracle cases are produced |

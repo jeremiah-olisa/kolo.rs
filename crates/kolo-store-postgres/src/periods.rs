@@ -251,7 +251,7 @@ impl PeriodStore for PostgresStore {
             r#"INSERT INTO {schema}."Books"
                ("Id","Name","Code","DefaultCurrencyCode","Type","OrganisationId",
                 "IsActive","CreatedAt","CreatedByUserId")
-               VALUES ($1::uuid,$2,$3,$4,'General',$5::uuid,true,now(),$6)"#,
+               VALUES ($1::uuid,$2,$3,$4,'Primary',$5::uuid,true,now(),$6)"#,
             schema = self.schema
         );
         let mut tx = self.tenant_tx_if_rls(organisation_id).await?;

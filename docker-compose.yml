@@ -1,0 +1,133 @@
+# Local, reproducible kolo deployment: empty Postgres -> migrated schema ->
+# seeded demo data -> healthy server.
+#
+#   docker compose up --build
+#   curl -fsS http://127.0.0.1:8080/health
+#
+# All credentials below are development-only and intentionally public. Do not
+# reuse them outside a throwaway local stack.
+name: kolo
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: kolo
+    # No host port: the database is reachable only on the compose network.
+    volumes:
+      - kolo-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kolo"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/migrate.Dockerfile
+    image: kolo-migrate:dev
+    environment:
+      KOLO_DATABASE_URL: postgres://postgres:postgres@postgres:5432/kolo
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  seed:
+    # Reuses the migration image, which already contains psql and
+    # /seed/seed-demo.sql. Idempotent: ON CONFLICT DO NOTHING.
+    image: kolo-migrate:dev
+    entrypoint: ["psql"]
+    command:
+      - postgres://postgres:postgres@postgres:5432/kolo
+      - -v
+      - ON_ERROR_STOP=1
+      - -f
+      - /seed/seed-demo.sql
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: kolo-server:dev
+    environment:
+      KOLO_DATABASE_URL: postgres://postgres:postgres@postgres:5432/kolo
+      KOLO_SCHEMA: finance
+      KOLO_BIND: 0.0.0.0:8080
+      # DEV-ONLY HMAC key (Base64 of "dev-only-kolo-hmac-key-32-bytes!").
+      KOLO_HMAC_KEY: ZGV2LW9ubHkta29sby1obWFjLWtleS0zMi1ieXRlcyE=
+      # Optional demo organisation bound to scripts/seed-demo.sql.
+      KOLO_ORGANISATION_ID: 11111111-1111-4111-8111-111111111111
+    ports:
+      - "8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      seed:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    # No container healthcheck: the distroless runtime has no shell, curl or
+    # wget, and kolo-server has no self-probe flag. Readiness is the HTTP
+    # /health route; `scripts/gate-docker.sh` polls it from the host.
+
+  # Optional transaction-pooling topology. Start with:
+  #   docker compose --profile pgbouncer up --build
+  pgbouncer:
+    image: edoburu/pgbouncer:latest
+    profiles: ["pgbouncer"]
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: kolo
+      POOL_MODE: transaction
+      AUTH_TYPE: plain
+      MAX_CLIENT_CONN: "200"
+      DEFAULT_POOL_SIZE: "20"
+      # sqlx sends a few startup parameters PgBouncer does not track.
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits,options
+    ports:
+      - "6432:6432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  server-pgbouncer:
+    profiles: ["pgbouncer"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: kolo-server:dev
+    environment:
+      # Same image, pooler URL, and the mode flag that disables the
+      # prepared-statement cache and the session-level SET.
+      KOLO_DATABASE_URL: postgres://postgres:postgres@pgbouncer:6432/kolo
+      KOLO_DB_PGBOUNCER: "true"
+      KOLO_SCHEMA: finance
+      KOLO_BIND: 0.0.0.0:8080
+      KOLO_HMAC_KEY: ZGV2LW9ubHkta29sby1obWFjLWtleS0zMi1ieXRlcyE=
+      KOLO_ORGANISATION_ID: 11111111-1111-4111-8111-111111111111
+    ports:
+      - "8081:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      seed:
+        condition: service_completed_successfully
+      pgbouncer:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  kolo-postgres-data:

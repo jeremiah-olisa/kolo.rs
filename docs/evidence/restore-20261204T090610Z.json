@@ -1,0 +1,58 @@
+{
+  "evidence": "backup-restore",
+  "timestamp_utc": "20261204T090610Z",
+  "status": "FAIL",
+  "mode": "source",
+  "source_url": "postgres://postgres:***@127.0.0.1:5439/kolo_test",
+  "source_db": "kolo_test",
+  "restore_db": "kolo_restore_test",
+  "dump_sha256": "6ef4c00efb8417f577a780eac0211ea6fd8d4aff6d50fb483a0e2087a02233c3",
+  "dump_bytes": 67367199,
+  "source_dump_sha256": "6ad4d4e3840d623d53e9e135373b34bb252f1e544a11f4929451a6b86bf03211",
+  "restore_dump_sha256": "",
+  "dump_sha256_match": false,
+  "restore_finance_tables": 0,
+  "tables": [],
+  "row_counts_match": false,
+  "integrity": {
+    "journal_chain_breaks": -1,
+    "journal_sequence_gaps": -1,
+    "journal_bad_hash_format": -1,
+    "unbalanced_entries": -1,
+    "orphan_lines": -1,
+    "audit_chain_breaks": -1,
+    "audit_bad_hash_format": -1,
+    "violations_total": -1,
+    "matches_source": false,
+    "source": {
+      "journal_chain_breaks": 0,
+      "journal_sequence_gaps": 0,
+      "journal_bad_hash_format": 0,
+      "unbalanced_entries": 0,
+      "orphan_lines": 0,
+      "audit_chain_breaks": 1,
+      "audit_bad_hash_format": 0,
+      "violations_total": 1
+    },
+    "restore": {
+      "journal_chain_breaks": -1,
+      "journal_sequence_gaps": -1,
+      "journal_bad_hash_format": -1,
+      "unbalanced_entries": -1,
+      "orphan_lines": -1,
+      "audit_chain_breaks": -1,
+      "audit_bad_hash_format": -1,
+      "violations_total": -1
+    }
+  },
+  "timings_seconds": {
+    "clean_source": 0,
+    "dump": 9,
+    "restore": 0,
+    "verify": 0,
+    "total": 21
+  },
+  "verified_by": "row-count parity + normalised dump SHA-256 round-trip + source-vs-restore integrity metrics (audit.verify_integrity semantics)",
+  "notes": "In clean mode the source is rebuilt from migrations 0001..0004 and seed-demo.sql. In source mode the source is read-only. The restore target is dropped and recreated on every run. A pre-existing source violation is reported on both sides and is faithful when the restore reproduces it.",
+  "failure": "unexpected exit (status 0)"
+}

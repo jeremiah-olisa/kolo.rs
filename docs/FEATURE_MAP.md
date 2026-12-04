@@ -219,3 +219,18 @@ database, applies `0001`-`0004`, verifies tables/index/triggers, drops the
 schema and reapplies. `MigratedContraNormalConcurrencyTests` proves two
 concurrent contra postings on an opted-in account both succeed with the
 expected aggregate balances.
+
+## Verification gates (Day 4 / Day 5)
+
+| Gate | Command | Proves |
+|---|---|---|
+| Contract | `just gate-openapi` | `openapi.json` is valid and equals the registry |
+| HTTP E2E | `cargo test -p kolo-app --test transport_e2e` | post → trial balance → list → verify over the axum door |
+| HTTP auth | `cargo test -p kolo-app --test http_auth` | 401/403 and tenant-from-token |
+| Read plans | `just gate-explain` | 11 predicates use indexes; tenant B sees none of A |
+| Differential | `just gate-diff` | one seeded 10k script produces identical business rows on C# and Rust, and the 12-period trial balance is identical |
+| Packaging | `just gate-docker` | migrations are idempotent; the server image reaches `/health` |
+| Restore | `just gate-restore` | a dump restores byte-identically under the 15-minute budget |
+| Rollback | `just gate-rollback` | a timed rollback rehearsal under the 15-minute budget |
+| PgBouncer | `cargo test -p kolo-store-postgres --test pgbouncer_mode` | writes and reads work with the statement cache off |
+| Migrations locality | `cargo test -p kolo-archtests` | A19: migrations live in the store crate |

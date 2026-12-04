@@ -1,0 +1,62 @@
+{
+  "evidence": "backup-restore",
+  "timestamp_utc": "20261204T093051Z",
+  "status": "FAIL",
+  "mode": "source",
+  "source_url": "postgres://postgres:***@127.0.0.1:5439/kolo_test",
+  "source_db": "kolo_test",
+  "restore_db": "kolo_restore_test",
+  "dump_sha256": "d8770bc2acb5d78e6fe9baea891878454b3b903078912d9f2ed0f1563378c95a",
+  "dump_bytes": 67367199,
+  "source_dump_sha256": "c2f621089105bac46b6c0ae7618fa2e5a78cacc98d5856e23fcfe1dc2722e77c",
+  "restore_dump_sha256": "",
+  "dump_sha256_match": false,
+  "table_content_sha256_match": false,
+  "restore_finance_tables": 0,
+  "tables": [],
+  "row_counts_match": false,
+  "integrity": {
+    "journal_chain_breaks": -1,
+    "journal_sequence_gaps": -1,
+    "journal_bad_hash_format": -1,
+    "unbalanced_entries": -1,
+    "orphan_lines": -1,
+    "audit_chain_breaks": -1,
+    "audit_bad_hash_format": -1,
+    "violations_total": -1,
+    "journal_violations_total": -1,
+    "all_metrics_total": -1,
+    "all_metrics_match_source": false,
+    "audit_chain_matches_source": false,
+    "source": {
+      "journal_chain_breaks": 0,
+      "journal_sequence_gaps": 0,
+      "journal_bad_hash_format": 0,
+      "unbalanced_entries": 0,
+      "orphan_lines": 0,
+      "audit_chain_breaks": 1,
+      "audit_bad_hash_format": 0,
+      "violations_total": 1
+    },
+    "restore": {
+      "journal_chain_breaks": -1,
+      "journal_sequence_gaps": -1,
+      "journal_bad_hash_format": -1,
+      "unbalanced_entries": -1,
+      "orphan_lines": -1,
+      "audit_chain_breaks": -1,
+      "audit_bad_hash_format": -1,
+      "violations_total": -1
+    }
+  },
+  "timings_seconds": {
+    "clean_source": 0,
+    "dump": 8,
+    "restore": 0,
+    "verify": 0,
+    "total": 34
+  },
+  "verified_by": "row-count parity + per-table order-independent content SHA-256 + canonical dump SHA-256 round-trip + source-vs-restore integrity metrics (audit.verify_integrity semantics)",
+  "notes": "In clean mode the source is rebuilt from migrations 0001..0004 and seed-demo.sql. In source mode the source is read-only. The restore target is dropped and recreated on every run. A pre-existing source violation is reported on both sides and is faithful when the restore reproduces it.",
+  "failure": "unexpected exit (status 0)"
+}

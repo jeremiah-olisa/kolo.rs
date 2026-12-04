@@ -16,8 +16,8 @@ above it — service or transport — knows SQL exists.
 - It is a port adapter. It contains no business rules that belong to
   `kolo-core`: hashes come from `kolo_core::hash`, ids and money from
   `kolo-core`, and the v3 preimage is never assembled here.
-- It is not a migration runner. `migrations/postgres/*.sql` live at the
-  workspace root and are applied externally; `connect` never runs DDL.
+- It is not a migration runner. `migrations/*.sql` are owned by this crate and
+  applied externally; `connect` never runs DDL.
 - It does not choose a tenant. `organisation_id` is a parameter supplied by the
   handler from the authenticated `Principal`, never read from a request body.
 - It is not a job queue and does not own background work. `kolo-jobs` owns one
@@ -27,13 +27,13 @@ above it — service or transport — knows SQL exists.
 
 ## Getting started
 
-Apply the workspace migrations first, in order. They are the C# EF Core DDL and
+Apply this crate's migrations first, in order. They are the C# EF Core DDL and
 the files carry their own transactions, so feed each file whole rather than
 wrapping it:
 
 ```bash
 # from the workspace root
-for f in migrations/postgres/000*.sql; do
+for f in crates/kolo-store-postgres/migrations/000*.sql; do
   psql "$KOLO_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
 done
 ```
@@ -92,9 +92,56 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`connect` validates the schema name, opens a pool of at most 5 connections, and
+`connect` validates the schema name, opens a pool of at most 20 connections, and
 pins `SET search_path TO <schema>, public` on every pooled connection. Values
 are always bound; only the validated schema identifier is interpolated into SQL.
+
+## Configuration
+
+Every knob is an environment variable read once in `src/env.rs`. Unknown or
+invalid values fail at boot, never on the first request.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `KOLO_DATABASE_URL` | required by the host | Postgres URL (or PgBouncer URL) |
+| `KOLO_SCHEMA` | `finance` | Schema pinned for the pool |
+| `KOLO_DB_MAX_CONNECTIONS` | `20` | Per-process pool ceiling |
+| `KOLO_DB_MIN_CONNECTIONS` | `0` | Connections kept warm |
+| `KOLO_DB_ACQUIRE_TIMEOUT_MS` | `5000` | Wait for a pooled connection |
+| `KOLO_DB_IDLE_TIMEOUT_MS` | `600000` | Close an idle connection |
+| `KOLO_DB_MAX_LIFETIME_MS` | `1800000` | Recycle a long-lived connection |
+| `KOLO_DB_STATEMENT_TIMEOUT_MS` | `5000` | Per-statement timeout |
+| `KOLO_DB_LOCK_TIMEOUT_MS` | `2000` | Lock-wait timeout |
+| `KOLO_DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | `10000` | Abort a stuck transaction |
+| `KOLO_DB_STATEMENT_CACHE_CAPACITY` | `100` | sqlx prepared-statement cache |
+| `KOLO_DB_PGBOUNCER` | `false` | Transaction-pooling mode |
+| `KOLO_RLS_ENABLED` | `false` | Deploy-time Row-Level Security |
+
+### PgBouncer (optional)
+
+Set `KOLO_DB_PGBOUNCER=true` when the process connects to PgBouncer in
+**transaction** pooling mode. The adapter then:
+
+- forces the prepared-statement cache to zero (transaction pooling cannot route
+  a named statement back to the same server connection);
+- skips the session-level `SET` block, which would leak into the next client;
+- keeps every table reference schema-qualified, so no `search_path` is needed.
+
+Timeouts move to the database role, because a session `SET` is not reliable
+through the pooler:
+
+```sql
+ALTER ROLE kolo_app SET statement_timeout = '5s';
+ALTER ROLE kolo_app SET lock_timeout = '2s';
+ALTER ROLE kolo_app SET idle_in_transaction_session_timeout = '10s';
+```
+
+RLS remains safe: the tenant is set with
+`set_config('kolo.organisation_id', $1, true)`, which is transaction-local.
+Never switch the pooler to session mode with RLS enabled.
+
+See [`docs/DATABASE.md`](../../docs/DATABASE.md) for sizing, the compose
+profile and when PgBouncer is the wrong choice.
 
 ## Architecture
 
@@ -192,7 +239,7 @@ does not verify or repair a snapshot.
 ```text
 crates/kolo-store-postgres/
 ├── Cargo.toml
-├── migrations/                     # empty; real migrations live at the workspace root
+├── migrations/                     # the finance schema DDL this adapter owns
 ├── src/
 │   ├── lib.rs                      # module declarations and PostgresStore/PostgresConfig/StoreMetrics re-exports
 │   ├── store.rs                    # PostgresStore, connect, account CRUD, RLS boot check, schema/id/codec helpers
@@ -312,7 +359,7 @@ repository ships no container or compose file, so provide the instance yourself:
 
 ```bash
 createdb kolo_test
-for f in migrations/postgres/000*.sql; do
+for f in crates/kolo-store-postgres/migrations/000*.sql; do
   psql 'postgres://postgres:pg@localhost:5432/kolo_test' \
     -v ON_ERROR_STOP=1 -f "$f"
 done
@@ -350,12 +397,12 @@ applies again.
 - [`kolo-core` ports](../kolo-core/src/ports/) — the traits implemented here.
 - [`kolo-core` read models](../kolo-core/src/reads/) — `BalanceQuery`,
   `JournalPageRequest`, `BalanceSnapshot`.
-- [Architecture rules A1–A18](../../docs/ARCHITECTURE.md)
+- [Architecture rules A1–A19](../../docs/ARCHITECTURE.md)
 - [Jobs, v2 and the snapshot design](../../docs/JOBS-AND-V2.md)
-- [Migrations](../../migrations/postgres/0001_init.sql) —
-  [append-only guards](../../migrations/postgres/0002_append_only_truncate_guards.sql),
-  [balance snapshots](../../migrations/postgres/0003_balance_snapshots.sql),
-  [read indexes](../../migrations/postgres/0004_read_indexes.sql)
+- [Migrations](migrations/0001_init.sql) —
+  [append-only guards](migrations/0002_append_only_truncate_guards.sql),
+  [balance snapshots](migrations/0003_balance_snapshots.sql),
+  [read indexes](migrations/0004_read_indexes.sql)
 - [`kolo-jobs`](../kolo-jobs/README.md) — the durable queue that calls the
   dispatcher, never this store.
 - Composition root: [`kolo-app`](../kolo-app/README.md) wires this store into

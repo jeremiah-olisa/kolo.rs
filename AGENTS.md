@@ -8,9 +8,9 @@ This workspace is a modular-monolith Rust port of Kolo.Ledger. It is governed by
 - `kolo-service` — one crate, modules inside: `src/modules/<module>/features/<action>/{command,handler,validator,mapper,mod}.rs`. One registry + `call(op, req)` dispatcher.
 - `kolo-store-postgres` — implements `KoloStore` port. Only crate allowed to use sqlx/Postgres types.
 - `kolo-server` — axum transport. Routes call dispatcher only; never touches store or hash logic.
-- `kolo-archtests` — source-level NetArchTest equivalent (A1–A18). Every rule has a negative meta-test.
+- `kolo-archtests` — source-level NetArchTest equivalent (A1–A19). Every rule has a negative meta-test.
 
-## Source layout (A14–A18)
+## Source layout (A14–A19)
 
 - One type per file; name the file snake_case after the type. `mod.rs`/`lib.rs`
   re-export only.
@@ -20,6 +20,9 @@ This workspace is a modular-monolith Rust port of Kolo.Ledger. It is governed by
   material goes in `keys.rs`.
 - Keep every function under 30 statements; name the private helpers after the
   step they perform.
+- Migrations live in the store crate that owns the schema
+  (`crates/kolo-store-postgres/migrations/`). A workspace-root `migrations/` or
+  a migration in any non-`kolo-store-*` crate fails A19.
 
 ## Non-negotiables (invariants, never feature flags)
 

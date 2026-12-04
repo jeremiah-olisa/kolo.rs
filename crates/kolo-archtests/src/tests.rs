@@ -50,10 +50,10 @@ fn assert_hits(label: &str, violations: &[String], needle: &str) {
 
 #[test]
 fn registry_contains_every_rule_once() {
-    assert_eq!(RULES.len(), 18, "A1..A18 must all be registered");
+    assert_eq!(RULES.len(), 19, "A1..A19 must all be registered");
     let ids: BTreeSet<&str> = RULES.iter().map(|rule| rule.id).collect();
     assert_eq!(ids.len(), RULES.len(), "duplicate rule id in RULES");
-    for number in 1..=18 {
+    for number in 1..=19 {
         let id = format!("A{number}");
         assert!(ids.contains(id.as_str()), "missing rule {id}");
     }
@@ -762,4 +762,71 @@ fn a18_accepts_a_short_function() {
         a18_granular_functions(&fixture.root).is_empty(),
         "a short function is compliant"
     );
+}
+
+// -- A19 ---------------------------------------------------------------
+
+#[test]
+fn a19_flags_root_migrations_directory() {
+    let fixture = Fixture::new("a19-root");
+    fixture.write("migrations/postgres/0001_init.sql", "select 1;\n");
+    fixture.write(
+        "crates/kolo-store-postgres/migrations/0001_init.sql",
+        "select 1;\n",
+    );
+    let violations = a19_migrations_locality(&fixture.root);
+    assert_hits(
+        "A19 root migrations",
+        &violations,
+        "must not live at the workspace root",
+    );
+}
+
+#[test]
+fn a19_flags_migrations_in_a_non_store_crate() {
+    let fixture = Fixture::new("a19-wrong-crate");
+    fixture.write(
+        "crates/kolo-store-postgres/migrations/0001_init.sql",
+        "select 1;\n",
+    );
+    fixture.write(
+        "crates/kolo-service/migrations/0001_init.sql",
+        "select 1;\n",
+    );
+    let violations = a19_migrations_locality(&fixture.root);
+    assert_hits("A19 wrong crate", &violations, "kolo-store-* crate");
+}
+
+#[test]
+fn a19_flags_bad_migration_name() {
+    let fixture = Fixture::new("a19-name");
+    fixture.write(
+        "crates/kolo-store-postgres/migrations/0001_init.sql",
+        "select 1;\n",
+    );
+    fixture.write(
+        "crates/kolo-store-postgres/migrations/fix.sql",
+        "select 1;\n",
+    );
+    let violations = a19_migrations_locality(&fixture.root);
+    assert_hits("A19 bad name", &violations, "NNNN_snake_case.sql");
+}
+
+#[test]
+fn a19_flags_missing_postgres_migrations() {
+    let fixture = Fixture::new("a19-missing");
+    let violations = a19_migrations_locality(&fixture.root);
+    assert_hits("A19 missing", &violations, "must ship its schema DDL");
+}
+
+#[test]
+fn a19_flags_sql_under_src() {
+    let fixture = Fixture::new("a19-src");
+    fixture.write(
+        "crates/kolo-store-postgres/migrations/0001_init.sql",
+        "select 1;\n",
+    );
+    fixture.write("crates/kolo-service/src/seed.sql", "select 1;\n");
+    let violations = a19_migrations_locality(&fixture.root);
+    assert_hits("A19 src sql", &violations, "do not belong under src/");
 }

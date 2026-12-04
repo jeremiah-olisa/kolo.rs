@@ -1,6 +1,7 @@
 //! The [`PostgresStore`] type, its connection lifecycle, the account CRUD
 //! port impl and the shared id/type codecs.
 
+use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -8,7 +9,7 @@ use async_trait::async_trait;
 use kolo_core::ports::KoloStore;
 use kolo_core::records::{Account, AccountType, NewAccount};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
-use sqlx::postgres::{PgConnection, PgPool, PgPoolOptions};
+use sqlx::postgres::{PgConnectOptions, PgConnection, PgPool, PgPoolOptions};
 use sqlx::{Connection, Executor};
 
 use crate::constants::{MAX_IDENTIFIER_LEN, RLS_FINANCE_TABLES};
@@ -50,32 +51,41 @@ impl PostgresStore {
             lock = config.lock_timeout_ms,
             idle = config.idle_in_transaction_timeout_ms,
         );
-        let options = PgPoolOptions::new()
+        let connect_options = PgConnectOptions::from_str(database_url)
+            .map_err(|error| KoloError::Config(format!("invalid database URL: {error}")))?
+            .statement_cache_capacity(config.effective_statement_cache_capacity());
+        let mut options = PgPoolOptions::new()
             .max_connections(config.max_connections)
+            .min_connections(config.min_connections)
             .acquire_timeout(Duration::from_millis(config.acquire_timeout_ms))
-            .after_connect(move |connection, _metadata| {
+            .idle_timeout(Duration::from_millis(config.idle_timeout_ms))
+            .max_lifetime(Duration::from_millis(config.max_lifetime_ms));
+
+        // PgBouncer transaction pooling cannot keep a named statement on the
+        // same server connection, and a session-level `SET` leaks into the next
+        // client. In that mode every statement is unnamed and every table is
+        // schema-qualified, so `search_path` is not needed either. Timeouts are
+        // set on the database role (see docs/DATABASE.md).
+        if !config.pgbouncer {
+            options = options.after_connect(move |connection, _metadata| {
                 let session_setup = session_setup.clone();
                 Box::pin(async move {
                     connection.execute(session_setup.as_str()).await?;
                     Ok(())
                 })
             });
+        }
 
         // Verify RLS mode on a standalone connection so a tight request-path
         // `acquire_timeout_ms` (e.g. 150ms in pool-exhaustion tests) never
         // breaks boot-time verification.
         verify_rls_mode(database_url, schema, config.rls_enabled).await?;
 
-        let pool = if config.acquire_timeout_ms < 1_000 {
-            options
-                .connect_lazy(database_url)
-                .map_err(|error| KoloError::Store(format!("postgres connection failed: {error}")))?
-        } else {
-            options
-                .connect(database_url)
-                .await
-                .map_err(|error| KoloError::Store(format!("postgres connection failed: {error}")))?
-        };
+        // The pool is lazy: `verify_rls_mode` has already opened and closed a
+        // standalone connection, so boot has proved the URL and schema. An
+        // eager pool connect here added a second connection and made boot
+        // sensitive to a short acquire timeout.
+        let pool = options.connect_lazy_with(connect_options);
 
         Ok(Self {
             pool,

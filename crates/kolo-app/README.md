@@ -21,7 +21,7 @@ second composition root; this is the only one for HTTP.
 - **Is not** allowed to contain routes or feature logic. It calls
   `router_with_auth` and nothing else in the request path.
 - **Is not** a migration runner. `PostgresStore::connect` does not apply
-  `migrations/postgres`; only the jobs table is bootstrapped, by
+  `crates/kolo-store-postgres/migrations`; only the jobs table is bootstrapped, by
   `PostgresJobQueue::connect`.
 - **Is not** permitted to write the ledger directly. Job handlers either call
   `Ledger::call` or perform the derived snapshot read-model work through the
@@ -38,7 +38,7 @@ export KOLO_SCHEMA='finance'
 export KOLO_BIND='127.0.0.1:8080'
 
 # Ledger tables: required once per database. Not run by the binary.
-for f in migrations/postgres/000*.sql; do
+for f in crates/kolo-store-postgres/migrations/000*.sql; do
   psql "$KOLO_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
 done
 
@@ -204,7 +204,7 @@ crates/kolo-app/
 4. **Warnings are startup output.** `feature_warnings` prints one line per
    disabled flag; the jobs worker prints `WARN` and continues when the queue is
    unreachable. Do not turn these into silent fallbacks.
-5. **Migrations are external.** Apply `migrations/postgres` before starting.
+5. **Migrations are external.** Apply `crates/kolo-store-postgres/migrations` before starting.
    The job queue creates `finance."KoloJobs"` idempotently, but the ledger
    tables are not created here.
 6. **The job table is always `finance`.** `kolo-jobs` hard-codes
@@ -258,6 +258,6 @@ never read a database.
 - [`kolo-core`](../kolo-core/README.md) — `LedgerConfig`, `Principal`, ports.
 - [`kolo-ffi`](../kolo-ffi/README.md) — the other composition root.
 - [`docs/JOBS-AND-V2.md`](../../docs/JOBS-AND-V2.md) — worker lifecycle, seeded schedules and handler table.
-- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layer diagram and A1–A18.
+- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layer diagram and A1–A19.
 - [`docs/SETUP_DECISIONS.md`](../../docs/SETUP_DECISIONS.md) — packaging and single-writer decisions.
 - [`../../README.md`](../../README.md) — workspace overview and build commands.

@@ -134,4 +134,9 @@ pub const RULES: &[Rule] = &[
         summary: "granular functions",
         run: a18_granular_functions,
     },
+    Rule {
+        id: "A19",
+        summary: "migrations locality",
+        run: a19_migrations_locality,
+    },
 ];

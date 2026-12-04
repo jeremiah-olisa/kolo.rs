@@ -1,0 +1,21 @@
+[package]
+name = "kolo-differential"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "kolo-differential"
+path = "src/main.rs"
+
+[dependencies]
+kolo-core = { path = "../kolo-core" }
+kolo-service = { path = "../kolo-service" }
+kolo-server = { path = "../kolo-server" }
+kolo-store-postgres = { path = "../kolo-store-postgres" }
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

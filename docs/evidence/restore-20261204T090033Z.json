@@ -1,0 +1,41 @@
+{
+  "evidence": "backup-restore",
+  "timestamp_utc": "20261204T090033Z",
+  "status": "PASS",
+  "source_url": "postgres://postgres:***@127.0.0.1:5439/kolo_test",
+  "source_db": "kolo_test",
+  "restore_db": "kolo_restore_test",
+  "dump_sha256": "fe9ee70e313c872fffad3bfe5b4baeaf67f72a24fcb7fe23af3682de7eb64abc",
+  "dump_bytes": 67367199,
+  "restore_finance_tables": 7,
+  "tables": [
+    {"table": "Accounts", "source_rows": 16938, "restore_rows": 16938, "match": true},
+    {"table": "Books", "source_rows": 6065, "restore_rows": 6065, "match": true},
+    {"table": "JournalEntries", "source_rows": 49169, "restore_rows": 49169, "match": true},
+    {"table": "JournalLines", "source_rows": 98382, "restore_rows": 98382, "match": true},
+    {"table": "AccountingPeriods", "source_rows": 5170, "restore_rows": 5170, "match": true},
+    {"table": "FinanceAuditEntries", "source_rows": 2653, "restore_rows": 2653, "match": true},
+    {"table": "BalanceSnapshots", "source_rows": 73, "restore_rows": 73, "match": true}
+  ],
+  "row_counts_match": true,
+  "integrity": {
+    "journal_chain_breaks": 0,
+    "journal_sequence_gaps": 0,
+    "journal_bad_hash_format": 0,
+    "unbalanced_entries": 0,
+    "orphan_lines": 0,
+    "audit_chain_breaks": 1,
+    "source_audit_chain_breaks": 1,
+    "audit_chain_matches_source": true,
+    "audit_bad_hash_format": 0,
+    "violations_total": 0
+  },
+  "timings_seconds": {
+    "dump": 3,
+    "restore": 56,
+    "verify": 4,
+    "total": 69
+  },
+  "verified_by": "SQL row-count parity + hash-chain/linkage checks (audit.verify_integrity semantics)",
+  "notes": "Source is read-only. Restore target is dropped and recreated on every run. audit.verify_integrity covers the journal chain and balance drift; the audit-table chain is compared source-vs-restore and any pre-existing break is reported, never repaired."
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "Plan": {
+      "Async Capable": false,
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Plan Rows": 1,
+      "Plan Width": 40,
+      "Plans": [
+        {
+          "Alias": "s",
+          "Async Capable": false,
+          "Index Cond": "((COALESCE(\"OrganisationId\", '00000000-0000-0000-0000-000000000000'::uuid) = '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid) AND (\"BookId\" = '01a2424f-9845-7419-b833-f4bda9d56d52'::uuid) AND (\"AccountId\" = '01a2424f-9845-7419-b833-f4bedc3b00cc'::uuid) AND (\"ThroughSequenceNumber\" <= 300))",
+          "Index Name": "UX_BalanceSnapshots_Prefix",
+          "Node Type": "Index Scan",
+          "Parallel Aware": false,
+          "Parent Relationship": "Outer",
+          "Plan Rows": 350,
+          "Plan Width": 40,
+          "Relation Name": "BalanceSnapshots",
+          "Scan Direction": "Backward",
+          "Startup Cost": 0.28,
+          "Total Cost": 111.72
+        }
+      ],
+      "Startup Cost": 0.28,
+      "Total Cost": 0.6
+    }
+  }
+]

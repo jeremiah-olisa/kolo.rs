@@ -8,6 +8,19 @@
 /// starving callers while still bounded.
 pub(crate) const DEFAULT_MAX_CONNECTIONS: u32 = 20;
 
+/// Default number of connections kept warm. Zero connects lazily.
+pub(crate) const DEFAULT_MIN_CONNECTIONS: u32 = 0;
+
+/// Default idle timeout before a pooled connection is closed.
+pub(crate) const DEFAULT_IDLE_TIMEOUT_MS: u64 = 600_000;
+
+/// Default maximum lifetime of a pooled connection.
+pub(crate) const DEFAULT_MAX_LIFETIME_MS: u64 = 1_800_000;
+
+/// Default sqlx prepared-statement cache size. Must be zero behind a
+/// transaction-pooling PgBouncer.
+pub(crate) const DEFAULT_STATEMENT_CACHE_CAPACITY: usize = 100;
+
 /// Default per-statement timeout in milliseconds (`57014`).
 pub(crate) const DEFAULT_STATEMENT_TIMEOUT_MS: u64 = 5_000;
 
@@ -37,6 +50,21 @@ pub(crate) const DEFAULT_RETRY_DEADLINE_MILLIS: u64 = 15_000;
 
 /// Environment variable overriding [`DEFAULT_MAX_CONNECTIONS`].
 pub(crate) const KOLO_DB_MAX_CONNECTIONS: &str = "KOLO_DB_MAX_CONNECTIONS";
+
+/// Environment variable overriding [`DEFAULT_MIN_CONNECTIONS`].
+pub(crate) const KOLO_DB_MIN_CONNECTIONS: &str = "KOLO_DB_MIN_CONNECTIONS";
+
+/// Environment variable overriding [`DEFAULT_IDLE_TIMEOUT_MS`].
+pub(crate) const KOLO_DB_IDLE_TIMEOUT_MS: &str = "KOLO_DB_IDLE_TIMEOUT_MS";
+
+/// Environment variable overriding [`DEFAULT_MAX_LIFETIME_MS`].
+pub(crate) const KOLO_DB_MAX_LIFETIME_MS: &str = "KOLO_DB_MAX_LIFETIME_MS";
+
+/// Environment variable overriding [`DEFAULT_STATEMENT_CACHE_CAPACITY`].
+pub(crate) const KOLO_DB_STATEMENT_CACHE_CAPACITY: &str = "KOLO_DB_STATEMENT_CACHE_CAPACITY";
+
+/// Environment variable selecting transaction-pooling PgBouncer mode.
+pub(crate) const KOLO_DB_PGBOUNCER: &str = "KOLO_DB_PGBOUNCER";
 
 /// Environment variable overriding [`DEFAULT_STATEMENT_TIMEOUT_MS`].
 pub(crate) const KOLO_DB_STATEMENT_TIMEOUT_MS: &str = "KOLO_DB_STATEMENT_TIMEOUT_MS";

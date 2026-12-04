@@ -216,7 +216,7 @@ The C# `DllImport` suite lives outside this workspace (`kolo.net/tests/`). Per
 [`docs/COMPATIBILITY-GATE.md`](../../docs/COMPATIBILITY-GATE.md), the C# gate
 receives `KOLO_FFI_DATABASE_URL` and `KOLO_LEGACY_HMAC_KEY`; those variables
 belong to that harness, not to this crate. A real integration test needs a
-Postgres database with `migrations/postgres` applied, because `kolo_init` does
+Postgres database with `crates/kolo-store-postgres/migrations` applied, because `kolo_init` does
 not migrate.
 
 ## Related crates and docs
@@ -226,7 +226,7 @@ not migrate.
 - [`kolo-store-postgres`](../kolo-store-postgres/README.md) — the provider initialized here.
 - [`kolo-core`](../kolo-core/README.md) — `Principal`, `ActionContext`, `KoloError`.
 - [`kolo-app`](../kolo-app/README.md) — the HTTP composition root this mirrors.
-- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layer diagram and A1–A18.
+- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layer diagram and A1–A19.
 - [`docs/JOBS-AND-V2.md`](../../docs/JOBS-AND-V2.md) — trusted tenant resolution through the C ABI.
 - [`docs/COMPATIBILITY-GATE.md`](../../docs/COMPATIBILITY-GATE.md) — C# interop gate commands.
 - [`../../README.md`](../../README.md) — workspace overview.

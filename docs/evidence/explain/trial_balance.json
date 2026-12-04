@@ -1,0 +1,155 @@
+[
+  {
+    "Plan": {
+      "Async Capable": false,
+      "Node Type": "Sort",
+      "Parallel Aware": false,
+      "Plan Rows": 109,
+      "Plan Width": 118,
+      "Plans": [
+        {
+          "Alias": "a",
+          "Async Capable": false,
+          "Filter": "((NOT (\"OrganisationId\" IS DISTINCT FROM '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid)) OR \"IsSystem\")",
+          "Node Type": "Seq Scan",
+          "Parallel Aware": false,
+          "Parent Relationship": "Outer",
+          "Plan Rows": 109,
+          "Plan Width": 118,
+          "Plans": [
+            {
+              "Async Capable": false,
+              "Node Type": "Aggregate",
+              "Parallel Aware": false,
+              "Parent Relationship": "SubPlan",
+              "Partial Mode": "Simple",
+              "Plan Rows": 1,
+              "Plan Width": 32,
+              "Plans": [
+                {
+                  "Async Capable": false,
+                  "Inner Unique": false,
+                  "Join Type": "Inner",
+                  "Node Type": "Nested Loop",
+                  "Parallel Aware": false,
+                  "Parent Relationship": "Outer",
+                  "Plan Rows": 1,
+                  "Plan Width": 5,
+                  "Plans": [
+                    {
+                      "Alias": "e",
+                      "Async Capable": false,
+                      "Filter": "((NOT (\"OrganisationId\" IS DISTINCT FROM '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid)) AND (\"EntryDate\" >= '2026-06-01 00:00:00+00'::timestamp with time zone) AND (\"EntryDate\" < '2026-07-01 00:00:00+00'::timestamp with time zone))",
+                      "Index Cond": "(\"BookId\" = '01a2424f-9845-7419-b833-f4bda9d56d52'::uuid)",
+                      "Index Name": "IX_JournalEntries_BookId",
+                      "Node Type": "Index Scan",
+                      "Parallel Aware": false,
+                      "Parent Relationship": "Outer",
+                      "Plan Rows": 1,
+                      "Plan Width": 16,
+                      "Relation Name": "JournalEntries",
+                      "Scan Direction": "Forward",
+                      "Startup Cost": 0.29,
+                      "Total Cost": 80.46
+                    },
+                    {
+                      "Alias": "l",
+                      "Async Capable": false,
+                      "Filter": "((\"EntryType\")::text = 'Debit'::text)",
+                      "Index Cond": "((\"JournalEntryId\" = e.\"Id\") AND (\"AccountId\" = a.\"Id\"))",
+                      "Index Name": "IX_JournalLines_JournalEntryId_AccountId",
+                      "Node Type": "Index Scan",
+                      "Parallel Aware": false,
+                      "Parent Relationship": "Inner",
+                      "Plan Rows": 1,
+                      "Plan Width": 21,
+                      "Relation Name": "JournalLines",
+                      "Scan Direction": "Forward",
+                      "Startup Cost": 0.42,
+                      "Total Cost": 8.44
+                    }
+                  ],
+                  "Startup Cost": 0.71,
+                  "Total Cost": 88.91
+                }
+              ],
+              "Startup Cost": 88.92,
+              "Strategy": "Plain",
+              "Subplan Name": "SubPlan 1",
+              "Total Cost": 88.93
+            },
+            {
+              "Async Capable": false,
+              "Node Type": "Aggregate",
+              "Parallel Aware": false,
+              "Parent Relationship": "SubPlan",
+              "Partial Mode": "Simple",
+              "Plan Rows": 1,
+              "Plan Width": 32,
+              "Plans": [
+                {
+                  "Async Capable": false,
+                  "Inner Unique": false,
+                  "Join Type": "Inner",
+                  "Node Type": "Nested Loop",
+                  "Parallel Aware": false,
+                  "Parent Relationship": "Outer",
+                  "Plan Rows": 1,
+                  "Plan Width": 5,
+                  "Plans": [
+                    {
+                      "Alias": "e_1",
+                      "Async Capable": false,
+                      "Filter": "((NOT (\"OrganisationId\" IS DISTINCT FROM '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid)) AND (\"EntryDate\" >= '2026-06-01 00:00:00+00'::timestamp with time zone) AND (\"EntryDate\" < '2026-07-01 00:00:00+00'::timestamp with time zone))",
+                      "Index Cond": "(\"BookId\" = '01a2424f-9845-7419-b833-f4bda9d56d52'::uuid)",
+                      "Index Name": "IX_JournalEntries_BookId",
+                      "Node Type": "Index Scan",
+                      "Parallel Aware": false,
+                      "Parent Relationship": "Outer",
+                      "Plan Rows": 1,
+                      "Plan Width": 16,
+                      "Relation Name": "JournalEntries",
+                      "Scan Direction": "Forward",
+                      "Startup Cost": 0.29,
+                      "Total Cost": 80.46
+                    },
+                    {
+                      "Alias": "l_1",
+                      "Async Capable": false,
+                      "Filter": "((\"EntryType\")::text = 'Credit'::text)",
+                      "Index Cond": "((\"JournalEntryId\" = e_1.\"Id\") AND (\"AccountId\" = a.\"Id\"))",
+                      "Index Name": "IX_JournalLines_JournalEntryId_AccountId",
+                      "Node Type": "Index Scan",
+                      "Parallel Aware": false,
+                      "Parent Relationship": "Inner",
+                      "Plan Rows": 1,
+                      "Plan Width": 21,
+                      "Relation Name": "JournalLines",
+                      "Scan Direction": "Forward",
+                      "Startup Cost": 0.42,
+                      "Total Cost": 8.44
+                    }
+                  ],
+                  "Startup Cost": 0.71,
+                  "Total Cost": 88.91
+                }
+              ],
+              "Startup Cost": 88.92,
+              "Strategy": "Plain",
+              "Subplan Name": "SubPlan 2",
+              "Total Cost": 88.93
+            }
+          ],
+          "Relation Name": "Accounts",
+          "Startup Cost": 0.0,
+          "Total Cost": 19922.85
+        }
+      ],
+      "Sort Key": [
+        "a.\"Code\""
+      ],
+      "Startup Cost": 19926.54,
+      "Total Cost": 19926.81
+    }
+  }
+]

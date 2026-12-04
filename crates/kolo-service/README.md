@@ -541,7 +541,7 @@ that variable is set.
 - [`kolo-app`](../kolo-app/README.md) — composition root that wires the store,
   server, jobs and startup configuration.
 - [`kolo-ffi`](../kolo-ffi/README.md) — C ABI shim over the same dispatcher.
-- [`kolo-archtests`](../kolo-archtests/README.md) — A1–A18/P1 enforcement.
+- [`kolo-archtests`](../kolo-archtests/README.md) — A1–A19/P1 enforcement.
 - [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layer diagram, action
   shape and architecture rules.
 - [`docs/FEATURE_MAP.md`](../../docs/FEATURE_MAP.md) — every C# feature mapped

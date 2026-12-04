@@ -18,7 +18,7 @@ only consumer: it opens a `PostgresJobQueue`, registers handlers and spawns
 - It is not a scheduler. `recurring_jobs()` returns seed definitions for an
   external cron driver; `run_worker` only claims rows that already exist.
 - It creates its own table with idempotent DDL (`ensure_schema`). There is no
-  migration for `KoloJobs` under `migrations/postgres/`.
+  migration for `KoloJobs` under `crates/kolo-store-postgres/migrations/`.
 - Known limitation: the table name and schema are hardcoded to
   `finance."KoloJobs"`. Unlike `PostgresStore`, the queue takes no schema
   argument and ignores `KOLO_SCHEMA`.
@@ -335,7 +335,7 @@ true).
 
 - [Jobs and the v2 facade](../../docs/JOBS-AND-V2.md) — lifecycle, seeded
   schedules, worker wiring, failure semantics.
-- [Architecture](../../docs/ARCHITECTURE.md) — one ledger writer, A1–A18.
+- [Architecture](../../docs/ARCHITECTURE.md) — one ledger writer, A1–A19.
 - [`kolo-core` ports](../kolo-core/src/ports/) — the domain boundary handlers
   ultimately call through the dispatcher.
 - [`kolo-store-postgres`](../kolo-store-postgres/README.md) — the ledger

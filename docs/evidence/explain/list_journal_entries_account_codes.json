@@ -1,0 +1,89 @@
+[
+  {
+    "Plan": {
+      "Async Capable": false,
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Plan Rows": 51,
+      "Plan Width": 460,
+      "Plans": [
+        {
+          "Async Capable": false,
+          "Inner Unique": false,
+          "Join Type": "Semi",
+          "Node Type": "Nested Loop",
+          "Parallel Aware": false,
+          "Parent Relationship": "Outer",
+          "Plan Rows": 177,
+          "Plan Width": 460,
+          "Plans": [
+            {
+              "Alias": "e",
+              "Async Capable": false,
+              "Index Cond": "(\"OrganisationId\" = '01a2424f-9844-769d-97bd-2fda80470ee5'::uuid)",
+              "Index Name": "IX_JournalEntries_OrganisationId_SequenceNumber",
+              "Node Type": "Index Scan",
+              "Parallel Aware": false,
+              "Parent Relationship": "Outer",
+              "Plan Rows": 297,
+              "Plan Width": 383,
+              "Relation Name": "JournalEntries",
+              "Scan Direction": "Backward",
+              "Startup Cost": 0.41,
+              "Total Cost": 597.59
+            },
+            {
+              "Async Capable": false,
+              "Inner Unique": true,
+              "Join Type": "Inner",
+              "Node Type": "Nested Loop",
+              "Parallel Aware": false,
+              "Parent Relationship": "Inner",
+              "Plan Rows": 1,
+              "Plan Width": 16,
+              "Plans": [
+                {
+                  "Alias": "fl",
+                  "Async Capable": false,
+                  "Index Cond": "(\"JournalEntryId\" = e.\"Id\")",
+                  "Index Name": "IX_JournalLines_JournalEntryId_AccountId",
+                  "Node Type": "Index Only Scan",
+                  "Parallel Aware": false,
+                  "Parent Relationship": "Outer",
+                  "Plan Rows": 2,
+                  "Plan Width": 32,
+                  "Relation Name": "JournalLines",
+                  "Scan Direction": "Forward",
+                  "Startup Cost": 0.42,
+                  "Total Cost": 5.48
+                },
+                {
+                  "Alias": "fa",
+                  "Async Capable": false,
+                  "Filter": "((\"Code\")::text = ANY ('{1000}'::text[]))",
+                  "Index Cond": "(\"Id\" = fl.\"AccountId\")",
+                  "Index Name": "PK_Accounts",
+                  "Node Type": "Index Scan",
+                  "Parallel Aware": false,
+                  "Parent Relationship": "Inner",
+                  "Plan Rows": 1,
+                  "Plan Width": 16,
+                  "Relation Name": "Accounts",
+                  "Scan Direction": "Forward",
+                  "Startup Cost": 0.29,
+                  "Total Cost": 0.32
+                }
+              ],
+              "Startup Cost": 0.7,
+              "Total Cost": 6.13
+            }
+          ],
+          "Startup Cost": 1.12,
+          "Total Cost": 2428.17
+        }
+      ],
+      "Startup Cost": 1.12,
+      "Total Cost": 700.44
+    }
+  }
+]

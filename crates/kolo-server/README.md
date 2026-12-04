@@ -37,7 +37,7 @@ export KOLO_SCHEMA='finance'
 export KOLO_BIND='127.0.0.1:8080'
 
 # Ledger tables are not created by the server; apply them separately, in order.
-for f in migrations/postgres/000*.sql; do
+for f in crates/kolo-store-postgres/migrations/000*.sql; do
   psql "$KOLO_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
 done
 
@@ -262,7 +262,7 @@ is set; the bind address remains whatever `KOLO_BIND` says. See
 - [`kolo-core`](../kolo-core/README.md) — `Principal`, `ActionContext`, ports, `KoloError`.
 - [`kolo-app`](../kolo-app/README.md) — the binary that wires and serves this router.
 - [`kolo-ffi`](../kolo-ffi/README.md) — reuses `AuthConfig` for `kolo_call_as`.
-- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — rules A1–A18 and the layer diagram.
+- [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — rules A1–A19 and the layer diagram.
 - [`docs/JOBS-AND-V2.md`](../../docs/JOBS-AND-V2.md) — trusted tenant resolution and transport proof.
 - [`docs/FEATURE_MAP.md`](../../docs/FEATURE_MAP.md) — the operation names accepted by `/ops`.
 - [`../../README.md`](../../README.md) — workspace overview.

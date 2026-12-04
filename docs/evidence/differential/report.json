@@ -1,0 +1,71 @@
+{
+  "audit": {
+    "left": {
+      "entriesChecked": 163,
+      "failures": 0,
+      "linesChecked": 326,
+      "ok": true
+    },
+    "right": {
+      "entriesChecked": 163,
+      "failures": 0,
+      "linesChecked": 326,
+      "ok": true
+    }
+  },
+  "generatedAt": "2026-12-04T18:53:24.0960030Z",
+  "notes": [
+    "Ids, CreatedAt, UpdatedAt, EntryHash, PreviousHash and report generatedAt are not compared.",
+    "Journal reversal entryDate is a wall-clock timestamp on both sides; it is replaced by the sentinel REVERSAL_TIMESTAMP.",
+    "Period end is compared as the calendar last day: C# stores the final microsecond, Rust stores the exclusive next-month boundary. Both describe the same month window.",
+    "FinanceAuditEntries is not compared row-by-row; audit integrity is proven by running the real audit.verify_integrity action on both databases.",
+    "Both harness drivers use a no-op access logger for this run, so FinanceAuditEntries counts are informational and expected to be zero on both sides."
+  ],
+  "ops": 200,
+  "result": "PASS",
+  "seed": 42,
+  "tables": {
+    "Accounts": {
+      "firstDivergence": null,
+      "leftRows": 8,
+      "match": true,
+      "rightRows": 8
+    },
+    "Books": {
+      "firstDivergence": null,
+      "leftRows": 2,
+      "match": true,
+      "rightRows": 2
+    },
+    "FinanceAuditEntries": {
+      "compared": false,
+      "leftRows": 0,
+      "note": "Excluded from equality: both harness drivers use a no-op access logger and audit row coverage legitimately differs. Counts are informational only.",
+      "rightRows": 0
+    },
+    "JournalEntries": {
+      "firstDivergence": null,
+      "leftRows": 163,
+      "match": true,
+      "rightRows": 163
+    },
+    "JournalLines": {
+      "firstDivergence": null,
+      "leftRows": 326,
+      "match": true,
+      "rightRows": 326
+    },
+    "Periods": {
+      "firstDivergence": null,
+      "leftRows": 12,
+      "match": true,
+      "rightRows": 12
+    }
+  },
+  "tenant": "22222222-2222-4222-8222-222222222222",
+  "timings": {
+    "compareMs": 10960,
+    "csharpMs": 64198,
+    "rustMs": 39885
+  }
+}

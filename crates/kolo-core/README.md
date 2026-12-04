@@ -368,7 +368,7 @@ database, network or environment is needed.
   storage/read ports with Postgres.
 - [`kolo-conformance`](../kolo-conformance/README.md) — replays the C# oracle
   corpus against `kolo_core::hash`.
-- [`kolo-archtests`](../kolo-archtests/README.md) — source-level A1–A18/P1
+- [`kolo-archtests`](../kolo-archtests/README.md) — source-level A1–A19/P1
   enforcement.
 - [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) — layers, action shape
   and the architecture rules.

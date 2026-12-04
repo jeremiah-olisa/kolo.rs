@@ -1,0 +1,64 @@
+{
+  "evidence": "backup-restore",
+  "timestamp_utc": "20261204T090642Z",
+  "status": "FAIL",
+  "source_url": "postgres://postgres:***@127.0.0.1:5439/kolo_test",
+  "source_db": "kolo_test",
+  "restore_db": "kolo_restore_test",
+  "dump_sha256": "26490ac4ebb43edacfbbcfef4db48bf2636c258e083468497612f832cac5fb1a",
+  "dump_bytes": 67367199,
+  "source_dump_sha256": "6ad4d4e3840d623d53e9e135373b34bb252f1e544a11f4929451a6b86bf03211",
+  "restore_dump_sha256": "162f58f9a0d2c868df15a6e1fe9842c502797a673b0e113441d5976f44b12635",
+  "dump_sha256_match": false,
+  "restore_finance_tables": 7,
+  "tables": [
+    {"table": "Accounts", "source_rows": 16938, "restore_rows": 16938, "match": true},
+    {"table": "Books", "source_rows": 6065, "restore_rows": 6065, "match": true},
+    {"table": "JournalEntries", "source_rows": 49169, "restore_rows": 49169, "match": true},
+    {"table": "JournalLines", "source_rows": 98382, "restore_rows": 98382, "match": true},
+    {"table": "AccountingPeriods", "source_rows": 5170, "restore_rows": 5170, "match": true},
+    {"table": "FinanceAuditEntries", "source_rows": 2653, "restore_rows": 2653, "match": true},
+    {"table": "BalanceSnapshots", "source_rows": 73, "restore_rows": 73, "match": true}
+  ],
+  "row_counts_match": true,
+  "integrity": {
+    "journal_chain_breaks": 0,
+    "journal_sequence_gaps": 0,
+    "journal_bad_hash_format": 0,
+    "unbalanced_entries": 0,
+    "orphan_lines": 0,
+    "audit_chain_breaks": 1,
+    "audit_bad_hash_format": 0,
+    "violations_total": 1,
+    "matches_source": true,
+    "source": {
+      "journal_chain_breaks": 0,
+      "journal_sequence_gaps": 0,
+      "journal_bad_hash_format": 0,
+      "unbalanced_entries": 0,
+      "orphan_lines": 0,
+      "audit_chain_breaks": 1,
+      "audit_bad_hash_format": 0,
+      "violations_total": 1
+    },
+    "restore": {
+      "journal_chain_breaks": 0,
+      "journal_sequence_gaps": 0,
+      "journal_bad_hash_format": 0,
+      "unbalanced_entries": 0,
+      "orphan_lines": 0,
+      "audit_chain_breaks": 1,
+      "audit_bad_hash_format": 0,
+      "violations_total": 1
+    }
+  },
+  "timings_seconds": {
+    "dump": 17,
+    "restore": 61,
+    "verify": 10,
+    "total": 112
+  },
+  "verified_by": "row-count parity + normalised dump SHA-256 round-trip + source-vs-restore integrity metrics (audit.verify_integrity semantics)",
+  "notes": "Source is read-only. Restore target is dropped and recreated on every run. audit.verify_integrity covers the journal chain and balance drift; the audit-table chain is compared source-vs-restore and a pre-existing break is reported, never repaired.",
+  "failure": "dump round-trip mismatch: source=6ad4d4e3840d623d53e9e135373b34bb252f1e544a11f4929451a6b86bf03211 restore=162f58f9a0d2c868df15a6e1fe9842c502797a673b0e113441d5976f44b12635"
+}

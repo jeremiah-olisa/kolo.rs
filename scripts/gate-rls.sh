@@ -56,7 +56,7 @@ if [ "$(psql_scalar "$KOLO_TEST_ADMIN_URL" "SELECT 1 FROM pg_database WHERE datn
 fi
 if [ "$(psql_scalar "$KOLO_RLS_DATABASE_URL" "SELECT 1 FROM pg_tables WHERE schemaname='finance' LIMIT 1")" != "1" ]; then
   for migration in 0001_init 0002_append_only_truncate_guards 0003_balance_snapshots 0004_read_indexes; do
-    run_psql_file "$KOLO_RLS_DATABASE_URL" "migrations/postgres/${migration}.sql" 1
+    run_psql_file "$KOLO_RLS_DATABASE_URL" "crates/kolo-store-postgres/migrations/${migration}.sql" 1
   done
 fi
 
@@ -79,7 +79,7 @@ SQL
 run_psql_file "$APP_URL" "crates/kolo-store-postgres/tests/sql/append_only.sql" 0
 
 echo "=== [3/6] Applying 0005_rls_enable.sql ==="
-run_psql_file "$KOLO_RLS_DATABASE_URL" "migrations/postgres/0005_rls_enable.sql" 1
+run_psql_file "$KOLO_RLS_DATABASE_URL" "crates/kolo-store-postgres/migrations/0005_rls_enable.sql" 1
 
 echo "=== [4/6] Running rls_postgres (--ignored) ==="
 KOLO_RLS_ENABLED=true \
@@ -87,9 +87,9 @@ KOLO_RLS_DATABASE_URL="$KOLO_RLS_DATABASE_URL" \
   cargo test -p kolo-store-postgres --test rls_postgres -- --ignored --test-threads=1 --nocapture
 
 echo "=== [5/6] Rolling back with 0005_rls_disable.sql ==="
-run_psql_file "$KOLO_RLS_DATABASE_URL" "migrations/postgres/0005_rls_disable.sql" 1
+run_psql_file "$KOLO_RLS_DATABASE_URL" "crates/kolo-store-postgres/migrations/0005_rls_disable.sql" 1
 
 echo "=== [6/6] Re-enabling with 0005_rls_enable.sql ==="
-run_psql_file "$KOLO_RLS_DATABASE_URL" "migrations/postgres/0005_rls_enable.sql" 1
+run_psql_file "$KOLO_RLS_DATABASE_URL" "crates/kolo-store-postgres/migrations/0005_rls_enable.sql" 1
 
 echo "=== gate-rls passed ==="

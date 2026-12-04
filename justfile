@@ -22,4 +22,23 @@ gate-rls:
 gate-perf:
     KOLO_STRICT_PERF=1 cargo test -p kolo-store-postgres --test perf_envelope -- --test-threads=1 --nocapture
 
-gate-all: check gate-rls gate-perf
+gate-openapi:
+    ./scripts/check-openapi.sh
+
+gate-docker:
+    ./scripts/gate-docker.sh
+
+gate-diff:
+    ./scripts/gate-diff.sh
+
+gate-explain:
+    cargo test -p kolo-store-postgres --test explain_plans -- --nocapture
+
+gate-restore:
+    ./scripts/backup-restore.sh
+
+gate-rollback:
+    ./scripts/rollback-rehearsal.sh
+
+# Every gate. Requires Docker, Node, .NET 10 and a local Postgres for diff/explain.
+gate-all: check arch gate-openapi gate-rls gate-explain gate-diff gate-docker gate-perf

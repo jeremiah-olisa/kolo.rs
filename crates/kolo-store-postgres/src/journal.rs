@@ -299,8 +299,8 @@ impl PostgresStore {
     ) -> Result<HashMap<LedgerId, AccountState>, KoloError> {
         let sql = format!(
             "SELECT a.\"Id\"::text, a.\"Type\", \
-                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
-                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::text, \
+                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::numeric(20,8)::text, \
+                    COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::numeric(20,8)::text, \
                     a.\"AllowNegativeBalance\", a.\"AllowContraNormalPosting\", a.\"MinimumBalance\"::text, \
                     a.\"Code\", a.\"IsSystem\" \
              FROM {schema}.\"Accounts\" a \
