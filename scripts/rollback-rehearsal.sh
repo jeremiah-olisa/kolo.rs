@@ -70,6 +70,7 @@ ROWS_MATCHED=0
 INTEGRITY_VIOLATIONS=-1
 AUDIT_CHAIN_MATCHES="false"
 BASELINE_AUDIT_CHAIN_BREAKS=0
+BASELINE_JOURNAL_CHAIN_BREAKS=0
 TABLES_JSON=""
 
 json_escape() {
@@ -225,6 +226,8 @@ write_evidence() {
   "row_counts_match": ${COUNTS_MATCH},
   "integrity": {
     "journal_chain_breaks": ${JOURNAL_CHAIN_BREAKS:-0},
+    "baseline_journal_chain_breaks": ${BASELINE_JOURNAL_CHAIN_BREAKS:-0},
+    "journal_chain_matches_baseline": ${JOURNAL_CHAIN_MATCHES},
     "journal_sequence_gaps": ${JOURNAL_SEQUENCE_GAPS:-0},
     "journal_bad_hash_format": ${JOURNAL_BAD_HASH:-0},
     "unbalanced_entries": ${UNBALANCED_ENTRIES:-0},
@@ -328,6 +331,21 @@ BASELINE_AUDIT_CHAIN_BREAKS="$(sql_check "$REHEARSAL_URL" "
     FROM finance.\"FinanceAuditEntries\"
   ) t
   WHERE \"PreviousAuditEntryHash\" <> COALESCE(expected, 'GENESIS');
+")"
+
+# A pre-existing journal-chain break (for example a deliberately corrupted
+# test fixture) must be reproduced by the restore, never silently repaired.
+BASELINE_JOURNAL_CHAIN_BREAKS="$(sql_check "$REHEARSAL_URL" "
+  SELECT count(*) FROM (
+    SELECT \"OrganisationId\",
+           \"SequenceNumber\",
+           \"PreviousHash\",
+           lag(\"Hash\") OVER (
+             PARTITION BY \"OrganisationId\" ORDER BY \"SequenceNumber\"
+           ) AS expected
+    FROM finance.\"JournalEntries\"
+  ) t
+  WHERE \"PreviousHash\" <> COALESCE(expected, 'GENESIS');
 ")"
 
 # Baseline captured at dump time.
@@ -481,7 +499,14 @@ if [ "$AUDIT_CHAIN_BREAKS" = "$BASELINE_AUDIT_CHAIN_BREAKS" ]; then
   AUDIT_CHAIN_MATCHES="true"
 fi
 
-INTEGRITY_VIOLATIONS=$(( JOURNAL_CHAIN_BREAKS + JOURNAL_SEQUENCE_GAPS + JOURNAL_BAD_HASH
+JOURNAL_CHAIN_MATCHES="false"
+if [ "$JOURNAL_CHAIN_BREAKS" = "$BASELINE_JOURNAL_CHAIN_BREAKS" ]; then
+  JOURNAL_CHAIN_MATCHES="true"
+fi
+
+# Chain breaks are baseline-comparable; the remaining five are hard failures
+# that must never appear in a restore.
+INTEGRITY_VIOLATIONS=$(( JOURNAL_SEQUENCE_GAPS + JOURNAL_BAD_HASH
   + UNBALANCED_ENTRIES + ORPHAN_LINES + AUDIT_BAD_HASH ))
 VERIFY_SECONDS=$(( $(date +%s) - phase_start ))
 
@@ -489,11 +514,16 @@ printf '        journal_chain_breaks=%s journal_sequence_gaps=%s journal_bad_has
   "$JOURNAL_CHAIN_BREAKS" "$JOURNAL_SEQUENCE_GAPS" "$JOURNAL_BAD_HASH"
 printf '        unbalanced_entries=%s orphan_lines=%s audit_bad_hash=%s\n' \
   "$UNBALANCED_ENTRIES" "$ORPHAN_LINES" "$AUDIT_BAD_HASH"
+printf '        journal_chain_breaks=%s (baseline=%s, match=%s)\n' \
+  "$JOURNAL_CHAIN_BREAKS" "$BASELINE_JOURNAL_CHAIN_BREAKS" "$JOURNAL_CHAIN_MATCHES"
 printf '        audit_chain_breaks=%s (baseline=%s, match=%s)\n' \
   "$AUDIT_CHAIN_BREAKS" "$BASELINE_AUDIT_CHAIN_BREAKS" "$AUDIT_CHAIN_MATCHES"
 
 if [ "$COUNTS_MATCH" != "true" ]; then
   fail "restored row counts do not match the pre-cutover baseline"
+fi
+if [ "$JOURNAL_CHAIN_MATCHES" != "true" ]; then
+  fail "journal chain after restore differs from the baseline (restore=${JOURNAL_CHAIN_BREAKS}, baseline=${BASELINE_JOURNAL_CHAIN_BREAKS})"
 fi
 if [ "$INTEGRITY_VIOLATIONS" != "0" ]; then
   fail "integrity violations after restore: ${INTEGRITY_VIOLATIONS}"
@@ -512,5 +542,5 @@ write_evidence "PASS" ""
 
 echo
 echo "timings: dump=${DUMP_SECONDS}s write=${WRITE_SECONDS}s restore=${RESTORE_SECONDS}s verify=${VERIFY_SECONDS}s elapsed=${FLOW_ELAPSED}s"
-echo "PASS rollback-rehearsal: sentinel written then removed, ${ROWS_MATCHED}/${#TABLES[@]} row counts match, integrity violations=0, elapsed=${FLOW_ELAPSED}s (budget ${BUDGET}s)"
+echo "PASS rollback-rehearsal: sentinel written then removed, ${ROWS_MATCHED}/${#TABLES[@]} row counts match, journal chain ${JOURNAL_CHAIN_BREAKS}=${BASELINE_JOURNAL_CHAIN_BREAKS} (match=${JOURNAL_CHAIN_MATCHES}), integrity violations=0, elapsed=${FLOW_ELAPSED}s (budget ${BUDGET}s)"
 echo "evidence: ${EVIDENCE_FILE}"

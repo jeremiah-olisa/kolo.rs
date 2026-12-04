@@ -101,11 +101,13 @@ Fields:
 
 | Field | Meaning |
 |---|---|
-| `status` | `PASS` only when the sentinel is removed, all counts match the baseline, integrity is zero, and elapsed ≤ 900 s. |
+| `status` | `PASS` only when the sentinel is removed, all counts match the baseline, no **new** integrity violations exist, the journal and audit chains match the baseline, and elapsed ≤ 900 s. |
 | `sentinel.present_after_write` | `1` — the write persisted. |
 | `sentinel.present_after_restore` | `0` — the restore rewound it. |
 | `tables[]` | `baseline_rows`, `restored_rows`, `match`. |
-| `integrity.violations_total` | Hard failures. Must be `0`. |
+| `integrity.violations_total` | Hard failures (gaps, bad hashes, unbalanced entries, orphan lines, audit bad hash). Must be `0`. |
+| `integrity.journal_chain_breaks` | Pre-existing chain breaks in the source. Compared with `baseline_journal_chain_breaks`; must match, never be repaired. |
+| `integrity.journal_chain_matches_baseline` | The restore reproduced the source chain exactly. |
 | `budget_seconds` | `900`. |
 | `elapsed_seconds` | Timed flow: dump → write → restore → verify. |
 | `wall_clock_seconds` | Setup plus flow (informational). |

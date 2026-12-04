@@ -138,6 +138,8 @@ Record:
 | `sentinel.present_after_restore` | |
 | `timings_seconds.restore` | |
 | `integrity.violations_total` | |
+| `integrity.journal_chain_matches_baseline` | |
+| `integrity.audit_chain_matches_baseline` | |
 
 Verify:
 
@@ -146,7 +148,9 @@ Verify:
 - [ ] `elapsed_seconds` ≤ 900.
 - [ ] `sentinel.present_after_write` is `1` and `present_after_restore` is `0`.
 - [ ] All seven row counts match.
-- [ ] `integrity.violations_total` is `0`.
+- [ ] `integrity.violations_total` is `0` (no new hard failures).
+- [ ] `integrity.journal_chain_matches_baseline` is `true`.
+- [ ] `integrity.audit_chain_matches_baseline` is `true`.
 
 - [ ] Rollback rehearsal passed.
 

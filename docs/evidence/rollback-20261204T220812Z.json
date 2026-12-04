@@ -1,0 +1,55 @@
+{
+  "evidence": "rollback-rehearsal",
+  "timestamp_utc": "20261204T220812Z",
+  "status": "PASS",
+  "source_url": "postgres://postgres:***@127.0.0.1:5439/kolo_test",
+  "source_db": "kolo_test",
+  "rehearsal_db": "kolo_rollback_rehearsal",
+  "maintenance_mode": "assumed (disposable rehearsal database had no other writers)",
+  "sentinel": {
+    "table": "AccountingPeriods",
+    "id": "00000000-0000-0000-0000-0000000000d1",
+    "present_after_write": 1,
+    "present_after_restore": 0
+  },
+  "dump_sha256": "7468398046389882092ce7eb666b876cb0df2f953084eb170f884e13ec73543d",
+  "dump_bytes": 75920849,
+  "tables": [
+    {"table": "Accounts", "baseline_rows": 17820, "restored_rows": 17820, "match": true},
+    {"table": "Books", "baseline_rows": 6390, "restored_rows": 6390, "match": true},
+    {"table": "JournalEntries", "baseline_rows": 54687, "restored_rows": 54687, "match": true},
+    {"table": "JournalLines", "baseline_rows": 109427, "restored_rows": 109427, "match": true},
+    {"table": "AccountingPeriods", "baseline_rows": 5328, "restored_rows": 5328, "match": true},
+    {"table": "FinanceAuditEntries", "baseline_rows": 2653, "restored_rows": 2653, "match": true},
+    {"table": "BalanceSnapshots", "baseline_rows": 6126, "restored_rows": 6126, "match": true}
+  ],
+  "row_counts_match": true,
+  "integrity": {
+    "journal_chain_breaks": 1799,
+    "baseline_journal_chain_breaks": 1799,
+    "journal_chain_matches_baseline": true,
+    "journal_sequence_gaps": 0,
+    "journal_bad_hash_format": 0,
+    "unbalanced_entries": 0,
+    "orphan_lines": 0,
+    "audit_chain_breaks": 1,
+    "baseline_audit_chain_breaks": 1,
+    "audit_chain_matches_baseline": true,
+    "audit_bad_hash_format": 0,
+    "violations_total": 0
+  },
+  "budget_seconds": 900,
+  "elapsed_seconds": 155,
+  "wall_clock_seconds": 217,
+  "within_budget": true,
+  "timings_seconds": {
+    "setup": 61,
+    "maintenance": 0,
+    "dump": 18,
+    "write": 4,
+    "restore": 114,
+    "verify": 16,
+    "total": 155
+  },
+  "verified_by": "SQL row-count parity + hash-chain/linkage checks (audit.verify_integrity semantics)"
+}
