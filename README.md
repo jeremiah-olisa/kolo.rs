@@ -402,8 +402,10 @@ KOLO_TEST_DATABASE_URL='postgres://postgres:pg@127.0.0.1:55432/postgres' \
 Two gates need more than the default suite. `just gate-rls` creates its own
 database, applies `0005`, and proves append-only and RLS from `psql`.
 `just gate-perf` runs the strict envelope (`KOLO_STRICT_PERF=1`: 50-writer
-burst < 2 s, p95 < 25 ms at 4 writers, >= 300 rps mixed). `just gate-all` runs
-`check`, `gate-rls`, and `gate-perf`.
+burst < 2 s, single-writer p95 < 25 ms, >= 300 rps mixed). Absolute latency is
+only meaningful on a quiet machine, so strict mode skips with a printed reason
+when the host load is above 1.0 per CPU; the default suite still runs with
+loose bounds. `just gate-all` runs `check`, `gate-rls`, and `gate-perf`.
 
 The C# interoperability gate lives in the sibling `kolo.net` repository
 (`Kolo.Rust.Client` plus `tests/Kolo.Ledger.Tests/Rust*.cs`). It runs the same
