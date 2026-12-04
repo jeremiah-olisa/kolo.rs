@@ -1,8 +1,8 @@
 {
   "Cargo.toml": {
-    "mtime": 1796296620.300324,
-    "seen": 1796296906.328085,
-    "ast_hash": "df01f04d1d093bd4cf4fb77589dce9a0",
+    "mtime": 1796374970.7201912,
+    "seen": 1796414866.770931,
+    "ast_hash": "f86c47e735046bb9aab1c9f0c9eaee3d",
     "semantic_hash": ""
   },
   "crates/kolo-archtests/Cargo.toml": {
@@ -84,15 +84,15 @@
     "semantic_hash": ""
   },
   "crates/kolo-server/Cargo.toml": {
-    "mtime": 1796296625.2396033,
-    "seen": 1796296906.3293881,
-    "ast_hash": "5b8cf9e7343752958ba25fb2954309b7",
+    "mtime": 1796409140.51194,
+    "seen": 1796414866.793314,
+    "ast_hash": "9260743cc5806e8512f12b7696ad9a5c",
     "semantic_hash": ""
   },
   "crates/kolo-server/src/lib.rs": {
-    "mtime": 1796320034.6833847,
-    "seen": 1796322014.902647,
-    "ast_hash": "340fde6fc23e83626d40d169392fd2cc",
+    "mtime": 1796374222.0324104,
+    "seen": 1796414866.794306,
+    "ast_hash": "28fbacad5ff1913df46375b2126b34de",
     "semantic_hash": ""
   },
   "crates/kolo-service/Cargo.toml": {
@@ -168,33 +168,33 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/Cargo.toml": {
-    "mtime": 1796292050.3023584,
-    "seen": 1796292106.101689,
-    "ast_hash": "b7802931a8206c30469d89d21aed2e1e",
+    "mtime": 1796374714.928967,
+    "seen": 1796414866.823158,
+    "ast_hash": "a2eb78528bc817754490a00c8ba3f6f2",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/lib.rs": {
-    "mtime": 1796326613.4636707,
-    "seen": 1796360742.145779,
-    "ast_hash": "b51ecd2ab3a3e843db2b7f279a82b04a",
+    "mtime": 1796409977.8820724,
+    "seen": 1796414866.8235378,
+    "ast_hash": "b605e4fee9a419d668d6020a5c3bd88d",
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1796360212.7483172,
-    "seen": 1796360742.146112,
-    "ast_hash": "ecc0340dfb60f8613ba4880e95ad2f9d",
+    "mtime": 1796409047.3331456,
+    "seen": 1796414866.827755,
+    "ast_hash": "792cd074a812313cfe5fb0f981f756d0",
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796321178.5172646,
-    "seen": 1796322014.908138,
-    "ast_hash": "c7355d2a559eac54aef73c6e789d3417",
+    "mtime": 1796409956.958363,
+    "seen": 1796414866.827759,
+    "ast_hash": "78046caa6f07c48c42a6b9c341a566ad",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796363242.2468605,
-    "seen": 1796363411.493525,
-    "ast_hash": "d01cecfc1818430103a95b6edb518d52",
+    "mtime": 1796410048.9858212,
+    "seen": 1796414866.8277628,
+    "ast_hash": "3c1e918150074f61bd0bbe2f10141a4d",
     "semantic_hash": ""
   },
   "crates/kolo-conformance/README.md": {
@@ -204,21 +204,21 @@
     "semantic_hash": ""
   },
   "crates/kolo-server/README.md": {
-    "mtime": 1796321562.9796245,
-    "seen": 1796322014.908153,
-    "ast_hash": "d16924ccb130b6db3e0112e23806cb79",
+    "mtime": 1796409178.6497445,
+    "seen": 1796414866.827871,
+    "ast_hash": "b853b192a7ac30cf1f5bc914783aa32f",
     "semantic_hash": ""
   },
   "docs/ARCHITECTURE.md": {
-    "mtime": 1796321178.5168433,
-    "seen": 1796322014.908159,
-    "ast_hash": "75c4ca3f61c75c9a070361e20c81b903",
+    "mtime": 1796409945.4196475,
+    "seen": 1796414866.827888,
+    "ast_hash": "de8ee9c74bbee6f44f99cf289b2b2c69",
     "semantic_hash": ""
   },
   "docs/FEATURE_MAP.md": {
-    "mtime": 1796360169.972512,
-    "seen": 1796360742.146602,
-    "ast_hash": "15fe1da1472e1cfac493a9e43c0f86d7",
+    "mtime": 1796411739.5360758,
+    "seen": 1796414866.827901,
+    "ast_hash": "6bb946d5a45453c644257f75c36623cb",
     "semantic_hash": ""
   },
   "docs/SETUP_DECISIONS.md": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-app/Cargo.toml": {
-    "mtime": 1796292688.4384372,
-    "seen": 1796293035.380687,
-    "ast_hash": "829ea4f8119ea865c5c2679e8c95b45a",
+    "mtime": 1796409140.512376,
+    "seen": 1796414866.7709389,
+    "ast_hash": "91343e5d012e86a92252c38caa476794",
     "semantic_hash": ""
   },
   "crates/kolo-app/src/main.rs": {
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/reads.rs": {
-    "mtime": 1796327151.5620837,
-    "seen": 1796360742.145785,
-    "ast_hash": "c9914ceee52166e545dc8652ab839709",
+    "mtime": 1796410179.9267929,
+    "seen": 1796414866.82355,
+    "ast_hash": "56cdd2fbfaec2bd439f2adef4d4d7a91",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/tests/reads_postgres.rs": {
@@ -372,9 +372,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/journal.rs": {
-    "mtime": 1796360269.5326827,
-    "seen": 1796360742.1457229,
-    "ast_hash": "0119c71d10e9d29bbf4dcaf1cf0dd416",
+    "mtime": 1796410169.1792521,
+    "seen": 1796414866.823435,
+    "ast_hash": "563da20840124bdb811d61a145edfa2e",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/tests/balance_benchmark.rs": {
@@ -438,9 +438,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/periods.rs": {
-    "mtime": 1796359900.6913855,
-    "seen": 1796360742.145781,
-    "ast_hash": "5f35f68f160c371448dc0448c9c27720",
+    "mtime": 1796409843.194437,
+    "seen": 1796414866.823542,
+    "ast_hash": "f99a1e6b01d67165ff16d73dc4e3fd23",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/tests/periods_postgres.rs": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-app/tests/transport_e2e.rs": {
-    "mtime": 1796293312.3634443,
-    "seen": 1796293614.2540941,
-    "ast_hash": "ef4d65fdc6e2e76d8d559ec899416015",
+    "mtime": 1796409996.765485,
+    "seen": 1796414866.7727308,
+    "ast_hash": "af3a58f42be71a722180dba136dbf0c2",
     "semantic_hash": ""
   },
   "crates/kolo-ffi/Cargo.toml": {
@@ -960,15 +960,15 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/tests/migration_roundtrip.rs": {
-    "mtime": 1796336472.1741621,
-    "seen": 1796360742.145951,
-    "ast_hash": "1b460f7cb2ebe5c08d157212fc1ded6a",
+    "mtime": 1796409998.3369803,
+    "seen": 1796414866.8242571,
+    "ast_hash": "fc2dacb800b8acc7df3d8ff443ccdb40",
     "semantic_hash": ""
   },
   "docs/COMPATIBILITY-GATE.md": {
-    "mtime": 1796305266.682574,
-    "seen": 1796305286.569417,
-    "ast_hash": "7011df3f9031e846cec8db9d407acffc",
+    "mtime": 1796414799.6005507,
+    "seen": 1796414866.827892,
+    "ast_hash": "c2aafc2ff0570596e0b9a984525f8a36",
     "semantic_hash": ""
   },
   "crates/kolo-service/src/modules/reporting/features/export_csv/command.rs": {
@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-archtests/src/constants.rs": {
-    "mtime": 1796320991.1892545,
-    "seen": 1796322014.901978,
-    "ast_hash": "cb4f94d269b72d6e461da27a62c62e90",
+    "mtime": 1796409084.2888901,
+    "seen": 1796414866.77304,
+    "ast_hash": "282d89266af2acc922d5e8e6ab4e1a68",
     "semantic_hash": ""
   },
   "crates/kolo-archtests/src/paths.rs": {
@@ -1224,9 +1224,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-archtests/src/rules/mod.rs": {
-    "mtime": 1796320942.112273,
-    "seen": 1796322014.9020212,
-    "ast_hash": "ce87f852853f78bd6ad6cf932abf8750",
+    "mtime": 1796409080.813548,
+    "seen": 1796414866.776746,
+    "ast_hash": "7833add1a59fb85e5167440fd08840c5",
     "semantic_hash": ""
   },
   "crates/kolo-archtests/src/rules/protector.rs": {
@@ -1236,9 +1236,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-archtests/src/tests.rs": {
-    "mtime": 1796321100.7749457,
-    "seen": 1796322014.902024,
-    "ast_hash": "65c2bfd38be97a152449b8c612427ce5",
+    "mtime": 1796409996.8764548,
+    "seen": 1796414866.776841,
+    "ast_hash": "f6a1f4c8b39a273fcd880d477c02bc5e",
     "semantic_hash": ""
   },
   "crates/kolo-archtests/src/visitors/ambient_scan.rs": {
@@ -2544,9 +2544,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/constants.rs": {
-    "mtime": 1796335342.3757868,
-    "seen": 1796360742.145719,
-    "ast_hash": "afe4dbec269102a2f9d4e34ef34e28fc",
+    "mtime": 1796409258.9092538,
+    "seen": 1796414866.823427,
+    "ast_hash": "4107cf2bdf57d9dbb7fcc3ac730621f9",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/journal/tests.rs": {
@@ -2562,9 +2562,9 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/store.rs": {
-    "mtime": 1796359900.6909623,
-    "seen": 1796360742.1458402,
-    "ast_hash": "52d6e865d1dbad5d7ac5ce89a502b8c6",
+    "mtime": 1796410625.7443082,
+    "seen": 1796414866.823654,
+    "ast_hash": "68bb117505b06a4101e34d5f0d523a73",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/tests.rs": {
@@ -2574,45 +2574,45 @@
     "semantic_hash": ""
   },
   "crates/kolo-app/README.md": {
-    "mtime": 1796321870.427437,
-    "seen": 1796322014.908142,
-    "ast_hash": "d7bc5a6532c679c07c0915bb2286d90e",
+    "mtime": 1796409178.651843,
+    "seen": 1796414866.827766,
+    "ast_hash": "4db40e7bc8cf9de4af99a58f0197196e",
     "semantic_hash": ""
   },
   "crates/kolo-archtests/README.md": {
-    "mtime": 1796321972.5203202,
-    "seen": 1796322014.9081442,
-    "ast_hash": "27e45feffd6465dd525cef58390dcf25",
+    "mtime": 1796409178.6541681,
+    "seen": 1796414866.82777,
+    "ast_hash": "36f06780baf1f2b172fccbbc0a315466",
     "semantic_hash": ""
   },
   "crates/kolo-core/README.md": {
-    "mtime": 1796321935.0699925,
-    "seen": 1796322014.908148,
-    "ast_hash": "56fbb4083ba8534b36023a3143c16e6b",
+    "mtime": 1796409178.6507668,
+    "seen": 1796414866.8278558,
+    "ast_hash": "4646e309ea63c99ac953ec22196c08dd",
     "semantic_hash": ""
   },
   "crates/kolo-ffi/README.md": {
-    "mtime": 1796321656.5796185,
-    "seen": 1796322014.90815,
-    "ast_hash": "00dcf5cc9d9b55e8a5d3263879f5988d",
+    "mtime": 1796409178.6491013,
+    "seen": 1796414866.827863,
+    "ast_hash": "892db6c74fc9b576648b38a6e5d928f0",
     "semantic_hash": ""
   },
   "crates/kolo-jobs/README.md": {
-    "mtime": 1796321792.373089,
-    "seen": 1796322014.9081511,
-    "ast_hash": "b2fcb3e799759cfa5d3e4881b4016fa1",
+    "mtime": 1796409178.65239,
+    "seen": 1796414866.8278668,
+    "ast_hash": "dbb2b627c13fb99ba449b59e7d516b49",
     "semantic_hash": ""
   },
   "crates/kolo-service/README.md": {
-    "mtime": 1796321818.9593704,
-    "seen": 1796322014.908155,
-    "ast_hash": "d358e006db28e1b69a87e0ea84f104e5",
+    "mtime": 1796409178.653127,
+    "seen": 1796414866.8278751,
+    "ast_hash": "a42a914fe1eba9a01e0fe07357bd1823",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/README.md": {
-    "mtime": 1796360169.9721353,
-    "seen": 1796360742.146516,
-    "ast_hash": "26a55b06f93f2098decccaf91e376054",
+    "mtime": 1796409437.6130836,
+    "seen": 1796414866.827878,
+    "ast_hash": "474f3b498bc3f18b3da156ee9ef968bd",
     "semantic_hash": ""
   },
   "crates/kolo-app/tests/idempotency_ops.rs": {
@@ -2658,15 +2658,15 @@
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/env.rs": {
-    "mtime": 1796327151.5153966,
-    "seen": 1796360742.1457212,
-    "ast_hash": "efb2b6cab2546f1b2ec9d5b6ae8edd94",
+    "mtime": 1796409287.3996737,
+    "seen": 1796414866.823431,
+    "ast_hash": "7e9411ab474bef8da65012b9345a5510",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/postgres_config.rs": {
-    "mtime": 1796326165.0088518,
-    "seen": 1796360742.145783,
-    "ast_hash": "b0ccb9c306f7be9ce0a0f331d81b3649",
+    "mtime": 1796409270.5255494,
+    "seen": 1796414866.8235462,
+    "ast_hash": "100c502e42704ac4ae2c91c943b05369",
     "semantic_hash": ""
   },
   "crates/kolo-store-postgres/src/store_metrics.rs": {
@@ -2736,9 +2736,585 @@
     "semantic_hash": ""
   },
   "scripts/gate-rls.sh": {
-    "mtime": 1796360212.7470953,
-    "seen": 1796360742.146063,
-    "ast_hash": "5f7ba58419f78ef6e25f1b7df90a85e9",
+    "mtime": 1796409047.3302407,
+    "seen": 1796414866.827662,
+    "ast_hash": "0e20a885a6970293b552ec1cfa92587a",
+    "semantic_hash": ""
+  },
+  "crates/kolo-app/tests/http_auth.rs": {
+    "mtime": 1796409996.6734216,
+    "seen": 1796414866.772543,
+    "ast_hash": "048a44c451d593412b0ebb5b0f248ee3",
+    "semantic_hash": ""
+  },
+  "crates/kolo-archtests/src/rules/a19_migrations_locality.rs": {
+    "mtime": 1796409074.4201503,
+    "seen": 1796414866.775455,
+    "ast_hash": "d9ad1301ca099e25e279fc93dbd24e2c",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/Cargo.toml": {
+    "mtime": 1796374976.195955,
+    "seen": 1796414866.7889001,
+    "ast_hash": "348aed3221b5aac4bc0c4d42885de9f9",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/app.rs": {
+    "mtime": 1796411214.881276,
+    "seen": 1796414866.788904,
+    "ast_hash": "1ae074641ba43c1fcddab9637e33d977",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/command.rs": {
+    "mtime": 1796411209.912185,
+    "seen": 1796414866.788907,
+    "ast_hash": "576a60d1fb6373ea7470c14efda8209d",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/compare/audit_probe.rs": {
+    "mtime": 1796375145.2925935,
+    "seen": 1796414866.7889102,
+    "ast_hash": "32f88361e2c4983ae894486bd622e056",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/compare/mod.rs": {
+    "mtime": 1796375190.6201727,
+    "seen": 1796414866.788914,
+    "ast_hash": "08f805c1a9669602c7aa0f81788f7640",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/compare/projection.rs": {
+    "mtime": 1796409853.8435752,
+    "seen": 1796414866.788917,
+    "ast_hash": "34c45917fe67baef9b9e5d04ffd020fb",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/compare/runner.rs": {
+    "mtime": 1796409865.3669946,
+    "seen": 1796414866.7889202,
+    "ast_hash": "10e61e946f1f85cbfe3cfa17871f554f",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/compare/summary.rs": {
+    "mtime": 1796375850.9871056,
+    "seen": 1796414866.7889228,
+    "ast_hash": "b21e7cabc32e72266776cc550a2dcaf3",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/compare_reports.rs": {
+    "mtime": 1796411202.4711678,
+    "seen": 1796414866.788926,
+    "ast_hash": "d0a5c44b47f709a7c172ba0840887a6b",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/constants.rs": {
+    "mtime": 1796412811.7712395,
+    "seen": 1796414866.78893,
+    "ast_hash": "7ea5a42e7cf5f03dea30925752b40bd8",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/error.rs": {
+    "mtime": 1796374992.4737012,
+    "seen": 1796414866.788933,
+    "ast_hash": "6be41c826481a7ac3eb1610eb658ff48",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/lib.rs": {
+    "mtime": 1796411209.9110978,
+    "seen": 1796414866.788935,
+    "ast_hash": "9de40e40973fd35dbaf029ed1ba36388",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/main.rs": {
+    "mtime": 1796375196.0918393,
+    "seen": 1796414866.788938,
+    "ast_hash": "b736a53a8e3ef9d165e77d653f00efaa",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/replay/ledger_factory.rs": {
+    "mtime": 1796375081.6802144,
+    "seen": 1796414866.7889411,
+    "ast_hash": "d9df9bf552d2aed433b4b1f0b064fd8b",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/replay/mod.rs": {
+    "mtime": 1796375110.8355265,
+    "seen": 1796414866.7889438,
+    "ast_hash": "dd8bf9585548b9bc87dc470ecaa33edc",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/replay/runner.rs": {
+    "mtime": 1796375223.591062,
+    "seen": 1796414866.788956,
+    "ast_hash": "810885a7f4fc184bc0dc7537efe9750e",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/replay/state.rs": {
+    "mtime": 1796375850.9923656,
+    "seen": 1796414866.788959,
+    "ast_hash": "640e1b6618e8d89f8b8bb84ebcc3b0ab",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/reports.rs": {
+    "mtime": 1796411990.9897518,
+    "seen": 1796414866.7889621,
+    "ast_hash": "79fd3b1de43d2ff5f9067eea7c3747fb",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/rng.rs": {
+    "mtime": 1796374999.8577294,
+    "seen": 1796414866.788966,
+    "ast_hash": "cba58b7b257ef1afc95553dc7d91e5f0",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/script/generator.rs": {
+    "mtime": 1796412811.8557332,
+    "seen": 1796414866.7889678,
+    "ast_hash": "32507722a3b3281325ef81f6c5bc54cb",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/script/header.rs": {
+    "mtime": 1796375008.959781,
+    "seen": 1796414866.7889721,
+    "ast_hash": "cc2fdf388e19e11ea0261d04adc2d5ce",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/script/mod.rs": {
+    "mtime": 1796375056.9001558,
+    "seen": 1796414866.788975,
+    "ast_hash": "625ae85cb663c535b04eb83da3760745",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/script/reader.rs": {
+    "mtime": 1796375008.9600945,
+    "seen": 1796414866.7889779,
+    "ast_hash": "ee81ff55b17eb25a0aa513ebf2d060de",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/script/writer.rs": {
+    "mtime": 1796375008.9717944,
+    "seen": 1796414866.788981,
+    "ast_hash": "4a9269068da0ecb6f04e0696c844b595",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/src/store.rs": {
+    "mtime": 1796375081.6800041,
+    "seen": 1796414866.788984,
+    "ast_hash": "89bd15a903f7f7ccf82d177c11f45684",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/components.rs": {
+    "mtime": 1796374217.7996268,
+    "seen": 1796414866.7943091,
+    "ast_hash": "a954d2d3d171f045276006de9fe7fdc2",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/document.rs": {
+    "mtime": 1796374437.9911263,
+    "seen": 1796414866.794313,
+    "ast_hash": "e69a26a4a31ef6c7b7708b7d32d30ed7",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/error_responses.rs": {
+    "mtime": 1796374203.2775176,
+    "seen": 1796414866.794316,
+    "ast_hash": "f7ed310511604737a93c68a731e3dcaf",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/health_path.rs": {
+    "mtime": 1796374208.5938306,
+    "seen": 1796414866.7943182,
+    "ast_hash": "82152780ad745d2a88478274d770d4f5",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/info.rs": {
+    "mtime": 1796374437.9903111,
+    "seen": 1796414866.7943208,
+    "ast_hash": "8f239e8f4e8f45e5a31623a2685c813e",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/mod.rs": {
+    "mtime": 1796374178.0617962,
+    "seen": 1796414866.794324,
+    "ast_hash": "3b3af457785241167b6ce0d02dbb49c2",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/operation_kind.rs": {
+    "mtime": 1796374605.2146208,
+    "seen": 1796414866.794327,
+    "ast_hash": "1c6db312a45b01f891793023227ee94a",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/operation_path.rs": {
+    "mtime": 1796374437.990236,
+    "seen": 1796414866.7943292,
+    "ast_hash": "97bdde3b8d8948b7a0e8bf25a44f9d1f",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/paths.rs": {
+    "mtime": 1796374217.7991595,
+    "seen": 1796414866.794393,
+    "ast_hash": "6f24ed51e2b6bed10b854686be3ea9f4",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/references.rs": {
+    "mtime": 1796374178.187382,
+    "seen": 1796414866.7943969,
+    "ast_hash": "40006e8cf8fa4c7ec5d1b5ec5bb7e167",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/servers.rs": {
+    "mtime": 1796374178.0689883,
+    "seen": 1796414866.794401,
+    "ast_hash": "ec27e5134b5eb97718ae47e18ed32801",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/src/openapi/tags.rs": {
+    "mtime": 1796374178.1558352,
+    "seen": 1796414866.7946188,
+    "ast_hash": "68e15dd1acc68045c7bacba2e54956e7",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/tests/openapi.rs": {
+    "mtime": 1796374507.582657,
+    "seen": 1796414866.795213,
+    "ast_hash": "acd23a751b191912c76ec6191eb248e2",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/tests/support/mod.rs": {
+    "mtime": 1796374231.8017502,
+    "seen": 1796414866.7952158,
+    "ast_hash": "4e83514b88c5ecaa88b273955161afa4",
+    "semantic_hash": ""
+  },
+  "crates/kolo-server/tests/support/test_store.rs": {
+    "mtime": 1796374231.8027399,
+    "seen": 1796414866.79522,
+    "ast_hash": "5781e546c9bbff118ee77ea6735308ad",
+    "semantic_hash": ""
+  },
+  "crates/kolo-store-postgres/tests/explain_plans.rs": {
+    "mtime": 1796410037.0104558,
+    "seen": 1796414866.8241699,
+    "ast_hash": "b3a807973faa44d658e48169d432491c",
+    "semantic_hash": ""
+  },
+  "crates/kolo-store-postgres/tests/pgbouncer_mode.rs": {
+    "mtime": 1796409395.0531437,
+    "seen": 1796414866.824512,
+    "ast_hash": "56dbd95a70fed0ccc05b32a18313d660",
+    "semantic_hash": ""
+  },
+  "docs/evidence/differential/report-10000.json": {
+    "mtime": 1796413732.9527931,
+    "seen": 1796414866.827544,
+    "ast_hash": "3890d8a47de51ce893b0f133808bfa6a",
+    "semantic_hash": ""
+  },
+  "docs/evidence/differential/reports-10000.json": {
+    "mtime": 1796413732.9751244,
+    "seen": 1796414866.8275478,
+    "ast_hash": "db1b311675a51ba2cf3fa60afd510c34",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/accounts_get_balance.json": {
+    "mtime": 1796413847.9714167,
+    "seen": 1796414866.827551,
+    "ast_hash": "a5fc20f32d1cc791f51819e1cfcc42cb",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/accounts_get_balance_snapshot.json": {
+    "mtime": 1796413847.9754357,
+    "seen": 1796414866.8275552,
+    "ast_hash": "775490ffe4bbe5b3ff932596e16998d9",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/books_reconcile.json": {
+    "mtime": 1796413847.9799967,
+    "seen": 1796414866.8275578,
+    "ast_hash": "fcf31e4da515a78e7147989b254645e3",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/general_ledger.json": {
+    "mtime": 1796413847.9646578,
+    "seen": 1796414866.827561,
+    "ast_hash": "bcda0afeacd8eff7a7c8374b21e78221",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/list_journal_entries_account_codes.json": {
+    "mtime": 1796413847.9519007,
+    "seen": 1796414866.827564,
+    "ast_hash": "3b0fda44525cb1d44b611224c9005317",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/list_journal_entries_book_ids.json": {
+    "mtime": 1796413847.9479434,
+    "seen": 1796414866.827568,
+    "ast_hash": "0da0ce7483eef177e3f184b8816a5a1e",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/list_journal_entries_date_range.json": {
+    "mtime": 1796413847.9553146,
+    "seen": 1796414866.82757,
+    "ast_hash": "c001c2faf91a00fee8f17fd0df0d5564",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/list_journal_entries_metadata.json": {
+    "mtime": 1796413847.962116,
+    "seen": 1796414866.827573,
+    "ast_hash": "6c7ef3bfd2189ed109763ac713947791",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/list_journal_entries_reversal.json": {
+    "mtime": 1796413847.9598217,
+    "seen": 1796414866.8275762,
+    "ast_hash": "f92e559e4ca49691d354e1af10592321",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/list_journal_entries_sequence_range.json": {
+    "mtime": 1796413847.9575737,
+    "seen": 1796414866.8275788,
+    "ast_hash": "ecdbb93f701bee95c64cbe9acdf9ad82",
+    "semantic_hash": ""
+  },
+  "docs/evidence/explain/trial_balance.json": {
+    "mtime": 1796413847.967791,
+    "seen": 1796414866.827582,
+    "ast_hash": "e970e07eb184e7fac8a75370371127f1",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T090033Z.json": {
+    "mtime": 1796374902.9111824,
+    "seen": 1796414866.827585,
+    "ast_hash": "a38215ae70e1c56ba9535b2587087894",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T090348Z.json": {
+    "mtime": 1796375046.9828079,
+    "seen": 1796414866.827588,
+    "ast_hash": "4a8246d899cf791c55e8d630451240e4",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T090410Z.json": {
+    "mtime": 1796375126.6474307,
+    "seen": 1796414866.827591,
+    "ast_hash": "3ab611ec809fb6219153c8550a8c14ba",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T090610Z.json": {
+    "mtime": 1796375191.977463,
+    "seen": 1796414866.827594,
+    "ast_hash": "04acb7b86f25c1a5a1937e243f3a16b1",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T090636Z.json": {
+    "mtime": 1796375238.0543573,
+    "seen": 1796414866.8275971,
+    "ast_hash": "48c02c8baac6d6369c0f7cb09cf27346",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T090642Z.json": {
+    "mtime": 1796375314.755621,
+    "seen": 1796414866.8275998,
+    "ast_hash": "07385eea48103a0970f791b3038c9a5d",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T090725Z.json": {
+    "mtime": 1796375326.2123835,
+    "seen": 1796414866.8276029,
+    "ast_hash": "54f1f816d37940a50a532ea6d88166ae",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T091049Z.json": {
+    "mtime": 1796375502.6948264,
+    "seen": 1796414866.827606,
+    "ast_hash": "7d74a71e82c85c72cba5e736f8702d64",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T091220Z.json": {
+    "mtime": 1796375582.6836183,
+    "seen": 1796414866.827609,
+    "ast_hash": "a97a2df113552d2ea093aa420b3dc19e",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T091259Z.json": {
+    "mtime": 1796375587.2245553,
+    "seen": 1796414866.827612,
+    "ast_hash": "65b49ca22a5c53d0e044b4684412d6bc",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T091311Z.json": {
+    "mtime": 1796375626.2984734,
+    "seen": 1796414866.827614,
+    "ast_hash": "d1021ae9432658408ee9e3b47da164f6",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T091518Z.json": {
+    "mtime": 1796375784.1110048,
+    "seen": 1796414866.827617,
+    "ast_hash": "59cb94c4e567613cf797305decf4d440",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T091640Z.json": {
+    "mtime": 1796376066.0099227,
+    "seen": 1796414866.82762,
+    "ast_hash": "0f123f1de832315f9bf1c9f6ee0d588b",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T091653Z.json": {
+    "mtime": 1796376454.2251906,
+    "seen": 1796414866.827623,
+    "ast_hash": "7d46ad504157578176eeb8df016648f3",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T092423Z.json": {
+    "mtime": 1796376635.9123957,
+    "seen": 1796414866.827626,
+    "ast_hash": "84560e3f477990126cea4abb7e8009bd",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T093051Z.json": {
+    "mtime": 1796376685.265078,
+    "seen": 1796414866.827629,
+    "ast_hash": "52f866cd8ad553b0a854ee4b378edf40",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T093134Z.json": {
+    "mtime": 1796376823.3752959,
+    "seen": 1796414866.8276322,
+    "ast_hash": "5d6be6149d2a5dc66e7344d3d970a569",
+    "semantic_hash": ""
+  },
+  "docs/evidence/restore-20261204T184741Z.json": {
+    "mtime": 1796410134.3423865,
+    "seen": 1796414866.8276339,
+    "ast_hash": "1063021dbf891ebea3340fd542ce4058",
+    "semantic_hash": ""
+  },
+  "docs/evidence/rollback-20261204T090146Z.json": {
+    "mtime": 1796375035.6812017,
+    "seen": 1796414866.827637,
+    "ast_hash": "a28130ec2fac2d50e6ac225e0fde1fc3",
+    "semantic_hash": ""
+  },
+  "docs/evidence/rollback-20261204T091352Z.json": {
+    "mtime": 1796375635.1584516,
+    "seen": 1796414866.82764,
+    "ast_hash": "0f1ada38ba7c21b075bbb4e0b38fdc0d",
+    "semantic_hash": ""
+  },
+  "docs/evidence/rollback-20261204T092111Z.json": {
+    "mtime": 1796376212.9729917,
+    "seen": 1796414866.8276422,
+    "ast_hash": "dd98df578314884d4f18359e01c02a2a",
+    "semantic_hash": ""
+  },
+  "openapi.json": {
+    "mtime": 1796374614.0771677,
+    "seen": 1796414866.8276448,
+    "ast_hash": "3dd0a5723597df6771e5a54b752aec19",
+    "semantic_hash": ""
+  },
+  "scripts/backup-restore.sh": {
+    "mtime": 1796409047.3313098,
+    "seen": 1796414866.827648,
+    "ast_hash": "4b2163dfc258152c1370b77a38224cc5",
+    "semantic_hash": ""
+  },
+  "scripts/check-openapi.sh": {
+    "mtime": 1796374445.7541807,
+    "seen": 1796414866.82765,
+    "ast_hash": "c80f759356b98fb4f91ef08a7812103d",
+    "semantic_hash": ""
+  },
+  "scripts/docker-migrate.sh": {
+    "mtime": 1796375328.9428756,
+    "seen": 1796414866.8276532,
+    "ast_hash": "70a8519b0808a605433ed2765f8002ea",
+    "semantic_hash": ""
+  },
+  "scripts/gate-diff.sh": {
+    "mtime": 1796412850.9194915,
+    "seen": 1796414866.827656,
+    "ast_hash": "de4ea0a355e0247bb9f717fe02329770",
+    "semantic_hash": ""
+  },
+  "scripts/gate-docker.sh": {
+    "mtime": 1796375621.0870562,
+    "seen": 1796414866.827659,
+    "ast_hash": "f94a98b33a7cba363c89624ce3e62cd6",
+    "semantic_hash": ""
+  },
+  "scripts/rollback-rehearsal.sh": {
+    "mtime": 1796374825.3074656,
+    "seen": 1796414866.8276649,
+    "ast_hash": "7ea92366dbe7cf2c13db90fb10c36fe6",
+    "semantic_hash": ""
+  },
+  "crates/kolo-differential/README.md": {
+    "mtime": 1796413655.904828,
+    "seen": 1796414866.827859,
+    "ast_hash": "17da90241fda9cb272bc6ec1d6ef3291",
+    "semantic_hash": ""
+  },
+  "docker-compose.yml": {
+    "mtime": 1796409465.2786381,
+    "seen": 1796414866.827882,
+    "ast_hash": "e9840e0fd105c82aa969c9017a7cec5a",
+    "semantic_hash": ""
+  },
+  "docs/API-REFERENCE.md": {
+    "mtime": 1796374605.224139,
+    "seen": 1796414866.827884,
+    "ast_hash": "e4db637d3ad5ada6925e6779de31c6f6",
+    "semantic_hash": ""
+  },
+  "docs/DATABASE.md": {
+    "mtime": 1796409454.1131928,
+    "seen": 1796414866.827894,
+    "ast_hash": "f61e038ac13bce1cfe7f8c280c812c94",
+    "semantic_hash": ""
+  },
+  "docs/ERROR-CATALOGUE.md": {
+    "mtime": 1796374393.5157776,
+    "seen": 1796414866.827897,
+    "ast_hash": "5074c8c6a774d34ddcf2a6007684f31d",
+    "semantic_hash": ""
+  },
+  "docs/GO-NO-GO.md": {
+    "mtime": 1796411087.9824057,
+    "seen": 1796414866.827904,
+    "ast_hash": "81201a3eadb950523a9a9f2f58d18312",
+    "semantic_hash": ""
+  },
+  "docs/MIGRATION-GUIDE.md": {
+    "mtime": 1796409047.327968,
+    "seen": 1796414866.831834,
+    "ast_hash": "29f700830e724700c677bd57909264b1",
+    "semantic_hash": ""
+  },
+  "docs/RUNBOOK-DRY-RUN.md": {
+    "mtime": 1796376255.482793,
+    "seen": 1796414866.831838,
+    "ast_hash": "cfb7e898284a08c79ab348ad1bb87383",
+    "semantic_hash": ""
+  },
+  "docs/RUNBOOK.md": {
+    "mtime": 1796374465.9722784,
+    "seen": 1796414866.831842,
+    "ast_hash": "bcaae0316e75f1d0746a5677684aa88d",
+    "semantic_hash": ""
+  },
+  "docs/evidence/README.md": {
+    "mtime": 1796411595.9626498,
+    "seen": 1796414866.831925,
+    "ast_hash": "f32af41396493fa41174338250e53430",
+    "semantic_hash": ""
+  },
+  "docs/evidence/differential/summary-10000.md": {
+    "mtime": 1796413732.952936,
+    "seen": 1796414866.8319292,
+    "ast_hash": "94201fa8a84b329863055476eff8cc10",
     "semantic_hash": ""
   }
 }
