@@ -1,58 +1,181 @@
 //! The [`PostgresStore`] type, its connection lifecycle, the account CRUD
 //! port impl and the shared id/type codecs.
 
+use std::sync::Arc;
+use std::time::Duration;
+
 use async_trait::async_trait;
 use kolo_core::ports::KoloStore;
 use kolo_core::records::{Account, AccountType, NewAccount};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
-use sqlx::postgres::{PgPool, PgPoolOptions};
-use sqlx::Executor;
+use sqlx::postgres::{PgConnection, PgPool, PgPoolOptions};
+use sqlx::{Connection, Executor};
 
-use crate::constants::{DEFAULT_MAX_CONNECTIONS, MAX_IDENTIFIER_LEN};
+use crate::constants::{MAX_IDENTIFIER_LEN, RLS_FINANCE_TABLES};
+use crate::env::load_postgres_config;
+use crate::postgres_config::PostgresConfig;
+use crate::store_metrics::StoreMetrics;
 
 /// A PostgreSQL-backed [`KoloStore`].
 #[derive(Clone, Debug)]
 pub struct PostgresStore {
     pub(crate) pool: PgPool,
     pub(crate) schema: String,
+    pub(crate) config: PostgresConfig,
+    pub(crate) metrics: Arc<StoreMetrics>,
 }
 
 impl PostgresStore {
-    /// Connect to PostgreSQL and pin `search_path` on every pooled
-    /// connection.
-    ///
-    /// `schema` must be a plain PostgreSQL identifier (`[a-z_][a-z0-9_]*`) so
-    /// it can be interpolated safely into the `SET search_path` statement and
-    /// into schema-qualified table names. Connection string and credentials
-    /// stay in `database_url` and are never interpolated into SQL.
+    /// Connect to PostgreSQL using environment configuration and pin
+    /// `search_path` and timeouts on every pooled connection.
     pub async fn connect(database_url: &str, schema: &str) -> Result<Self, KoloError> {
+        let config = load_postgres_config()?;
+        Self::connect_with_config(database_url, schema, config).await
+    }
+
+    /// Connect to PostgreSQL with explicit [`PostgresConfig`].
+    pub async fn connect_with_config(
+        database_url: &str,
+        schema: &str,
+        config: PostgresConfig,
+    ) -> Result<Self, KoloError> {
         validate_schema(schema)?;
 
-        let search_path = format!("SET search_path TO {schema}, public");
+        let session_setup = format!(
+            "SET search_path TO {schema}, public; \
+             SET statement_timeout = '{stmt}ms'; \
+             SET lock_timeout = '{lock}ms'; \
+             SET idle_in_transaction_session_timeout = '{idle}ms';",
+            stmt = config.statement_timeout_ms,
+            lock = config.lock_timeout_ms,
+            idle = config.idle_in_transaction_timeout_ms,
+        );
         let options = PgPoolOptions::new()
-            .max_connections(DEFAULT_MAX_CONNECTIONS)
+            .max_connections(config.max_connections)
+            .acquire_timeout(Duration::from_millis(config.acquire_timeout_ms))
             .after_connect(move |connection, _metadata| {
-                let search_path = search_path.clone();
+                let session_setup = session_setup.clone();
                 Box::pin(async move {
-                    connection.execute(search_path.as_str()).await?;
+                    connection.execute(session_setup.as_str()).await?;
                     Ok(())
                 })
             });
 
-        let pool = options
-            .connect(database_url)
-            .await
-            .map_err(|error| KoloError::Store(format!("postgres connection failed: {error}")))?;
+        // Verify RLS mode on a standalone connection so a tight request-path
+        // `acquire_timeout_ms` (e.g. 150ms in pool-exhaustion tests) never
+        // breaks boot-time verification.
+        verify_rls_mode(database_url, schema, config.rls_enabled).await?;
+
+        let pool = if config.acquire_timeout_ms < 1_000 {
+            options
+                .connect_lazy(database_url)
+                .map_err(|error| KoloError::Store(format!("postgres connection failed: {error}")))?
+        } else {
+            options
+                .connect(database_url)
+                .await
+                .map_err(|error| KoloError::Store(format!("postgres connection failed: {error}")))?
+        };
 
         Ok(Self {
             pool,
             schema: schema.to_owned(),
+            config,
+            metrics: Arc::new(StoreMetrics::default()),
         })
     }
 
     /// The underlying pool, for callers that need to compose transactions.
     pub fn pool(&self) -> &PgPool {
         &self.pool
+    }
+
+    /// Operational counters (retries, timeouts, conflicts, deadlocks).
+    pub fn metrics(&self) -> &StoreMetrics {
+        &self.metrics
+    }
+
+    /// Effective store configuration.
+    pub fn config(&self) -> &PostgresConfig {
+        &self.config
+    }
+
+    pub(crate) async fn tenant_tx_if_rls(
+        &self,
+        organisation_id: Option<LedgerId>,
+    ) -> Result<Option<sqlx::Transaction<'_, sqlx::Postgres>>, KoloError> {
+        if self.config.rls_enabled {
+            Ok(Some(self.begin_tenant_tx(organisation_id).await?))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub(crate) async fn commit_if_rls(
+        &self,
+        tx: Option<sqlx::Transaction<'_, sqlx::Postgres>>,
+    ) -> Result<(), KoloError> {
+        if let Some(t) = tx {
+            t.commit()
+                .await
+                .map_err(|error| self.map_store_error("commit_if_rls", error))?;
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn begin_tenant_tx(
+        &self,
+        organisation_id: Option<LedgerId>,
+    ) -> Result<sqlx::Transaction<'_, sqlx::Postgres>, KoloError> {
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .map_err(|error| self.map_store_error("begin_tenant_tx", error))?;
+        self.set_tenant_local(&mut tx, organisation_id).await?;
+        Ok(tx)
+    }
+
+    pub(crate) async fn set_tenant_local(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        organisation_id: Option<LedgerId>,
+    ) -> Result<(), KoloError> {
+        if !self.config.rls_enabled {
+            return Ok(());
+        }
+        let value = organisation_id.map(|id| id.to_string()).unwrap_or_default();
+        sqlx::query("SELECT set_config('kolo.organisation_id', $1, true)")
+            .bind(value)
+            .execute(&mut **tx)
+            .await
+            .map_err(|error| self.map_store_error("set_tenant_local", error))?;
+        Ok(())
+    }
+
+    pub(crate) fn map_store_error(&self, context: &str, error: sqlx::Error) -> KoloError {
+        match &error {
+            sqlx::Error::PoolTimedOut => {
+                self.metrics.record_timeout();
+                KoloError::Timeout(format!("{context}: pool acquire timed out"))
+            }
+            sqlx::Error::Database(db) => match db.code().as_deref() {
+                Some("57014") => {
+                    self.metrics.record_timeout();
+                    KoloError::Timeout(format!("{context}: statement timeout"))
+                }
+                Some("55P03") => {
+                    self.metrics.record_timeout();
+                    KoloError::Timeout(format!("{context}: lock timeout"))
+                }
+                Some("23505") => {
+                    self.metrics.record_conflict();
+                    KoloError::Conflict(format!("{context}: duplicate resource"))
+                }
+                _ => KoloError::Store(format!("{context}: {error}")),
+            },
+            _ => KoloError::Store(format!("{context}: {error}")),
+        }
     }
 
     /// Refuse to change `AllowNegativeBalance` once the account has postings.
@@ -65,8 +188,12 @@ impl PostgresStore {
         // EXISTS stops at the first posting; COUNT had to walk every line
         // on an account that may carry millions of them just to answer
         // "has anything been posted?".
-        let current: Option<(bool, bool, String)> = sqlx::query_as(&format!(
-            r#"SELECT a."AllowNegativeBalance",
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let current: Option<(bool, bool, String)> = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query_as(&format!(
+                r#"SELECT a."AllowNegativeBalance",
                           EXISTS (
                               SELECT 1 FROM {schema}."JournalLines" l WHERE l."AccountId" = a."Id"
                           ),
@@ -74,13 +201,14 @@ impl PostgresStore {
                    FROM {schema}."Accounts" a
                    WHERE a."Id" = $1::uuid
                      AND a."OrganisationId" IS NOT DISTINCT FROM $2::uuid"#,
-            schema = self.schema
-        ))
-        .bind(account_id.to_string())
-        .bind(organisation_id.map(|id| id.to_string()))
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|error| KoloError::Store(format!("update_account: {error}")))?;
+                schema = self.schema
+            ))
+            .bind(account_id.to_string())
+            .bind(organisation_id.map(|id| id.to_string())),
+            fetch_optional
+        )
+        .map_err(|error| self.map_store_error("update_account", error))?;
+        self.commit_if_rls(tx).await?;
         let Some((existing, has_postings, code)) = current else {
             return Err(KoloError::NotFound(format!(
                 "Account {account_id} not found."
@@ -127,19 +255,24 @@ impl KoloStore for PostgresStore {
                  AND "OrganisationId" IS NOT DISTINCT FROM $2::uuid"#,
             schema = self.schema
         );
-        let result = sqlx::query(sql.as_str())
-            .bind(account_id.to_string())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(name)
-            .bind(metadata_json)
-            .bind(allow_negative_balance)
-            .bind(allow_contra_normal_posting)
-            .bind(updated_by_user_id)
-            .bind(minimum_balance.map(|value| value.format_f8()))
-            .bind(clear_minimum_balance)
-            .execute(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("update_account: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let result = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str())
+                .bind(account_id.to_string())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(name)
+                .bind(metadata_json)
+                .bind(allow_negative_balance)
+                .bind(allow_contra_normal_posting)
+                .bind(updated_by_user_id)
+                .bind(minimum_balance.map(|value| value.format_f8()))
+                .bind(clear_minimum_balance),
+            execute
+        )
+        .map_err(|error| self.map_store_error("update_account", error))?;
+        self.commit_if_rls(tx).await?;
         if result.rows_affected() == 0 {
             return Err(KoloError::NotFound(format!(
                 "Account {account_id} not found."
@@ -172,25 +305,28 @@ impl KoloStore for PostgresStore {
         let organisation_id = new.organisation_id.map(|id| id.to_string());
         let account_type = account_type_to_text(new.account_type);
 
+        let mut tx = self.tenant_tx_if_rls(new.organisation_id).await?;
         let (id_text, organisation_id_text, created_at_nanos): (String, Option<String>, i64) =
-            sqlx::query_as(insert.as_str())
-                .bind(account_id.as_str())
-                .bind(new.code.as_str())
-                .bind(new.name.as_str())
-                .bind(account_type)
-                .bind(new.currency.as_str())
-                .bind(organisation_id.as_deref())
-                .bind(new.created_by_user_id.as_deref())
-                .bind(new.allow_negative_balance)
-                .bind(new.allow_contra_normal_posting)
-                .bind(new.minimum_balance.map(|value| value.format_f8()))
-                .bind(new.parent_account_id.map(|id| id.to_string()))
-                .bind(new.metadata_json.as_deref())
-                .fetch_one(&self.pool)
-                .await
-                .map_err(|error| {
-                    KoloError::Store(format!("create_account: insert failed: {error}"))
-                })?;
+            crate::rls_exec!(
+                self,
+                tx,
+                sqlx::query_as(insert.as_str())
+                    .bind(account_id.as_str())
+                    .bind(new.code.as_str())
+                    .bind(new.name.as_str())
+                    .bind(account_type)
+                    .bind(new.currency.as_str())
+                    .bind(organisation_id.as_deref())
+                    .bind(new.created_by_user_id.as_deref())
+                    .bind(new.allow_negative_balance)
+                    .bind(new.allow_contra_normal_posting)
+                    .bind(new.minimum_balance.map(|value| value.format_f8()))
+                    .bind(new.parent_account_id.map(|id| id.to_string()))
+                    .bind(new.metadata_json.as_deref()),
+                fetch_one
+            )
+            .map_err(|error| self.map_store_error("create_account", error))?;
+        self.commit_if_rls(tx).await?;
 
         let id = parse_ledger_id(&id_text)?;
         let organisation_id = match organisation_id_text {
@@ -278,4 +414,45 @@ pub(crate) fn account_type_from_text(text: &str) -> Option<AccountType> {
         "Expense" => Some(AccountType::Expense),
         _ => None,
     }
+}
+
+async fn verify_rls_mode(
+    database_url: &str,
+    schema: &str,
+    rls_enabled: bool,
+) -> Result<(), KoloError> {
+    let mut conn = PgConnection::connect(database_url)
+        .await
+        .map_err(|error| KoloError::Store(format!("verify_rls_mode connect: {error}")))?;
+    let tables: Vec<&str> = RLS_FINANCE_TABLES.to_vec();
+    let rows: Vec<(String, bool)> = sqlx::query_as(
+        "SELECT c.relname::text, c.relrowsecurity
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = $1 AND c.relname = ANY($2)",
+    )
+    .bind(schema)
+    .bind(&tables)
+    .fetch_all(&mut conn)
+    .await
+    .map_err(|error| KoloError::Store(format!("verify_rls_mode: {error}")))?;
+    let _ = conn.close().await;
+
+    if rows.is_empty() {
+        if rls_enabled {
+            return Err(KoloError::Config(format!(
+                "KOLO_RLS_ENABLED=true but schema {schema:?} has no finance tables"
+            )));
+        }
+        return Ok(());
+    }
+
+    for (name, actual) in rows {
+        if actual != rls_enabled {
+            return Err(KoloError::Config(format!(
+                "RLS mode mismatch: KOLO_RLS_ENABLED={rls_enabled} but {schema}.{name} has relrowsecurity={actual}"
+            )));
+        }
+    }
+    Ok(())
 }

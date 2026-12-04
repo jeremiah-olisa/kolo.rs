@@ -183,24 +183,37 @@ crates/kolo-store-postgres/
 ├── Cargo.toml
 ├── migrations/                     # empty; real migrations live at the workspace root
 ├── src/
-│   ├── lib.rs                      # module declarations and PostgresStore re-export only
-│   ├── store.rs                    # PostgresStore, connect, account CRUD, schema/id/codec helpers
+│   ├── lib.rs                      # module declarations and PostgresStore/PostgresConfig/StoreMetrics re-exports
+│   ├── store.rs                    # PostgresStore, connect, account CRUD, RLS boot check, schema/id/codec helpers
+│   ├── postgres_config.rs          # PostgresConfig (pool, timeouts, retry budget, rls_enabled)
+│   ├── env.rs                      # env var loader for PostgresConfig
+│   ├── store_metrics.rs            # StoreMetrics atomic counters (retries, timeouts, conflicts, deadlocks)
 │   ├── account_state.rs            # AccountState used inside the posting transaction
-│   ├── constants.rs                # pool size, identifier limits, retry budget, audit chain literals
-│   ├── journal.rs                  # record_entry: serializable write path
+│   ├── constants.rs                # pool size, timeout defaults, retry budget, RLS tables, audit chain literals
+│   ├── journal.rs                  # record_entry: serializable write path, payload-checked idempotency, advisory lock
 │   ├── journal/
 │   │   └── tests.rs                # pure write-path helpers
 │   ├── reads.rs                    # balances, keyset pages, trial balance, GL, snapshots
 │   ├── reads/
 │   │   └── tests.rs                # pure read-path helpers
-│   ├── periods.rs                  # accounting periods and books
+│   ├── periods.rs                  # accounting periods (advisory lock) and books
 │   ├── audit.rs                    # loads entries, delegates to kolo-core verifiers
 │   ├── audit_log.rs                # FinanceAuditEntries append + chain verification
 │   └── tests.rs                    # schema, id and codec unit tests
 └── tests/
+    ├── support/mod.rs              # barrier runner, psql runner, role fixture, assertions
     ├── record_entry_postgres.rs    # write path, system accounts, tamper detection
     ├── reads_postgres.rs           # snapshot/authoritative parity, keyset page
     ├── periods_postgres.rs         # ensure idempotency, close locks
+    ├── period_edges_postgres.rs    # period UTC boundaries, leap year, app-filter isolation
+    ├── snapshot_parity.rs          # snapshot+delta parity across reconnects
+    ├── concurrency_postgres.rs     # 40-writer sequences, period lock race, deadlock retry
+    ├── idempotency_postgres.rs     # replay, payload conflict, 8-way race, atomicity
+    ├── timeout_postgres.rs         # statement/lock/acquire timeouts, cancellation, pool exhaustion
+    ├── crash_recovery.rs           # pg_terminate_backend + SIGKILL mid-entry recovery
+    ├── append_only_psql.rs         # psql-verified immutability triggers & least privilege
+    ├── rls_postgres.rs             # ignored: optional RLS mode (0005_rls_enable.sql / 0005_rls_disable.sql)
+    ├── perf_envelope.rs            # 50-concurrent write latency/throughput envelope
     ├── migration_roundtrip.rs      # ignored: create/apply/drop/reapply a database
     └── balance_benchmark.rs        # ignored: 50k-row snapshot vs full history
 ```

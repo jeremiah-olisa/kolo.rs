@@ -62,6 +62,13 @@ impl Timestamp {
         })
     }
 
+    /// UTC `(year, month)` for this timestamp.
+    pub fn year_month_utc(self) -> (i32, i32) {
+        let days = self.unix_nanos.div_euclid(86_400 * 1_000_000_000) as i64;
+        let (year, month, _) = civil_from_days(days);
+        (year as i32, month as i32)
+    }
+
     /// Parse .NET's round-trip "O" shape into exact 100 ns ticks.
     ///
     /// Accepts `YYYY-MM-DDTHH:MM:SS[.fffffff]Z` (the UTC form produced by the

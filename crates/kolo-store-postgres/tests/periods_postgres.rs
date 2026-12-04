@@ -42,7 +42,7 @@ async fn ensure_is_idempotent_and_close_locks_the_period() {
         .is_period_locked(organisation, year, month)
         .await
         .expect("locked after"));
-    assert!(store
+    assert!(!store
         .close_period(organisation, year, month, "closer")
         .await
         .expect("close again"));

@@ -9,16 +9,32 @@
 //! `sqlx migrate run --source migrations/postgres`); this adapter does not run
 //! them implicitly.
 
+#[macro_export]
+#[doc(hidden)]
+macro_rules! rls_exec {
+    ($self:expr, $tx:expr, $q:expr, $op:ident) => {
+        match $tx.as_mut() {
+            Some(t) => $q.$op(&mut **t).await,
+            None => $q.$op(&$self.pool).await,
+        }
+    };
+}
+
 mod account_state;
 mod audit;
 mod audit_log;
 mod constants;
+mod env;
 mod journal;
 mod periods;
+mod postgres_config;
 mod reads;
 mod store;
+mod store_metrics;
 
+pub use postgres_config::PostgresConfig;
 pub use store::PostgresStore;
+pub use store_metrics::StoreMetrics;
 
 #[cfg(test)]
 mod tests;

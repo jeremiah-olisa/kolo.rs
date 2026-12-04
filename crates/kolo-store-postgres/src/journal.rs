@@ -1,8 +1,8 @@
 //! Atomic journal write path: sequence allocation, authoritative balances,
 //! v3 hash chain and entry/line insert in one `SERIALIZABLE` transaction.
 
-use std::collections::{BTreeSet, HashMap};
-use std::time::Duration;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use kolo_core::hash::{compute_entry_hash_v3, GENESIS_HASH, SIGNATURE_VERSION};
@@ -15,7 +15,7 @@ use sqlx::{Row, Transaction};
 use uuid::Uuid;
 
 use crate::account_state::AccountState;
-use crate::constants::{MAX_SEQUENCE_ATTEMPTS, RETRY_BASE_DELAY_MILLIS, SOURCE_CLOSING};
+use crate::constants::SOURCE_CLOSING;
 use crate::store::{account_type_from_text, parse_ledger_id};
 use crate::PostgresStore;
 
@@ -26,25 +26,22 @@ impl JournalStore for PostgresStore {
         request: NewJournalEntry,
         key: &[u8],
     ) -> Result<JournalEntryV3, KoloError> {
+        let deadline = Instant::now() + Duration::from_millis(self.config.retry_deadline_ms);
         let mut last_error = None;
-        for attempt in 0..MAX_SEQUENCE_ATTEMPTS {
+        for attempt in 0..self.config.max_sequence_attempts {
             match self.try_record_entry(&request, key).await {
                 Ok(entry) => return Ok(entry),
                 Err(error) if is_reference_conflict(&error) => {
-                    if let Some(existing) = self
-                        .find_entry_by_reference(request.organisation_id, &request.reference)
-                        .await?
-                    {
+                    if let Some(existing) = self.resolve_reference_conflict(&request).await? {
                         return Ok(existing);
                     }
                     last_error = Some(error);
                 }
                 Err(error) if is_retryable(&error) => {
                     last_error = Some(error);
-                    tokio::time::sleep(Duration::from_millis(
-                        RETRY_BASE_DELAY_MILLIS * (attempt as u64 + 1),
-                    ))
-                    .await;
+                    if !self.sleep_with_jitter(attempt, deadline).await {
+                        break;
+                    }
                 }
                 Err(error) => return Err(error),
             }
@@ -56,6 +53,51 @@ impl JournalStore for PostgresStore {
 }
 
 impl PostgresStore {
+    async fn resolve_reference_conflict(
+        &self,
+        request: &NewJournalEntry,
+    ) -> Result<Option<JournalEntryV3>, KoloError> {
+        let Some(existing) = self
+            .find_entry_by_reference(request.organisation_id, &request.reference)
+            .await?
+        else {
+            return Ok(None);
+        };
+        if payload_matches(request, &existing) {
+            return Ok(Some(existing));
+        }
+        self.metrics.record_conflict();
+        Err(KoloError::Conflict(
+            "reference already used with a different payload".to_owned(),
+        ))
+    }
+
+    async fn sleep_with_jitter(&self, attempt: usize, deadline: Instant) -> bool {
+        let now = Instant::now();
+        if now >= deadline {
+            return false;
+        }
+        self.metrics.record_retry();
+        let cap = self
+            .config
+            .retry_base_ms
+            .saturating_mul(1u64 << attempt.min(10))
+            .min(self.config.retry_cap_ms);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| u64::from(d.subsec_nanos()))
+            .unwrap_or(0);
+        let addr_entropy = (&self as *const _ as usize as u64)
+            ^ (attempt as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        let mixed = nanos ^ addr_entropy ^ (nanos >> 7);
+        let jitter = if cap > 0 { mixed % (cap + 1) } else { 0 };
+        let delay = Duration::from_millis(jitter).min(deadline.saturating_duration_since(now));
+        if !delay.is_zero() {
+            tokio::time::sleep(delay).await;
+        }
+        true
+    }
+
     async fn try_record_entry(
         &self,
         request: &NewJournalEntry,
@@ -65,17 +107,22 @@ impl PostgresStore {
             .pool
             .begin()
             .await
-            .map_err(|error| KoloError::Store(format!("record_entry: begin: {error}")))?;
+            .map_err(|error| self.map_store_error("record_entry: begin", error))?;
         validate_request(request)?;
-        set_serializable(&mut tx).await?;
+        set_serializable(&mut tx)
+            .await
+            .map_err(|error| self.map_journal_error(error))?;
+        self.set_tenant_local(&mut tx, request.organisation_id)
+            .await?;
 
+        let (entry_date, created_at) = entry_timestamps(request)?;
+        self.lock_period_shared(&mut tx, request.organisation_id, entry_date)
+            .await?;
         self.assert_period_open(&mut tx, request).await?;
         let sequence_number = self.next_sequence(&mut tx, request).await?;
         let previous_hash = self
             .previous_hash(&mut tx, request, sequence_number)
             .await?;
-
-        let (entry_date, created_at) = entry_timestamps(request)?;
         let account_ids = account_id_bindings(request);
         let accounts = self
             .account_balances(&mut tx, request.organisation_id, None, &account_ids)
@@ -127,8 +174,29 @@ impl PostgresStore {
         entry.hash = Some(hash.clone());
         self.persist_entry(&mut tx, entry_id, &entry, &hash).await?;
 
-        tx.commit().await.map_err(map_write_error)?;
+        tx.commit()
+            .await
+            .map_err(|error| self.map_journal_error(error))?;
         Ok(entry)
+    }
+
+    async fn lock_period_shared(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        organisation_id: Option<LedgerId>,
+        entry_date: Timestamp,
+    ) -> Result<(), KoloError> {
+        let (year, month) = entry_date.year_month_utc();
+        let org_key = organisation_id
+            .map(|id| id.to_string())
+            .unwrap_or_else(|| "system".to_owned());
+        let lock_key = format!("{org_key}:{year}:{month}");
+        sqlx::query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))")
+            .bind(lock_key)
+            .execute(&mut **tx)
+            .await
+            .map_err(|error| self.map_journal_error(error))?;
+        Ok(())
     }
 
     async fn assert_period_open(
@@ -154,7 +222,7 @@ impl PostgresStore {
             .bind(request.entry_date.format_dotnet_o())
             .fetch_optional(&mut **tx)
             .await
-            .map_err(|error| KoloError::Store(format!("period check: {error}")))?
+            .map_err(|error| self.map_journal_error(error))?
             .is_some();
         if locked {
             return Err(KoloError::PeriodLocked(format!(
@@ -180,7 +248,7 @@ impl PostgresStore {
             .bind(request.organisation_id.map(|id| id.to_string()))
             .fetch_one(&mut **tx)
             .await
-            .map_err(|error| KoloError::Store(format!("next_sequence: {error}")))
+            .map_err(|error| self.map_journal_error(error))
     }
 
     async fn previous_hash(
@@ -199,7 +267,7 @@ impl PostgresStore {
             .bind(request.organisation_id.map(|id| id.to_string()))
             .fetch_one(&mut **tx)
             .await
-            .map_err(|error| KoloError::Store(format!("previous_hash: {error}")))?;
+            .map_err(|error| self.map_journal_error(error))?;
             if !exists {
                 return Ok(GENESIS_HASH.to_owned());
             }
@@ -215,7 +283,7 @@ impl PostgresStore {
             .bind(sequence_number - 1)
             .fetch_optional(&mut **tx)
             .await
-            .map_err(|error| KoloError::Store(format!("previous_hash: {error}")))?
+            .map_err(|error| self.map_journal_error(error))?
             .ok_or_else(|| {
                 KoloError::Conflict(format!(
                     "chain tail missing before sequence {sequence_number}"
@@ -254,7 +322,7 @@ impl PostgresStore {
             .bind(book_id.map(|id| id.to_string()))
             .fetch_all(&mut **tx)
             .await
-            .map_err(|error| KoloError::Store(format!("account_balances: {error}")))?;
+            .map_err(|error| self.map_journal_error(error))?;
 
         rows.into_iter()
             .map(|row| account_state_from_row(&row))
@@ -272,16 +340,18 @@ impl PostgresStore {
             .push_bind(organisation_id.map(|id| id.to_string()))
             .push("::uuid AND e.\"Reference\" = ")
             .push_bind(reference.to_owned());
-        let row = builder
-            .build()
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("find_entry_by_reference: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let row = crate::rls_exec!(self, tx, builder.build(), fetch_optional)
+            .map_err(|error| self.map_journal_error(error))?;
         let Some(row) = row else {
+            self.commit_if_rls(tx).await?;
             return Ok(None);
         };
         let id: String = row.get(0);
-        let mut lines = self.lines_by_entry(std::slice::from_ref(&id)).await?;
+        let mut lines = self
+            .lines_by_entry_scoped(tx.as_mut(), std::slice::from_ref(&id))
+            .await?;
+        self.commit_if_rls(tx).await?;
         crate::reads::entry_from_row(&row, lines.remove(&id).unwrap_or_default()).map(Some)
     }
 
@@ -350,7 +420,7 @@ impl PostgresStore {
             .bind(&entry.reversal_reason)
             .execute(&mut **tx)
             .await
-            .map_err(map_write_error)?;
+            .map_err(|error| self.map_journal_error(error))?;
         Ok(())
     }
 
@@ -381,16 +451,15 @@ impl PostgresStore {
             .bind(&line.metadata_json)
             .execute(&mut **tx)
             .await
-            .map_err(map_write_error)?;
+            .map_err(|error| self.map_journal_error(error))?;
         Ok(())
     }
 }
 
-async fn set_serializable(tx: &mut Transaction<'_, Postgres>) -> Result<(), KoloError> {
+async fn set_serializable(tx: &mut Transaction<'_, Postgres>) -> Result<(), sqlx::Error> {
     sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
         .execute(&mut **tx)
-        .await
-        .map_err(|error| KoloError::Store(format!("record_entry: isolation: {error}")))?;
+        .await?;
     Ok(())
 }
 
@@ -683,12 +752,94 @@ fn round_money(value: Money) -> Money {
     value.round_to(Money::DEFAULT_SCALE).unwrap_or(value)
 }
 
+fn payload_matches(request: &NewJournalEntry, existing: &JournalEntryV3) -> bool {
+    let both_defaulted_date = truncate_microseconds(request.entry_date)
+        == truncate_microseconds(request.created_at)
+        && truncate_microseconds(existing.entry_date) == truncate_microseconds(existing.created_at);
+    let same_entry_date = (request.is_reversal && existing.is_reversal)
+        || both_defaulted_date
+        || truncate_microseconds(request.entry_date) == truncate_microseconds(existing.entry_date);
+    if request.organisation_id != existing.organisation_id
+        || request.book_id != existing.book_id
+        || !same_entry_date
+        || request.description != existing.description
+        || request.source != existing.source
+        || request.created_by_user_id != existing.created_by_user_id
+        || request.correlation_id != existing.correlation_id
+        || request.is_reversal != existing.is_reversal
+        || request.reversed_entry_id != existing.reversed_entry_id
+        || request.reversal_reason != existing.reversal_reason
+        || canonical_metadata(&request.metadata) != canonical_metadata(&existing.metadata)
+    {
+        return false;
+    }
+    canonical_request_lines(request) == canonical_entry_lines(existing)
+}
+
+fn canonical_metadata(
+    metadata: &Option<BTreeMap<String, String>>,
+) -> Option<&BTreeMap<String, String>> {
+    metadata.as_ref().filter(|map| !map.is_empty())
+}
+
+fn canonical_request_lines(
+    request: &NewJournalEntry,
+) -> Vec<(String, bool, String, String, Option<String>)> {
+    let mut lines: Vec<_> = request
+        .lines
+        .iter()
+        .map(|l| {
+            (
+                l.account_id.to_string(),
+                l.is_debit,
+                round_money(l.amount).format_f8(),
+                l.currency.clone(),
+                l.description.clone(),
+            )
+        })
+        .collect();
+    lines.sort();
+    lines
+}
+
+fn canonical_entry_lines(
+    entry: &JournalEntryV3,
+) -> Vec<(String, bool, String, String, Option<String>)> {
+    let mut lines: Vec<_> = entry
+        .lines
+        .iter()
+        .map(|l| {
+            (
+                l.account_id.to_string(),
+                l.is_debit,
+                round_money(l.amount).format_f8(),
+                l.currency.clone(),
+                l.description.clone(),
+            )
+        })
+        .collect();
+    lines.sort();
+    lines
+}
+
 fn is_retryable(error: &KoloError) -> bool {
-    matches!(error, KoloError::Conflict(message) if message != "reference conflict")
+    matches!(error, KoloError::Conflict(message) if message != "reference conflict" && message != "reference already used with a different payload")
 }
 
 fn is_reference_conflict(error: &KoloError) -> bool {
     matches!(error, KoloError::Conflict(message) if message == "reference conflict")
+}
+
+impl PostgresStore {
+    pub(crate) fn map_journal_error(&self, error: sqlx::Error) -> KoloError {
+        let mapped = map_write_error(error);
+        match &mapped {
+            KoloError::Timeout(_) => self.metrics.record_timeout(),
+            KoloError::Conflict(msg) if msg == "deadlock retry" => self.metrics.record_deadlock(),
+            _ => {}
+        }
+        mapped
+    }
 }
 
 fn map_write_error(error: sqlx::Error) -> KoloError {
@@ -702,8 +853,16 @@ fn map_write_error(error: sqlx::Error) -> KoloError {
                 return KoloError::Conflict("sequence conflict".to_owned());
             }
             Some("40001") => return KoloError::Conflict("serialization retry".to_owned()),
+            Some("40P01") => return KoloError::Conflict("deadlock retry".to_owned()),
+            Some("57014") => {
+                return KoloError::Timeout("journal write: statement timeout".to_owned())
+            }
+            Some("55P03") => return KoloError::Timeout("journal write: lock timeout".to_owned()),
             _ => {}
         }
+    }
+    if matches!(error, sqlx::Error::PoolTimedOut) {
+        return KoloError::Timeout("journal write: pool acquire timed out".to_owned());
     }
     KoloError::Store(format!("journal write: {error}"))
 }

@@ -21,4 +21,11 @@ fn redact_leaves_transport_safe_variants_untouched() {
     let original = KoloError::Store("connection refused".to_owned()).to_string();
     let redacted = KoloError::Store("connection refused".to_owned()).redact("Account not found.");
     assert_eq!(redacted.to_string(), original);
+
+    let timeout = KoloError::Timeout("statement timeout".to_owned());
+    assert_eq!(timeout.code(), "timeout");
+    assert_eq!(
+        timeout.redact("ignored").to_string(),
+        "timeout: statement timeout"
+    );
 }

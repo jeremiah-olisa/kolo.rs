@@ -32,15 +32,20 @@ impl PeriodStore for PostgresStore {
                ON CONFLICT DO NOTHING"#,
             schema = self.schema
         );
-        sqlx::query(sql.as_str())
-            .bind(Uuid::now_v7().to_string())
-            .bind(year)
-            .bind(month)
-            .bind(actor)
-            .bind(organisation_id.map(|id| id.to_string()))
-            .execute(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("ensure_period: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str())
+                .bind(Uuid::now_v7().to_string())
+                .bind(year)
+                .bind(month)
+                .bind(actor)
+                .bind(organisation_id.map(|id| id.to_string())),
+            execute
+        )
+        .map_err(|error| KoloError::Store(format!("ensure_period: {error}")))?;
+        self.commit_if_rls(tx).await?;
         Ok(())
     }
 
@@ -79,24 +84,57 @@ impl PeriodStore for PostgresStore {
         actor: &str,
     ) -> Result<bool, KoloError> {
         validate_month(year, month)?;
-        self.ensure_period(organisation_id, year, month, actor)
-            .await?;
-        let sql = format!(
+        let mut tx = self.begin_tenant_tx(organisation_id).await?;
+        let org_key = organisation_id
+            .map(|id| id.to_string())
+            .unwrap_or_else(|| "system".to_owned());
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("{org_key}:{year}:{month}"))
+            .execute(&mut *tx)
+            .await
+            .map_err(|error| self.map_store_error("close_period: advisory lock", error))?;
+
+        let ensure_sql = format!(
+            r#"INSERT INTO {schema}."AccountingPeriods"
+               ("Id","Year","Month","PeriodStart","PeriodEnd","IsLocked",
+                "CreatedByUserId","CreatedAt","UpdatedAt","OrganisationId")
+               VALUES ($1::uuid,$2::int,$3::int,
+                       make_timestamptz($2::int,$3::int,1,0,0,0,'UTC'),
+                       make_timestamptz($2::int,$3::int,1,0,0,0,'UTC') + interval '1 month',
+                       false,$4,now(),now(),$5::uuid)
+               ON CONFLICT DO NOTHING"#,
+            schema = self.schema
+        );
+        sqlx::query(ensure_sql.as_str())
+            .bind(Uuid::now_v7().to_string())
+            .bind(year)
+            .bind(month)
+            .bind(actor)
+            .bind(organisation_id.map(|id| id.to_string()))
+            .execute(&mut *tx)
+            .await
+            .map_err(|error| self.map_store_error("close_period: ensure", error))?;
+
+        let lock_sql = format!(
             r#"UPDATE {schema}."AccountingPeriods"
                SET "IsLocked" = true, "LockedAt" = now(), "LockedByUserId" = $4,
                    "UpdatedAt" = now()
                WHERE "Year" = $2::int AND "Month" = $3::int
-                 AND "OrganisationId" IS NOT DISTINCT FROM $1::uuid"#,
+                 AND "OrganisationId" IS NOT DISTINCT FROM $1::uuid
+                 AND NOT "IsLocked""#,
             schema = self.schema
         );
-        let result = sqlx::query(sql.as_str())
+        let result = sqlx::query(lock_sql.as_str())
             .bind(organisation_id.map(|id| id.to_string()))
             .bind(year)
             .bind(month)
             .bind(actor)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await
-            .map_err(|error| KoloError::Store(format!("close_period: {error}")))?;
+            .map_err(|error| self.map_store_error("close_period: lock", error))?;
+        tx.commit()
+            .await
+            .map_err(|error| self.map_store_error("close_period: commit", error))?;
         Ok(result.rows_affected() > 0)
     }
 
@@ -120,13 +158,18 @@ impl PeriodStore for PostgresStore {
                      AND "OrganisationId" IS NOT DISTINCT FROM $1::uuid"#,
                 schema = self.schema
             );
-            let result = sqlx::query(sql.as_str())
-                .bind(organisation_id.map(|id| id.to_string()))
-                .bind(year)
-                .bind(month)
-                .execute(&self.pool)
-                .await
-                .map_err(|error| KoloError::Store(format!("unlock_period: {error}")))?;
+            let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+            let result = crate::rls_exec!(
+                self,
+                tx,
+                sqlx::query(sql.as_str())
+                    .bind(organisation_id.map(|id| id.to_string()))
+                    .bind(year)
+                    .bind(month),
+                execute
+            )
+            .map_err(|error| KoloError::Store(format!("unlock_period: {error}")))?;
+            self.commit_if_rls(tx).await?;
             Ok(result.rows_affected() > 0)
         }
     }
@@ -145,13 +188,19 @@ impl PeriodStore for PostgresStore {
                  AND "OrganisationId" IS NOT DISTINCT FROM $1::uuid"#,
             schema = self.schema
         );
-        sqlx::query_scalar::<_, bool>(sql.as_str())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(year)
-            .bind(month)
-            .fetch_one(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("is_period_locked: {error}")))
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let locked = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query_scalar::<_, bool>(sql.as_str())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(year)
+                .bind(month),
+            fetch_one
+        )
+        .map_err(|error| KoloError::Store(format!("is_period_locked: {error}")))?;
+        self.commit_if_rls(tx).await?;
+        Ok(locked)
     }
     async fn list_books(
         &self,
@@ -165,11 +214,15 @@ impl PeriodStore for PostgresStore {
                ORDER BY "Code""#,
             schema = self.schema
         );
-        let rows = sqlx::query(sql.as_str())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .fetch_all(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("list_books: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let rows = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str()).bind(organisation_id.map(|id| id.to_string())),
+            fetch_all
+        )
+        .map_err(|error| KoloError::Store(format!("list_books: {error}")))?;
+        self.commit_if_rls(tx).await?;
         rows.into_iter().map(|row| book_row(&row)).collect()
     }
 
@@ -189,16 +242,21 @@ impl PeriodStore for PostgresStore {
                VALUES ($1::uuid,$2,$3,$4,'General',$5::uuid,true,now(),$6)"#,
             schema = self.schema
         );
-        sqlx::query(sql.as_str())
-            .bind(id.to_string())
-            .bind(&name)
-            .bind(&code)
-            .bind(&currency)
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(actor)
-            .execute(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("create_book: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str())
+                .bind(id.to_string())
+                .bind(&name)
+                .bind(&code)
+                .bind(&currency)
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(actor),
+            execute
+        )
+        .map_err(|error| self.map_store_error("create_book", error))?;
+        self.commit_if_rls(tx).await?;
         Ok(BookRow {
             id: parse_ledger_id(&id.to_string())?,
             organisation_id,

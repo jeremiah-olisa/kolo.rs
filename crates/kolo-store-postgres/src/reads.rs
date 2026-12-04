@@ -74,16 +74,17 @@ impl LedgerReadStore for PostgresStore {
         push_order_by(&mut builder, request.sort, request.direction);
         builder.push(" LIMIT ").push_bind(fetch as i64);
 
-        let rows = builder
-            .build()
-            .fetch_all(&self.pool)
-            .await
+        let mut tx = self
+            .tenant_tx_if_rls(request.filter.organisation_id)
+            .await?;
+        let rows = crate::rls_exec!(self, tx, builder.build(), fetch_all)
             .map_err(|error| KoloError::Store(format!("list_journal_entries: {error}")))?;
 
         let has_more = rows.len() > page_size;
         let rows: Vec<&PgRow> = rows.iter().take(page_size).collect();
         let ids: Vec<String> = rows.iter().map(|row| row.get::<String, _>(0)).collect();
-        let mut lines = self.lines_by_entry(&ids).await?;
+        let mut lines = self.lines_by_entry_scoped(tx.as_mut(), &ids).await?;
+        self.commit_if_rls(tx).await?;
         let items = rows
             .iter()
             .map(|row| {
@@ -121,16 +122,16 @@ impl LedgerReadStore for PostgresStore {
             .push("::uuid AND e.\"Id\" = ")
             .push_bind(entry_id.to_string())
             .push("::uuid");
-        let row = builder
-            .build()
-            .fetch_optional(&self.pool)
-            .await
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let row = crate::rls_exec!(self, tx, builder.build(), fetch_optional)
             .map_err(|error| KoloError::Store(format!("get_journal_entry: {error}")))?;
         let Some(row) = row else {
+            self.commit_if_rls(tx).await?;
             return Ok(None);
         };
         let id: String = row.get(0);
-        let mut lines = self.lines_by_entry(&[id]).await?;
+        let mut lines = self.lines_by_entry_scoped(tx.as_mut(), &[id]).await?;
+        self.commit_if_rls(tx).await?;
         let lines = lines.remove(&row.get::<String, _>(0)).unwrap_or_default();
         entry_from_row(&row, lines).map(Some)
     }
@@ -161,14 +162,19 @@ impl LedgerReadStore for PostgresStore {
              ORDER BY a.\"Code\"",
             schema = self.schema
         );
-        let rows = sqlx::query(sql.as_str())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(book_id.map(|id| id.to_string()))
-            .bind(period.map(|(start, _)| start.format_dotnet_o()))
-            .bind(period.map(|(_, end)| end.format_dotnet_o()))
-            .fetch_all(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("trial_balance: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let rows = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(book_id.map(|id| id.to_string()))
+                .bind(period.map(|(start, _)| start.format_dotnet_o()))
+                .bind(period.map(|(_, end)| end.format_dotnet_o())),
+            fetch_all
+        )
+        .map_err(|error| KoloError::Store(format!("trial_balance: {error}")))?;
+        self.commit_if_rls(tx).await?;
         rows.into_iter()
             .map(|row| trial_balance_row(&row))
             .collect()
@@ -193,12 +199,17 @@ impl LedgerReadStore for PostgresStore {
              ORDER BY a.\"Code\"",
             schema = self.schema
         );
-        let rows = sqlx::query(sql.as_str())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(metadata_filter)
-            .fetch_all(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("list_accounts: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let rows = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(metadata_filter),
+            fetch_all
+        )
+        .map_err(|error| KoloError::Store(format!("list_accounts: {error}")))?;
+        self.commit_if_rls(tx).await?;
         rows.into_iter().map(|row| account_row(&row)).collect()
     }
 
@@ -232,15 +243,20 @@ impl LedgerReadStore for PostgresStore {
              ORDER BY e.\"SequenceNumber\", l.\"Id\"",
             schema = self.schema
         );
-        let rows = sqlx::query(sql.as_str())
-            .bind(account_id.to_string())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(book_id.map(|id| id.to_string()))
-            .bind(from_sequence)
-            .bind(to_sequence)
-            .fetch_all(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("general_ledger: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let rows = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str())
+                .bind(account_id.to_string())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(book_id.map(|id| id.to_string()))
+                .bind(from_sequence)
+                .bind(to_sequence),
+            fetch_all
+        )
+        .map_err(|error| KoloError::Store(format!("general_ledger: {error}")))?;
+        self.commit_if_rls(tx).await?;
         rows.into_iter()
             .map(|row| general_ledger_row(&row))
             .collect()
@@ -257,26 +273,29 @@ impl LedgerReadStore for PostgresStore {
             .push_bind(organisation_id.map(|id| id.to_string()))
             .push("::uuid AND e.\"Reference\" = ")
             .push_bind(reference.to_owned());
-        let row = builder
-            .build()
-            .fetch_optional(&self.pool)
-            .await
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let row = crate::rls_exec!(self, tx, builder.build(), fetch_optional)
             .map_err(|error| KoloError::Store(format!("entry_reference: {error}")))?;
         let Some(row) = row else {
+            self.commit_if_rls(tx).await?;
             return Ok(None);
         };
         let entry_id = parse_ledger_id(row.get::<String, _>(0).as_str())?;
-        let reversed_by: Option<String> = sqlx::query_scalar(&format!(
-            "SELECT \"Id\"::text FROM {schema}.\"JournalEntries\" \
+        let reversed_by: Option<String> = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query_scalar(&format!(
+                "SELECT \"Id\"::text FROM {schema}.\"JournalEntries\" \
                  WHERE \"ReversedEntryId\" = $1::uuid \
                    AND \"OrganisationId\" IS NOT DISTINCT FROM $2::uuid LIMIT 1",
-            schema = self.schema
-        ))
-        .bind(entry_id.to_string())
-        .bind(organisation_id.map(|id| id.to_string()))
-        .fetch_optional(&self.pool)
-        .await
+                schema = self.schema
+            ))
+            .bind(entry_id.to_string())
+            .bind(organisation_id.map(|id| id.to_string())),
+            fetch_optional
+        )
         .map_err(|error| KoloError::Store(format!("entry_reference: {error}")))?;
+        self.commit_if_rls(tx).await?;
         Ok(Some(JournalEntryReferenceInfo {
             entry_id,
             reference: row.get(2),
@@ -349,16 +368,21 @@ impl LedgerReadStore for PostgresStore {
              ON CONFLICT DO NOTHING",
             schema = self.schema
         );
-        sqlx::query(sql.as_str())
-            .bind(snapshot.organisation_id.map(|id| id.to_string()))
-            .bind(snapshot.book_id.to_string())
-            .bind(snapshot.account_id.to_string())
-            .bind(snapshot.through_sequence)
-            .bind(snapshot.net_debit_positive.format_f8())
-            .bind(snapshot.chain_hash)
-            .execute(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("upsert_balance_snapshot: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(snapshot.organisation_id).await?;
+        crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str())
+                .bind(snapshot.organisation_id.map(|id| id.to_string()))
+                .bind(snapshot.book_id.to_string())
+                .bind(snapshot.account_id.to_string())
+                .bind(snapshot.through_sequence)
+                .bind(snapshot.net_debit_positive.format_f8())
+                .bind(snapshot.chain_hash),
+            execute
+        )
+        .map_err(|error| KoloError::Store(format!("upsert_balance_snapshot: {error}")))?;
+        self.commit_if_rls(tx).await?;
         Ok(())
     }
 }
@@ -470,18 +494,23 @@ impl PostgresStore {
              ORDER BY e.\"SequenceNumber\" DESC LIMIT 1",
             schema = self.schema
         );
-        sqlx::query_scalar::<_, String>(sql.as_str())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(book_id.to_string())
-            .bind(through_sequence)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("build_balance_snapshot: {error}")))?
-            .ok_or_else(|| {
-                KoloError::NotFound(format!(
-                    "no journal entry at or before sequence {through_sequence}"
-                ))
-            })
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let hash = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query_scalar::<_, String>(sql.as_str())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(book_id.to_string())
+                .bind(through_sequence),
+            fetch_optional
+        )
+        .map_err(|error| KoloError::Store(format!("build_balance_snapshot: {error}")))?;
+        self.commit_if_rls(tx).await?;
+        hash.ok_or_else(|| {
+            KoloError::NotFound(format!(
+                "no journal entry at or before sequence {through_sequence}"
+            ))
+        })
     }
 
     /// Resolve the snapshot and delta window for one balance reading.
@@ -539,12 +568,18 @@ impl PostgresStore {
                AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid)",
             schema = self.schema
         );
-        sqlx::query_scalar::<_, i64>(sql.as_str())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(book_id.map(|id| id.to_string()))
-            .fetch_one(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("head_sequence: {error}")))
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let seq = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query_scalar::<_, i64>(sql.as_str())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(book_id.map(|id| id.to_string())),
+            fetch_one
+        )
+        .map_err(|error| KoloError::Store(format!("head_sequence: {error}")))?;
+        self.commit_if_rls(tx).await?;
+        Ok(seq)
     }
 
     async fn account_type(
@@ -558,13 +593,19 @@ impl PostgresStore {
                AND (a.\"OrganisationId\" IS NOT DISTINCT FROM $2::uuid OR a.\"IsSystem\")",
             schema = self.schema
         );
-        let text = sqlx::query_scalar::<_, String>(sql.as_str())
-            .bind(account_id.to_string())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("account_type: {error}")))?
-            .ok_or_else(|| KoloError::NotFound(format!("Account {account_id} not found.")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let text = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query_scalar::<_, String>(sql.as_str())
+                .bind(account_id.to_string())
+                .bind(organisation_id.map(|id| id.to_string())),
+            fetch_optional
+        )
+        .map_err(|error| KoloError::Store(format!("account_type: {error}")))?;
+        self.commit_if_rls(tx).await?;
+        let text =
+            text.ok_or_else(|| KoloError::NotFound(format!("Account {account_id} not found.")))?;
         account_type_from_text(&text)
             .ok_or_else(|| KoloError::Store(format!("unknown account type {text:?}")))
     }
@@ -587,14 +628,19 @@ impl PostgresStore {
              ORDER BY s.\"ThroughSequenceNumber\" DESC LIMIT 1",
             schema = self.schema
         );
-        let row = sqlx::query(sql.as_str())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(book_id.map(|id| id.to_string()))
-            .bind(account_id.to_string())
-            .bind(through_sequence)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("latest_snapshot: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let row = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(book_id.map(|id| id.to_string()))
+                .bind(account_id.to_string())
+                .bind(through_sequence),
+            fetch_optional
+        )
+        .map_err(|error| KoloError::Store(format!("latest_snapshot: {error}")))?;
+        self.commit_if_rls(tx).await?;
         let Some(row) = row else {
             return Ok(None);
         };
@@ -623,15 +669,20 @@ impl PostgresStore {
              ORDER BY e.\"SequenceNumber\", l.\"Id\"",
             schema = self.schema
         );
-        let rows = sqlx::query(sql.as_str())
-            .bind(account_id.to_string())
-            .bind(organisation_id.map(|id| id.to_string()))
-            .bind(book_id.map(|id| id.to_string()))
-            .bind(after_sequence)
-            .bind(through_sequence)
-            .fetch_all(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("list_deltas: {error}")))?;
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let rows = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str())
+                .bind(account_id.to_string())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(book_id.map(|id| id.to_string()))
+                .bind(after_sequence)
+                .bind(through_sequence),
+            fetch_all
+        )
+        .map_err(|error| KoloError::Store(format!("list_deltas: {error}")))?;
+        self.commit_if_rls(tx).await?;
         rows.into_iter()
             .map(|row| {
                 Ok(BalanceDelta {
@@ -648,16 +699,16 @@ impl PostgresStore {
             QueryBuilder::<Postgres>::new(format!("SELECT COUNT(*) FROM {}.", self.schema));
         builder.push("\"JournalEntries\" e WHERE 1=1");
         push_filters(&mut builder, filter);
-        let count: i64 = builder
-            .build_query_scalar()
-            .fetch_one(&self.pool)
-            .await
+        let mut tx = self.tenant_tx_if_rls(filter.organisation_id).await?;
+        let count: i64 = crate::rls_exec!(self, tx, builder.build_query_scalar(), fetch_one)
             .map_err(|error| KoloError::Store(format!("count_entries: {error}")))?;
+        self.commit_if_rls(tx).await?;
         Ok(count as usize)
     }
 
-    pub(crate) async fn lines_by_entry(
+    pub(crate) async fn lines_by_entry_scoped(
         &self,
+        mut tx: Option<&mut sqlx::Transaction<'_, Postgres>>,
         ids: &[String],
     ) -> Result<HashMap<String, Vec<JournalLineV3>>, KoloError> {
         if ids.is_empty() {
@@ -674,11 +725,21 @@ impl PostgresStore {
              ORDER BY l.\"Id\"",
             schema = self.schema
         );
-        let rows = sqlx::query(sql.as_str())
-            .bind(ids)
-            .fetch_all(&self.pool)
-            .await
-            .map_err(|error| KoloError::Store(format!("lines_by_entry: {error}")))?;
+        let rows = match tx.as_mut() {
+            Some(t) => {
+                sqlx::query(sql.as_str())
+                    .bind(ids)
+                    .fetch_all(&mut ***t)
+                    .await
+            }
+            None => {
+                sqlx::query(sql.as_str())
+                    .bind(ids)
+                    .fetch_all(&self.pool)
+                    .await
+            }
+        }
+        .map_err(|error| KoloError::Store(format!("lines_by_entry: {error}")))?;
         let mut grouped: HashMap<String, Vec<JournalLineV3>> = HashMap::new();
         for row in rows {
             let entry_id: String = row.get(0);

@@ -30,6 +30,9 @@ pub enum KoloError {
     #[error("store error: {0}")]
     Store(String),
 
+    #[error("timeout: {0}")]
+    Timeout(String),
+
     #[error("serialization error: {0}")]
     Serialization(#[from] serde_json::Error),
 }
@@ -62,6 +65,7 @@ impl KoloError {
             Self::PeriodLocked(_) => "period_locked",
             Self::Integrity(_) => "integrity_violation",
             Self::Store(_) => "store_error",
+            Self::Timeout(_) => "timeout",
             Self::Serialization(_) => "serialization_error",
         }
     }

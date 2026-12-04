@@ -48,6 +48,7 @@ pub(crate) fn error_status(error: &KoloError) -> StatusCode {
         KoloError::PeriodLocked(_) => StatusCode::UNPROCESSABLE_ENTITY,
         KoloError::Integrity(_) => StatusCode::INTERNAL_SERVER_ERROR,
         KoloError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        KoloError::Timeout(_) => StatusCode::SERVICE_UNAVAILABLE,
     }
 }
 
@@ -70,6 +71,7 @@ fn public_error_message(error: &KoloError) -> String {
         KoloError::Config(_) => "configuration invalid".to_owned(),
         KoloError::Integrity(_) => "ledger integrity check failed".to_owned(),
         KoloError::Store(_) => "storage operation failed".to_owned(),
+        KoloError::Timeout(_) => "storage operation timed out".to_owned(),
         KoloError::Serialization(_) => "request or response serialization failed".to_owned(),
     }
 }

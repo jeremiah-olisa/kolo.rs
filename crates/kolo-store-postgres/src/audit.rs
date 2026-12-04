@@ -50,17 +50,16 @@ impl PostgresStore {
             .push(" AND e.\"OrganisationId\" IS NOT DISTINCT FROM ")
             .push_bind(organisation_id.map(|id| id.to_string()))
             .push("::uuid ORDER BY e.\"SequenceNumber\" ASC");
-        let rows = builder
-            .build()
-            .fetch_all(&self.pool)
-            .await
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let rows = crate::rls_exec!(self, tx, builder.build(), fetch_all)
             .map_err(|error| KoloError::Store(format!("audit load entries: {error}")))?;
 
         let ids: Vec<String> = rows
             .iter()
             .map(|row| sqlx::Row::get::<String, _>(row, 0))
             .collect();
-        let mut lines = self.lines_by_entry(&ids).await?;
+        let mut lines = self.lines_by_entry_scoped(tx.as_mut(), &ids).await?;
+        self.commit_if_rls(tx).await?;
         rows.iter()
             .map(|row| {
                 let id: String = sqlx::Row::get(row, 0);

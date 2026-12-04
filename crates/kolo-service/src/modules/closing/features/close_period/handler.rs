@@ -25,23 +25,37 @@ impl Action for ClosePeriodCommand {
         let (start, end) = month_window(year, month)?;
         let actor = ctx.principal.actor_id.to_string();
 
+        // Verify the closing chart exists before locking the period so a
+        // missing Income Summary / Retained Earnings account does not leave
+        // the month locked with zero closing entries.
+        let accounts = ctx
+            .read_store()?
+            .list_accounts(ctx.tenant_id(), None)
+            .await?;
+        let _ = account_by_code(&accounts, INCOME_SUMMARY, "Income Summary")?;
+        let _ = account_by_code(&accounts, RETAINED_EARNINGS, "Retained Earnings")?;
+
         ctx.period_store()?
             .ensure_period(ctx.tenant_id(), year, month as i32, &actor)
             .await?;
         // Lock first, exactly like the C# contract expects, so no normal posting
         // can land while the books are being closed. Closing entries themselves
         // are exempt from the lock.
-        let locked = ctx
+        let newly_locked = ctx
             .period_store()?
             .close_period(ctx.tenant_id(), year, month as i32, &actor)
             .await?;
 
-        let entries = self.generate(ctx, book_id, year, month, start, end).await?;
+        let entries = if newly_locked {
+            self.generate(ctx, book_id, year, month, start, end).await?
+        } else {
+            Vec::new()
+        };
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(ClosePeriodResponse {
             year,
             month: month as i32,
-            locked,
+            locked: true,
             entries,
         })
     }

@@ -15,16 +15,14 @@ impl Action for LockPeriodCommand {
         ctx.require(REALM_PERIOD_MANAGE)?;
         validate(&self)?;
         let actor = ctx.principal.actor_id.to_string();
-        let locked = {
-            ctx.period_store()?
-                .set_period_locked(ctx.tenant_id(), self.year, self.month, true, &actor)
-                .await?
-        };
+        ctx.period_store()?
+            .set_period_locked(ctx.tenant_id(), self.year, self.month, true, &actor)
+            .await?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(LockPeriodResponse {
             year: self.year,
             month: self.month,
-            locked,
+            locked: true,
         })
     }
 }

@@ -42,6 +42,10 @@ fn error_status_maps_every_variant_to_a_stable_status() {
             StatusCode::INTERNAL_SERVER_ERROR,
         ),
         (
+            KoloError::Timeout("statement timeout".into()),
+            StatusCode::SERVICE_UNAVAILABLE,
+        ),
+        (
             KoloError::Serialization(serialization),
             StatusCode::BAD_REQUEST,
         ),
