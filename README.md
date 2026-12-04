@@ -169,10 +169,11 @@ kolo-core  <-  kolo-service  <-  kolo-server
 
 `journal.record_entry` deserialises its command, validates the
 double-entry shape and permissions, resolves the period lock, then asks the store
-to append. The store opens a serializable transaction, allocates the next
-per-tenant sequence, verifies each account's computed `balance_before` /
-`balance_after`, links the entry to the chain tail, and inserts the entry and
-lines atomically. Replays with the same idempotency key return the original
+to append. The store opens a transaction, takes the tenant's chain lock,
+reads the chain tail (next sequence and previous hash) in one indexed pass,
+verifies each account's computed `balance_before` / `balance_after`, and
+inserts the entry and lines atomically. Shared system accounts are locked
+separately, so two tenants cannot race the same balance. Replays with the same idempotency key return the original
 result. The database triggers refuse `UPDATE` and `TRUNCATE` on journal tables,
 so the only way to correct history is a reversal entry.
 
@@ -386,13 +387,23 @@ Store integration tests need a live Postgres and `KOLO_TEST_DATABASE_URL`:
 docker run -d --rm --name kolo-pg-test \
   -p 55432:5432 -e POSTGRES_PASSWORD=pg postgres:16-alpine
 
-for f in migrations/postgres/000*.sql; do
-  psql "postgres://postgres:pg@127.0.0.1:55432/postgres" -v ON_ERROR_STOP=1 -f "$f"
+# 0005 (optional RLS) is applied by scripts/gate-rls.sh, not here.
+for f in migrations/postgres/0001_init.sql \
+         migrations/postgres/0002_append_only_truncate_guards.sql \
+         migrations/postgres/0003_balance_snapshots.sql \
+         migrations/postgres/0004_read_indexes.sql; do
+  psql "postgres://postgres:pg@127.0.0.1:55432/postgres" -v ON_ERROR_STOP=1 -q -f "$f"
 done
 
 KOLO_TEST_DATABASE_URL='postgres://postgres:pg@127.0.0.1:55432/postgres' \
   cargo test --workspace
 ```
+
+Two gates need more than the default suite. `just gate-rls` creates its own
+database, applies `0005`, and proves append-only and RLS from `psql`.
+`just gate-perf` runs the strict envelope (`KOLO_STRICT_PERF=1`: 50-writer
+burst < 2 s, p95 < 25 ms at 4 writers, >= 300 rps mixed). `just gate-all` runs
+`check`, `gate-rls`, and `gate-perf`.
 
 The C# interoperability gate lives in the sibling `kolo.net` repository
 (`Kolo.Rust.Client` plus `tests/Kolo.Ledger.Tests/Rust*.cs`). It runs the same

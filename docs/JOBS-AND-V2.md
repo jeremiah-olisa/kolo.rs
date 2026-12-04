@@ -223,7 +223,7 @@ checks.
 
 `accounts.get_balance` keeps the authoritative C# path and adds an opt-in
 snapshot mode. The write path is unchanged: `BalanceGuard` must read
-authoritative rows inside its `SERIALIZABLE` transaction.
+authoritative rows inside its write transaction, under the tenant chain lock.
 
 | Mode | Request | Behaviour |
 |---|---|---|

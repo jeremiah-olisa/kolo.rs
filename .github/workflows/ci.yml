@@ -20,3 +20,42 @@ jobs:
         run: cargo test --workspace
       - name: architecture
         run: cargo test -p kolo-archtests -- --nocapture
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5439:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: apply migrations
+        run: |
+          for migration in migrations/postgres/0001_init.sql \
+            migrations/postgres/0002_append_only_truncate_guards.sql \
+            migrations/postgres/0003_balance_snapshots.sql \
+            migrations/postgres/0004_read_indexes.sql; do
+            psql "postgres://postgres:postgres@127.0.0.1:5439/postgres" \
+              -v ON_ERROR_STOP=1 -q -f "$migration"
+          done
+      - name: workspace tests
+        env:
+          KOLO_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5439/postgres
+        run: cargo test --workspace -- --test-threads=1
+      - name: RLS and migration gate
+        env:
+          KOLO_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5439/postgres
+          KOLO_TEST_ADMIN_URL: postgres://postgres:postgres@127.0.0.1:5439/postgres
+          KOLO_RLS_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5439/kolo_rls_test
+        run: ./scripts/gate-rls.sh

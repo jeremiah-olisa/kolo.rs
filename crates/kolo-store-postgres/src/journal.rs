@@ -109,9 +109,7 @@ impl PostgresStore {
             .await
             .map_err(|error| self.map_store_error("record_entry: begin", error))?;
         validate_request(request)?;
-        set_serializable(&mut tx)
-            .await
-            .map_err(|error| self.map_journal_error(error))?;
+        self.lock_chain(&mut tx, request.organisation_id).await?;
         self.set_tenant_local(&mut tx, request.organisation_id)
             .await?;
 
@@ -119,16 +117,14 @@ impl PostgresStore {
         self.lock_period_shared(&mut tx, request.organisation_id, entry_date)
             .await?;
         self.assert_period_open(&mut tx, request).await?;
-        let sequence_number = self.next_sequence(&mut tx, request).await?;
-        let previous_hash = self
-            .previous_hash(&mut tx, request, sequence_number)
-            .await?;
+        let (sequence_number, previous_hash) =
+            self.chain_tail(&mut tx, request.organisation_id).await?;
         let account_ids = account_id_bindings(request);
-        let accounts = self
+        let mut accounts = self
             .account_balances(&mut tx, request.organisation_id, None, &account_ids)
             .await?;
         assert_system_accounts_postable(request, &accounts)?;
-        let book_accounts = self
+        let mut book_accounts = self
             .account_balances(
                 &mut tx,
                 request.organisation_id,
@@ -136,6 +132,23 @@ impl PostgresStore {
                 &account_ids,
             )
             .await?;
+        // System accounts are shared across tenants, so the chain lock does
+        // not cover them. Lock them and re-read: the guard must see everything
+        // committed before the lock was granted.
+        if accounts.values().any(|state| state.is_system) {
+            self.lock_system_accounts(&mut tx, &accounts).await?;
+            accounts = self
+                .account_balances(&mut tx, request.organisation_id, None, &account_ids)
+                .await?;
+            book_accounts = self
+                .account_balances(
+                    &mut tx,
+                    request.organisation_id,
+                    Some(request.book_id),
+                    &account_ids,
+                )
+                .await?;
+        }
         ensure_accounts_exist(request, &accounts)?;
 
         let balances = accumulate_balances(request, &accounts)?;
@@ -204,21 +217,34 @@ impl PostgresStore {
         tx: &mut Transaction<'_, Postgres>,
         request: &NewJournalEntry,
     ) -> Result<(), KoloError> {
-        let sql = format!(
-            "SELECT 1 FROM {schema}.\"AccountingPeriods\" p \
-             WHERE p.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
-               AND p.\"IsLocked\" \
-               AND p.\"PeriodStart\" <= $2::timestamptz \
-               AND p.\"PeriodEnd\" >= $2::timestamptz LIMIT 1",
-            schema = self.schema
-        );
         // Closing entries are dated inside the month they close, exactly like
         // C# `FinanceConstants.SourceClosing`, so they must bypass the lock.
         if request.source == SOURCE_CLOSING {
             return Ok(());
         }
-        let locked = sqlx::query_scalar::<_, i32>(sql.as_str())
-            .bind(request.organisation_id.map(|id| id.to_string()))
+        let predicate = tenant_predicate("p.\"OrganisationId\"", request.organisation_id, "$1");
+        let date_placeholder = if request.organisation_id.is_some() {
+            "$2"
+        } else {
+            "$1"
+        };
+        // Keep the C# boundary: `PeriodEnd >= entry_date` is inclusive, so an
+        // entry exactly at the next month's start still belongs to the closing
+        // period.
+        let sql = format!(
+            "SELECT 1 FROM {schema}.\"AccountingPeriods\" p \
+             WHERE {predicate} \
+               AND p.\"IsLocked\" \
+               AND p.\"PeriodStart\" <= {date_placeholder}::timestamptz \
+               AND p.\"PeriodEnd\" >= {date_placeholder}::timestamptz \
+             LIMIT 1",
+            schema = self.schema
+        );
+        let mut query = sqlx::query_scalar::<_, i32>(sql.as_str());
+        if let Some(id) = request.organisation_id {
+            query = query.bind(id.to_string());
+        }
+        let locked = query
             .bind(request.entry_date.format_dotnet_o())
             .fetch_optional(&mut **tx)
             .await
@@ -233,62 +259,35 @@ impl PostgresStore {
         Ok(())
     }
 
-    async fn next_sequence(
+    /// Read the tenant's chain tail in one indexed pass.
+    ///
+    /// Returns the next sequence number and the hash it must link to. An
+    /// empty chain starts at `1` with the genesis hash.
+    async fn chain_tail(
         &self,
         tx: &mut Transaction<'_, Postgres>,
-        request: &NewJournalEntry,
-    ) -> Result<i64, KoloError> {
+        organisation_id: Option<LedgerId>,
+    ) -> Result<(i64, String), KoloError> {
+        let predicate = tenant_predicate("e.\"OrganisationId\"", organisation_id, "$1");
         let sql = format!(
-            "SELECT (COALESCE(MAX(e.\"SequenceNumber\"), 0) + 1)::bigint \
+            "SELECT e.\"SequenceNumber\", e.\"Hash\" \
              FROM {schema}.\"JournalEntries\" e \
-             WHERE e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid",
+             WHERE {predicate} \
+             ORDER BY e.\"SequenceNumber\" DESC LIMIT 1",
             schema = self.schema
         );
-        sqlx::query_scalar::<_, i64>(sql.as_str())
-            .bind(request.organisation_id.map(|id| id.to_string()))
-            .fetch_one(&mut **tx)
-            .await
-            .map_err(|error| self.map_journal_error(error))
-    }
-
-    async fn previous_hash(
-        &self,
-        tx: &mut Transaction<'_, Postgres>,
-        request: &NewJournalEntry,
-        sequence_number: i64,
-    ) -> Result<String, KoloError> {
-        if sequence_number == 1 {
-            // Existence, not a total: EXISTS returns on the first row.
-            let exists = sqlx::query_scalar::<_, bool>(&format!(
-                "SELECT EXISTS (SELECT 1 FROM {schema}.\"JournalEntries\" e \
-                 WHERE e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid)",
-                schema = self.schema
-            ))
-            .bind(request.organisation_id.map(|id| id.to_string()))
-            .fetch_one(&mut **tx)
-            .await
-            .map_err(|error| self.map_journal_error(error))?;
-            if !exists {
-                return Ok(GENESIS_HASH.to_owned());
-            }
+        let mut query = sqlx::query_as::<_, (i64, String)>(sql.as_str());
+        if let Some(id) = organisation_id {
+            query = query.bind(id.to_string());
         }
-        let sql = format!(
-            "SELECT e.\"Hash\" FROM {schema}.\"JournalEntries\" e \
-             WHERE e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
-               AND e.\"SequenceNumber\" = $2::bigint",
-            schema = self.schema
-        );
-        sqlx::query_scalar::<_, String>(sql.as_str())
-            .bind(request.organisation_id.map(|id| id.to_string()))
-            .bind(sequence_number - 1)
+        let tail = query
             .fetch_optional(&mut **tx)
             .await
-            .map_err(|error| self.map_journal_error(error))?
-            .ok_or_else(|| {
-                KoloError::Conflict(format!(
-                    "chain tail missing before sequence {sequence_number}"
-                ))
-            })
+            .map_err(|error| self.map_journal_error(error))?;
+        Ok(match tail {
+            Some((sequence_number, hash)) => (sequence_number + 1, hash),
+            None => (1, GENESIS_HASH.to_owned()),
+        })
     }
 
     async fn account_balances(
@@ -456,11 +455,55 @@ impl PostgresStore {
     }
 }
 
-async fn set_serializable(tx: &mut Transaction<'_, Postgres>) -> Result<(), sqlx::Error> {
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
-        .execute(&mut **tx)
-        .await?;
-    Ok(())
+impl PostgresStore {
+    /// Serialize writers on one tenant's hash chain for the whole transaction.
+    ///
+    /// The lock is transaction-scoped, keyed on the tenant, and database-wide,
+    /// so different tenants write in parallel and multiple service instances
+    /// still see one chain. The `(OrganisationId, SequenceNumber)` unique
+    /// index remains the backstop for a lock that is somehow bypassed.
+    pub(crate) async fn lock_chain(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        organisation_id: Option<LedgerId>,
+    ) -> Result<(), KoloError> {
+        let key = organisation_id
+            .map(|id| id.to_string())
+            .unwrap_or_else(|| "system".to_owned());
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("chain:{key}"))
+            .execute(&mut **tx)
+            .await
+            .map_err(|error| self.map_journal_error(error))?;
+        Ok(())
+    }
+
+    /// Serialize writers that touch a shared system account.
+    ///
+    /// Normal accounts belong to one tenant and are covered by the chain
+    /// lock. `OrganisationId IS NULL` accounts are shared, so two tenants can
+    /// otherwise read the same balance and both pass the guards. Keys are
+    /// acquired in sorted order to rule out lock-order cycles.
+    async fn lock_system_accounts(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        accounts: &HashMap<LedgerId, AccountState>,
+    ) -> Result<(), KoloError> {
+        let mut account_ids: Vec<String> = accounts
+            .iter()
+            .filter(|(_, state)| state.is_system)
+            .map(|(account_id, _)| account_id.to_string())
+            .collect();
+        account_ids.sort();
+        for account_id in account_ids {
+            sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+                .bind(format!("account:{account_id}"))
+                .execute(&mut **tx)
+                .await
+                .map_err(|error| self.map_journal_error(error))?;
+        }
+        Ok(())
+    }
 }
 
 /// Map one authoritative balance row into the account projection.
@@ -839,6 +882,22 @@ impl PostgresStore {
             _ => {}
         }
         mapped
+    }
+}
+
+/// Indexable predicate for a nullable `OrganisationId` column.
+///
+/// `IS NOT DISTINCT FROM` is null-safe but stops Postgres using a btree
+/// prefix as an index condition: `next_sequence` then scans every tenant's
+/// range, and under `SERIALIZABLE` takes predicate locks across all of them.
+/// That turns independent tenants into SSI conflicts. A plain equality (or
+/// `IS NULL` for the system band) keeps the per-tenant index range and its
+/// locks per tenant.
+fn tenant_predicate(column: &str, organisation_id: Option<LedgerId>, placeholder: &str) -> String {
+    if organisation_id.is_some() {
+        format!("{column} = {placeholder}::uuid")
+    } else {
+        format!("{column} IS NULL")
     }
 }
 

@@ -181,34 +181,31 @@ impl PostgresStore {
     /// Refuse to change `AllowNegativeBalance` once the account has postings.
     async fn assert_negative_balance_change_allowed(
         &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         account_id: LedgerId,
         organisation_id: Option<LedgerId>,
         requested: bool,
     ) -> Result<(), KoloError> {
         // EXISTS stops at the first posting; COUNT had to walk every line
         // on an account that may carry millions of them just to answer
-        // "has anything been posted?".
-        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
-        let current: Option<(bool, bool, String)> = crate::rls_exec!(
-            self,
-            tx,
-            sqlx::query_as(&format!(
-                r#"SELECT a."AllowNegativeBalance",
-                          EXISTS (
-                              SELECT 1 FROM {schema}."JournalLines" l WHERE l."AccountId" = a."Id"
-                          ),
-                          a."Code"
-                   FROM {schema}."Accounts" a
-                   WHERE a."Id" = $1::uuid
-                     AND a."OrganisationId" IS NOT DISTINCT FROM $2::uuid"#,
-                schema = self.schema
-            ))
-            .bind(account_id.to_string())
-            .bind(organisation_id.map(|id| id.to_string())),
-            fetch_optional
-        )
+        // "has anything been posted?". Reading inside the caller's
+        // transaction keeps it consistent with the UPDATE that follows.
+        let current: Option<(bool, bool, String)> = sqlx::query_as(&format!(
+            r#"SELECT a."AllowNegativeBalance",
+                      EXISTS (
+                          SELECT 1 FROM {schema}."JournalLines" l WHERE l."AccountId" = a."Id"
+                      ),
+                      a."Code"
+               FROM {schema}."Accounts" a
+               WHERE a."Id" = $1::uuid
+                 AND a."OrganisationId" IS NOT DISTINCT FROM $2::uuid"#,
+            schema = self.schema
+        ))
+        .bind(account_id.to_string())
+        .bind(organisation_id.map(|id| id.to_string()))
+        .fetch_optional(&mut **tx)
+        .await
         .map_err(|error| self.map_store_error("update_account", error))?;
-        self.commit_if_rls(tx).await?;
         let Some((existing, has_postings, code)) = current else {
             return Err(KoloError::NotFound(format!(
                 "Account {account_id} not found."
@@ -238,10 +235,6 @@ impl KoloStore for PostgresStore {
         clear_minimum_balance: bool,
         updated_by_user_id: Option<String>,
     ) -> Result<(), KoloError> {
-        if let Some(requested) = allow_negative_balance {
-            self.assert_negative_balance_change_allowed(account_id, organisation_id, requested)
-                .await?;
-        }
         let sql = format!(
             r#"UPDATE {schema}."Accounts"
                SET "Name" = COALESCE($3, "Name"),
@@ -255,24 +248,45 @@ impl KoloStore for PostgresStore {
                  AND "OrganisationId" IS NOT DISTINCT FROM $2::uuid"#,
             schema = self.schema
         );
-        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
-        let result = crate::rls_exec!(
-            self,
-            tx,
-            sqlx::query(sql.as_str())
-                .bind(account_id.to_string())
-                .bind(organisation_id.map(|id| id.to_string()))
-                .bind(name)
-                .bind(metadata_json)
-                .bind(allow_negative_balance)
-                .bind(allow_contra_normal_posting)
-                .bind(updated_by_user_id)
-                .bind(minimum_balance.map(|value| value.format_f8()))
-                .bind(clear_minimum_balance),
-            execute
-        )
-        .map_err(|error| self.map_store_error("update_account", error))?;
-        self.commit_if_rls(tx).await?;
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .map_err(|error| self.map_store_error("update_account: begin", error))?;
+        // Serialize policy changes with postings on this tenant chain, and
+        // with postings to a shared system account.
+        self.lock_chain(&mut tx, organisation_id).await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("account:{account_id}"))
+            .execute(&mut *tx)
+            .await
+            .map_err(|error| self.map_store_error("update_account: lock", error))?;
+        self.set_tenant_local(&mut tx, organisation_id).await?;
+        if let Some(requested) = allow_negative_balance {
+            self.assert_negative_balance_change_allowed(
+                &mut tx,
+                account_id,
+                organisation_id,
+                requested,
+            )
+            .await?;
+        }
+        let result = sqlx::query(sql.as_str())
+            .bind(account_id.to_string())
+            .bind(organisation_id.map(|id| id.to_string()))
+            .bind(name)
+            .bind(metadata_json)
+            .bind(allow_negative_balance)
+            .bind(allow_contra_normal_posting)
+            .bind(updated_by_user_id)
+            .bind(minimum_balance.map(|value| value.format_f8()))
+            .bind(clear_minimum_balance)
+            .execute(&mut *tx)
+            .await
+            .map_err(|error| self.map_store_error("update_account", error))?;
+        tx.commit()
+            .await
+            .map_err(|error| self.map_store_error("update_account: commit", error))?;
         if result.rows_affected() == 0 {
             return Err(KoloError::NotFound(format!(
                 "Account {account_id} not found."

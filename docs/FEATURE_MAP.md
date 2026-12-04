@@ -73,15 +73,16 @@ The new read surface is additive; the C# semantics stay available.
   cursor is the same base64 JSON as C# `JournalEntryReference`.
 - Snapshot key: `(organisation_id, book_id, account_id, through_sequence)`.
   Read = snapshot + delta. Current balances only; as-of-date stays live SQL.
-  `BalanceGuard` must use `authoritative` inside its `SERIALIZABLE` transaction.
+  `BalanceGuard` must use `authoritative` inside the write transaction, under the tenant chain lock.
 - `recompute_entry_balances` reports before/after drift and never repairs it.
 
 ## Write path (record_entry)
 
-`journal.record_entry` is atomic in one `SERIALIZABLE` transaction:
+`journal.record_entry` is atomic in one transaction, serialised per tenant by a transaction-scoped advisory lock:
 
-- `MAX(SequenceNumber) + 1` per tenant, with a 3-attempt retry on unique
-  conflict / serialization failure. Books do not partition the chain.
+- The chain tail read returns `MAX(SequenceNumber) + 1` and the tail hash in
+  one indexed pass. Books do not partition the chain. A unique-conflict retry
+  remains the cross-process backstop.
 - `PreviousHash` is the tenant tail hash, or `GENESIS` for sequence 1.
 - Before/after balances follow the C# rule: one natural balance per account
   per entry, then every line on that account gets the same pair.
@@ -112,7 +113,8 @@ non-ok report retries and eventually dead-letters.
 creates the current month plus `monthsAhead` (capped at 60).
 `closing.close_period` ensures the row exists then sets `IsLocked`, `LockedAt`
 and `LockedByUserId`. Re-running close is idempotent. `record_entry` reads this
-flag inside its `SERIALIZABLE` transaction and rejects a locked period.
+flag inside its transaction, under the period advisory lock, and rejects a
+locked period.
 
 The `period_rollover` job calls `periods.ensure_future`; `close_period` calls
 `closing.close_period` with `{year, month}`. The `outbound_webhook` job POSTs

@@ -158,18 +158,30 @@ impl PeriodStore for PostgresStore {
                      AND "OrganisationId" IS NOT DISTINCT FROM $1::uuid"#,
                 schema = self.schema
             );
-            let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
-            let result = crate::rls_exec!(
-                self,
-                tx,
-                sqlx::query(sql.as_str())
-                    .bind(organisation_id.map(|id| id.to_string()))
-                    .bind(year)
-                    .bind(month),
-                execute
-            )
-            .map_err(|error| KoloError::Store(format!("unlock_period: {error}")))?;
-            self.commit_if_rls(tx).await?;
+            let mut tx = self
+                .pool
+                .begin()
+                .await
+                .map_err(|error| KoloError::Store(format!("unlock_period: begin: {error}")))?;
+            let org_key = organisation_id
+                .map(|id| id.to_string())
+                .unwrap_or_else(|| "system".to_owned());
+            sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+                .bind(format!("{org_key}:{year}:{month}"))
+                .execute(&mut *tx)
+                .await
+                .map_err(|error| KoloError::Store(format!("unlock_period: lock: {error}")))?;
+            self.set_tenant_local(&mut tx, organisation_id).await?;
+            let result = sqlx::query(sql.as_str())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(year)
+                .bind(month)
+                .execute(&mut *tx)
+                .await
+                .map_err(|error| KoloError::Store(format!("unlock_period: {error}")))?;
+            tx.commit()
+                .await
+                .map_err(|error| KoloError::Store(format!("unlock_period: commit: {error}")))?;
             Ok(result.rows_affected() > 0)
         }
     }

@@ -37,6 +37,29 @@ run_psql_stdin() {
   fi
 }
 
+psql_scalar() {
+  local db_url="$1"
+  local sql="$2"
+
+  if command -v psql >/dev/null 2>&1; then
+    psql "$db_url" -tAc "$sql"
+  else
+    local docker_url="${db_url//:5439\//:5432/}"
+    docker exec "$KOLO_PG_CONTAINER" psql "$docker_url" -tAc "$sql"
+  fi
+}
+
+echo "=== [0/6] Ensuring the RLS database and schema ==="
+RLS_DB_NAME="${KOLO_RLS_DATABASE_URL##*/}"
+if [ "$(psql_scalar "$KOLO_TEST_ADMIN_URL" "SELECT 1 FROM pg_database WHERE datname='$RLS_DB_NAME'")" != "1" ]; then
+  psql_scalar "$KOLO_TEST_ADMIN_URL" "CREATE DATABASE \"$RLS_DB_NAME\"" >/dev/null
+fi
+if [ "$(psql_scalar "$KOLO_RLS_DATABASE_URL" "SELECT 1 FROM pg_tables WHERE schemaname='finance' LIMIT 1")" != "1" ]; then
+  for migration in 0001_init 0002_append_only_truncate_guards 0003_balance_snapshots 0004_read_indexes; do
+    run_psql_file "$KOLO_RLS_DATABASE_URL" "migrations/postgres/${migration}.sql" 1
+  done
+fi
+
 echo "=== [1/6] Running migration_roundtrip (--ignored) ==="
 KOLO_TEST_ADMIN_URL="$KOLO_TEST_ADMIN_URL" \
   cargo test -p kolo-store-postgres --test migration_roundtrip -- --ignored --nocapture

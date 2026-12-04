@@ -18,3 +18,8 @@ check:
 
 gate-rls:
     ./scripts/gate-rls.sh
+
+gate-perf:
+    KOLO_STRICT_PERF=1 cargo test -p kolo-store-postgres --test perf_envelope -- --test-threads=1 --nocapture
+
+gate-all: check gate-rls gate-perf

@@ -112,22 +112,33 @@ finance."Accounts" ... finance."BalanceSnapshots"
 ### Atomic journal write
 
 `JournalStore::record_entry` (in `journal.rs`) is the only journal write path.
-Each attempt runs one `SERIALIZABLE` transaction:
+Each write runs in one transaction:
 
 1. `BEGIN` the transaction, then `validate_request` (Rust): at least two lines,
    amounts positive and at most 8 decimal places, total debits equal total
    credits.
-2. `SET TRANSACTION ISOLATION LEVEL SERIALIZABLE`.
+2. Take the tenant's transaction-scoped advisory lock (`chain:<org>`). It is
+   database-wide, so it serialises the chain across service instances, and
+   tenant-scoped, so different tenants write in parallel. `SERIALIZABLE` is not
+   used: its predicate locks are page-granular, so independent tenants sharing
+   index pages abort each other. Shared system accounts
+   (`OrganisationId IS NULL`) take a second, sorted account lock because the
+   tenant lock does not cover them.
 3. Period lock check, skipped when `source == "closing"`.
-4. Sequence = `MAX("SequenceNumber") + 1` for the organisation.
-5. `previous_hash` = the hash at `sequence - 1`, or `GENESIS_HASH` for the first
-   entry of a tenant.
-6. Balances per account are aggregated twice — tenant-wide and for the entry's
+4. One indexed read of the tenant's chain tail returns the next sequence and the
+   previous hash (`GENESIS_HASH` when the chain is empty). Books do not
+   partition the chain.
+5. Balances per account are aggregated twice — tenant-wide and for the entry's
    book — and the guards run in Rust: contra-normal postings are refused for
    system accounts unless allowed, a book may not go negative, and a
    `MinimumBalance` floor is enforced when contra-normal posting is enabled.
-7. `compute_entry_hash_v3` runs in `kolo-core`, then the entry and its lines are
+6. `compute_entry_hash_v3` runs in `kolo-core`, then the entry and its lines are
    inserted and the transaction commits.
+
+`update_account` takes the same chain and account locks before reading the
+postings existence check and applying the update, so a policy change cannot be
+stolen by an in-flight posting. `unlock_period` takes the period lock used by
+`close_period`.
 
 Failure handling: a unique violation on a reference (`23505`, constraint name
 containing `Reference`) returns the already-persisted entry, so a retried post is
@@ -190,7 +201,7 @@ crates/kolo-store-postgres/
 │   ├── store_metrics.rs            # StoreMetrics atomic counters (retries, timeouts, conflicts, deadlocks)
 │   ├── account_state.rs            # AccountState used inside the posting transaction
 │   ├── constants.rs                # pool size, timeout defaults, retry budget, RLS tables, audit chain literals
-│   ├── journal.rs                  # record_entry: serializable write path, payload-checked idempotency, advisory lock
+│   ├── journal.rs                  # record_entry: per-tenant advisory-locked write path, payload-checked idempotency
 │   ├── journal/
 │   │   └── tests.rs                # pure write-path helpers
 │   ├── reads.rs                    # balances, keyset pages, trial balance, GL, snapshots
@@ -276,7 +287,7 @@ the other helpers above are private or `pub(crate)`.
 - Do not interpolate user values into SQL. The schema is validated against
   `[a-z_][a-z0-9_]*` and 63 bytes; everything else is a bind parameter.
 - Do not read `BalanceSnapshots` in the posting path. `BalanceGuard` must stay
-  authoritative inside the `SERIALIZABLE` transaction.
+  authoritative inside the write transaction (under the tenant chain lock).
 - Architecture rules that apply: A5 (DB locality — `kolo-service` never imports
   a driver or embeds SQL), A6 (the store must not depend on
   `kolo-service`/`kolo-server` or another store), A9 (hash authority stays in
