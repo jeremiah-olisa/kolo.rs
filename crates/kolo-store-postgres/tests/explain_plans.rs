@@ -3,7 +3,7 @@
 //! Each `T-EXPLAIN-*` case runs `EXPLAIN (FORMAT JSON)` for the SQL the store
 //! issues, asserts that the plan reaches the large journal tables through an
 //! index (never a sequential scan), writes the plan to
-//! `docs/evidence/explain/<predicate>.json`, and proves tenant B sees zero rows
+//! a directory, and proves tenant B sees zero rows
 //! of tenant A's data for the same predicate.
 //!
 //! Run with a disposable database that has `0001`-`0005` applied:
@@ -37,7 +37,6 @@ const SNAPSHOT_FIXTURE_ROWS: i64 = 2_000;
 
 const LARGE_TABLES: [&str; 2] = ["JournalEntries", "JournalLines"];
 const INDEX_NODES: [&str; 3] = ["Index Scan", "Index Only Scan", "Bitmap Index Scan"];
-const EVIDENCE_DIR: &str = "docs/evidence/explain";
 
 #[tokio::test]
 async fn read_predicates_use_indexes_and_are_tenant_scoped() {
@@ -472,15 +471,13 @@ fn write_plan(name: &str, plan: &Value) {
 }
 
 fn evidence_dir() -> PathBuf {
-    // The gate runs in a release build and must not dirty a tracked tree. The
-    // release-evidence wrapper points this at a temporary directory; refreshing
-    // the committed plans is an explicit act.
+    // A test run must not dirty the repository. By default the plans go to a
+    // temporary directory; refreshing the committed evidence is explicit:
+    //   KOLO_EXPLAIN_EVIDENCE_DIR=docs/evidence/explain cargo test ...
     if let Ok(dir) = std::env::var("KOLO_EXPLAIN_EVIDENCE_DIR") {
         return PathBuf::from(dir);
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(EVIDENCE_DIR)
+    std::env::temp_dir().join("kolo-explain-evidence")
 }
 
 async fn count(pool: &PgPool, sql: &str) -> i64 {

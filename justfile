@@ -37,6 +37,10 @@ gate-diff:
 gate-explain:
     cargo test -p kolo-store-postgres --test explain_plans -- --nocapture
 
+# Rewrite the committed R-DX-04 plans (explicit; the gate itself writes to temp).
+refresh-explain:
+    KOLO_EXPLAIN_EVIDENCE_DIR=docs/evidence/explain cargo test -p kolo-store-postgres --test explain_plans -- --nocapture
+
 gate-restore:
     ./scripts/backup-restore.sh
 
