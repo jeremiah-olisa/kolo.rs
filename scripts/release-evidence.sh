@@ -55,7 +55,10 @@ TS="$(date -u +%Y%m%dT%H%M%SZ)"
 SHA="$(git -C "$ROOT_DIR" rev-parse HEAD)"
 SHORT="$(printf '%s' "$SHA" | cut -c1-12)"
 BUILD_DIRTY="false"
-[ -n "$(git -C "$ROOT_DIR" status --porcelain)" ] && BUILD_DIRTY="true"
+# Evidence files are outputs of the gates, not part of the build under test.
+if git -C "$ROOT_DIR" status --porcelain | grep -qv '^?? docs/evidence/'; then
+  BUILD_DIRTY="true"
+fi
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kolo-release.XXXXXX")"
 RESULTS="$TMP_DIR/gates.tsv"
