@@ -404,7 +404,7 @@ database, applies `0005`, and proves append-only and RLS from `psql`.
 `just gate-perf` runs the strict envelope (`KOLO_STRICT_PERF=1`: 50-writer
 burst < 2 s, single-writer p95 < 25 ms, >= 300 rps mixed). Absolute latency is
 only meaningful on a quiet machine, so strict mode skips with a printed reason
-when the host load is above 1.0 per CPU; the default suite still runs with
+when the 5-minute host load is above 1.0 per CPU; the default suite still runs with
 loose bounds. `just gate-all` runs `check`, `gate-rls`, and `gate-perf`.
 
 The C# interoperability gate lives in the sibling `kolo.net` repository

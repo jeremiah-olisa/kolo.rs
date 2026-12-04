@@ -318,21 +318,24 @@ fn strict_skip_reason() -> Option<String> {
         return None;
     }
     Some(format!(
-        "skipping strict perf: host load {load:.2}/cpu (requires <= 1.00); rerun on a quiet host"
+        "skipping strict perf: 5-minute host load {load:.2}/cpu (requires <= 1.00); rerun on a quiet host"
     ))
 }
 
 fn host_load_per_cpu() -> Option<f64> {
     let cpus = std::thread::available_parallelism().ok()?.get() as f64;
+    // The 5-minute average, not the 1-minute one: a run that starts in a
+    // quiet gap can still collide with a spike, which is what happened when
+    // an unrelated build resumed mid-suite.
     let load = if let Ok(text) = std::fs::read_to_string("/proc/loadavg") {
-        text.split_whitespace().next()?.parse::<f64>().ok()?
+        text.split_whitespace().nth(1)?.parse::<f64>().ok()?
     } else {
         let output = std::process::Command::new("sysctl")
             .args(["-n", "vm.loadavg"])
             .output()
             .ok()?;
         let text = String::from_utf8_lossy(&output.stdout);
-        text.split_whitespace().nth(1)?.parse::<f64>().ok()?
+        text.split_whitespace().nth(2)?.parse::<f64>().ok()?
     };
     Some(load / cpus)
 }
