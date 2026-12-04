@@ -4,16 +4,16 @@
       "Async Capable": false,
       "Node Type": "Limit",
       "Parallel Aware": false,
-      "Plan Rows": 2,
-      "Plan Width": 463,
+      "Plan Rows": 1,
+      "Plan Width": 455,
       "Plans": [
         {
           "Async Capable": false,
           "Node Type": "Sort",
           "Parallel Aware": false,
           "Parent Relationship": "Outer",
-          "Plan Rows": 2,
-          "Plan Width": 463,
+          "Plan Rows": 1,
+          "Plan Width": 455,
           "Plans": [
             {
               "Alias": "e",
@@ -21,61 +21,61 @@
               "Node Type": "Bitmap Heap Scan",
               "Parallel Aware": false,
               "Parent Relationship": "Outer",
-              "Plan Rows": 2,
-              "Plan Width": 463,
+              "Plan Rows": 1,
+              "Plan Width": 455,
               "Plans": [
                 {
                   "Async Capable": false,
                   "Node Type": "BitmapAnd",
                   "Parallel Aware": false,
                   "Parent Relationship": "Outer",
-                  "Plan Rows": 2,
+                  "Plan Rows": 1,
                   "Plan Width": 0,
                   "Plans": [
                     {
                       "Async Capable": false,
-                      "Index Cond": "(\"BookId\" = ANY ('{01a2429b-f718-7681-9619-1cf44c824b1c}'::uuid[]))",
+                      "Index Cond": "(\"BookId\" = ANY ('{01a24351-42cc-75c8-9355-44464f19d710}'::uuid[]))",
                       "Index Name": "IX_JournalEntries_BookId",
                       "Node Type": "Bitmap Index Scan",
                       "Parallel Aware": false,
                       "Parent Relationship": "Member",
-                      "Plan Rows": 305,
+                      "Plan Rows": 287,
                       "Plan Width": 0,
                       "Startup Cost": 0.0,
-                      "Total Cost": 6.58
+                      "Total Cost": 6.44
                     },
                     {
                       "Async Capable": false,
-                      "Index Cond": "(\"OrganisationId\" = '01a2429b-f718-7681-9619-1cf3f4a63fae'::uuid)",
+                      "Index Cond": "(\"OrganisationId\" = '01a24351-42cc-75c8-9355-4445d54498b0'::uuid)",
                       "Index Name": "IX_JournalEntries_OrganisationId_SequenceNumber",
                       "Node Type": "Bitmap Index Scan",
                       "Parallel Aware": false,
                       "Parent Relationship": "Member",
-                      "Plan Rows": 305,
+                      "Plan Rows": 287,
                       "Plan Width": 0,
                       "Startup Cost": 0.0,
-                      "Total Cost": 14.7
+                      "Total Cost": 14.57
                     }
                   ],
-                  "Startup Cost": 21.53,
-                  "Total Cost": 21.53
+                  "Startup Cost": 21.26,
+                  "Total Cost": 21.26
                 }
               ],
-              "Recheck Cond": "((\"BookId\" = ANY ('{01a2429b-f718-7681-9619-1cf44c824b1c}'::uuid[])) AND (\"OrganisationId\" = '01a2429b-f718-7681-9619-1cf3f4a63fae'::uuid))",
+              "Recheck Cond": "((\"BookId\" = ANY ('{01a24351-42cc-75c8-9355-44464f19d710}'::uuid[])) AND (\"OrganisationId\" = '01a24351-42cc-75c8-9355-4445d54498b0'::uuid))",
               "Relation Name": "JournalEntries",
-              "Startup Cost": 21.53,
-              "Total Cost": 29.49
+              "Startup Cost": 21.26,
+              "Total Cost": 25.32
             }
           ],
           "Sort Key": [
             "\"SequenceNumber\" DESC"
           ],
-          "Startup Cost": 29.5,
-          "Total Cost": 29.5
+          "Startup Cost": 25.33,
+          "Total Cost": 25.34
         }
       ],
-      "Startup Cost": 29.5,
-      "Total Cost": 29.5
+      "Startup Cost": 25.33,
+      "Total Cost": 25.34
     }
   }
 ]

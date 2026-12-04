@@ -79,10 +79,13 @@ Passed: 1, Failed: 0
 This validates the C# up/down/up migration oracle. It does not exercise Rust
 internals, so it is combined with a direct schema comparison:
 
-- Database A: real C# EF migrations (`dotnet ef database update`).
+- Database A: real C# EF migrations, applied by `tools/Kolo.Golden` in
+  migrate-only mode.
 - Database B: Rust `crates/kolo-store-postgres/migrations/0001_init.sql`.
-- `pg_dump --schema=finance --schema-only` diff.
-- Result: **identical except `__EFMigrationsHistory`**.
+- `pg_dump --schema=finance --schema-only` diff, normalised (comments, session
+  preamble, blank lines and pg_dump's random `\restrict` guards removed).
+- Result: **identical**, 213 normalised lines, reproducible with
+  `just gate-schema`; artifact `docs/evidence/schema-parity-<UTC>.json`.
 
 That is the strongest available schema-parity proof without an EF provider:
 the Rust DDL and the C# migration result produce the same `finance` schema.

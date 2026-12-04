@@ -4,17 +4,17 @@
       "Async Capable": false,
       "Node Type": "Sort",
       "Parallel Aware": false,
-      "Plan Rows": 112,
+      "Plan Rows": 124,
       "Plan Width": 118,
       "Plans": [
         {
           "Alias": "a",
           "Async Capable": false,
-          "Filter": "((NOT (\"OrganisationId\" IS DISTINCT FROM '01a2429b-f718-7681-9619-1cf3f4a63fae'::uuid)) OR \"IsSystem\")",
+          "Filter": "((NOT (\"OrganisationId\" IS DISTINCT FROM '01a24351-42cc-75c8-9355-4445d54498b0'::uuid)) OR \"IsSystem\")",
           "Node Type": "Seq Scan",
           "Parallel Aware": false,
           "Parent Relationship": "Outer",
-          "Plan Rows": 112,
+          "Plan Rows": 124,
           "Plan Width": 118,
           "Plans": [
             {
@@ -39,8 +39,8 @@
                     {
                       "Alias": "e",
                       "Async Capable": false,
-                      "Filter": "((NOT (\"OrganisationId\" IS DISTINCT FROM '01a2429b-f718-7681-9619-1cf3f4a63fae'::uuid)) AND (\"EntryDate\" >= '2026-06-01 00:00:00+00'::timestamp with time zone) AND (\"EntryDate\" < '2026-07-01 00:00:00+00'::timestamp with time zone))",
-                      "Index Cond": "(\"BookId\" = '01a2429b-f718-7681-9619-1cf44c824b1c'::uuid)",
+                      "Filter": "((NOT (\"OrganisationId\" IS DISTINCT FROM '01a24351-42cc-75c8-9355-4445d54498b0'::uuid)) AND (\"EntryDate\" >= '2026-06-01 00:00:00+00'::timestamp with time zone) AND (\"EntryDate\" < '2026-07-01 00:00:00+00'::timestamp with time zone))",
+                      "Index Cond": "(\"BookId\" = '01a24351-42cc-75c8-9355-44464f19d710'::uuid)",
                       "Index Name": "IX_JournalEntries_BookId",
                       "Node Type": "Index Scan",
                       "Parallel Aware": false,
@@ -50,7 +50,7 @@
                       "Relation Name": "JournalEntries",
                       "Scan Direction": "Forward",
                       "Startup Cost": 0.29,
-                      "Total Cost": 80.49
+                      "Total Cost": 70.59
                     },
                     {
                       "Alias": "l",
@@ -70,13 +70,13 @@
                     }
                   ],
                   "Startup Cost": 0.71,
-                  "Total Cost": 88.94
+                  "Total Cost": 79.04
                 }
               ],
-              "Startup Cost": 88.95,
+              "Startup Cost": 79.05,
               "Strategy": "Plain",
               "Subplan Name": "SubPlan 1",
-              "Total Cost": 88.96
+              "Total Cost": 79.06
             },
             {
               "Async Capable": false,
@@ -100,8 +100,8 @@
                     {
                       "Alias": "e_1",
                       "Async Capable": false,
-                      "Filter": "((NOT (\"OrganisationId\" IS DISTINCT FROM '01a2429b-f718-7681-9619-1cf3f4a63fae'::uuid)) AND (\"EntryDate\" >= '2026-06-01 00:00:00+00'::timestamp with time zone) AND (\"EntryDate\" < '2026-07-01 00:00:00+00'::timestamp with time zone))",
-                      "Index Cond": "(\"BookId\" = '01a2429b-f718-7681-9619-1cf44c824b1c'::uuid)",
+                      "Filter": "((NOT (\"OrganisationId\" IS DISTINCT FROM '01a24351-42cc-75c8-9355-4445d54498b0'::uuid)) AND (\"EntryDate\" >= '2026-06-01 00:00:00+00'::timestamp with time zone) AND (\"EntryDate\" < '2026-07-01 00:00:00+00'::timestamp with time zone))",
+                      "Index Cond": "(\"BookId\" = '01a24351-42cc-75c8-9355-44464f19d710'::uuid)",
                       "Index Name": "IX_JournalEntries_BookId",
                       "Node Type": "Index Scan",
                       "Parallel Aware": false,
@@ -111,7 +111,7 @@
                       "Relation Name": "JournalEntries",
                       "Scan Direction": "Forward",
                       "Startup Cost": 0.29,
-                      "Total Cost": 80.49
+                      "Total Cost": 70.59
                     },
                     {
                       "Alias": "l_1",
@@ -131,25 +131,25 @@
                     }
                   ],
                   "Startup Cost": 0.71,
-                  "Total Cost": 88.94
+                  "Total Cost": 79.04
                 }
               ],
-              "Startup Cost": 88.95,
+              "Startup Cost": 79.05,
               "Strategy": "Plain",
               "Subplan Name": "SubPlan 2",
-              "Total Cost": 88.96
+              "Total Cost": 79.06
             }
           ],
           "Relation Name": "Accounts",
           "Startup Cost": 0.0,
-          "Total Cost": 20472.26
+          "Total Cost": 20216.66
         }
       ],
       "Sort Key": [
         "a.\"Code\""
       ],
-      "Startup Cost": 20476.07,
-      "Total Cost": 20476.35
+      "Startup Cost": 20220.98,
+      "Total Cost": 20221.29
     }
   }
 ]

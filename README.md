@@ -408,6 +408,7 @@ The default suite is not the whole gate. Each focused gate proves one claim:
 | `just gate-rls` | Creates its own database, applies `0005`, and proves append-only and RLS from `psql` |
 | `just gate-perf` | Strict envelope (`KOLO_STRICT_PERF=1`): 50-writer burst < 2 s, single-writer p95 < 25 ms, >= 300 rps mixed. Skips with a printed reason when the 5-minute host load is above 1.0 per CPU |
 | `just gate-openapi` | `openapi.json` is valid and equals the generated document |
+| `just gate-schema` | The real C# EF migrations and Rust `0001` produce an identical `finance` schema (normalised `pg_dump --schema-only` diff) |
 | `just gate-explain` | Every read predicate uses an index and is tenant-scoped |
 | `just gate-diff` | The same 10k script produces identical business rows on the C# oracle and the Rust service |
 | `just gate-docker` | Migrations are idempotent and the server image reaches `/health` |

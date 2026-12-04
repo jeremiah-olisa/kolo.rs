@@ -1,0 +1,26 @@
+{
+  "evidence": "schema-parity",
+  "timestamp_utc": "20261204T231129Z",
+  "status": "PASS",
+  "build_sha": "9a9a85d3ba9d1229f056626f8c13b00273d52388",
+  "note": "",
+  "csharp": {
+    "database": "kolo_schema_csharp",
+    "dump_sha256": "8b38739c4b75dec00bf368365acccda251394f318b6b7a8d65ea5c1cb6ac0238",
+    "lines": 213
+  },
+  "rust": {
+    "database": "kolo_schema_rust",
+    "dump_sha256": "8b38739c4b75dec00bf368365acccda251394f318b6b7a8d65ea5c1cb6ac0238",
+    "lines": 213
+  },
+  "identical": true,
+  "diff": "",
+  "rust_additive_migrations": [
+    "0002_append_only_truncate_guards.sql",
+    "0003_balance_snapshots.sql",
+    "0004_read_indexes.sql",
+    "0005_rls_disable.sql",
+    "0005_rls_enable.sql"
+  ]
+}

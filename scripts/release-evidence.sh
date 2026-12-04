@@ -230,6 +230,16 @@ explain_dir = os.path.join(evidence, "explain")
 plans = sorted(glob.glob(os.path.join(explain_dir, "*.json")))
 out["artifacts"]["explain"] = {"plans": len(plans)}
 
+schema_file = newest("schema-parity-*.json")
+schema = read_json(schema_file) or {}
+out["artifacts"]["schema_parity"] = {
+    "file": os.path.basename(schema_file) if schema_file else None,
+    "status": schema.get("status"),
+    "identical": schema.get("identical"),
+    "csharp_lines": (schema.get("csharp") or {}).get("lines"),
+    "rust_lines": (schema.get("rust") or {}).get("lines"),
+}
+
 with open(os.path.join(root, "openapi.json")) as fh:
     spec = json.load(fh)
 paths = spec.get("paths", {})
@@ -335,6 +345,17 @@ gates = list(by_id.values())
 if collected["artifacts"]["explain"]["plans"] < 11:
     problems.append("fewer than 11 explain-plan artifacts")
 
+schema = collected["artifacts"].get("schema_parity") or {}
+if schema.get("file"):
+    by_id["G_SCHEMA"] = {"id": "G_SCHEMA",
+                         "status": "pass" if schema.get("identical") else "fail",
+                         "seconds": 0,
+                         "command": "scripts/gate-schema-parity.sh (ingested artifact)",
+                         "output_tail": f"{schema.get('csharp_lines')} vs {schema.get('rust_lines')} normalised lines"}
+    if not schema.get("identical"):
+        problems.append("schema parity artifact is not PASS")
+gates = list(by_id.values())
+
 # A gate that did not run is not a pass. Required gates depend on what this
 # invocation could reach, so the artifact never implies DB work that did not
 # happen.
@@ -390,6 +411,7 @@ for g in a["gates"]:
 print()
 print("operations:", a["checks"]["operations"]["registered"], "/ 27 +", a["checks"]["operations"]["health"] and "/health" or "no /health")
 print("explain plans:", a["artifacts"]["explain"]["plans"])
+print("schema parity:", (a["artifacts"].get("schema_parity") or {}).get("status") or "no artifact")
 if a["skipped_required"]:
     print("skipped required:", ", ".join(a["skipped_required"]))
 if a["strict_failures"]:

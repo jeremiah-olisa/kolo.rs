@@ -5,7 +5,7 @@
       "Node Type": "Limit",
       "Parallel Aware": false,
       "Plan Rows": 51,
-      "Plan Width": 463,
+      "Plan Width": 455,
       "Plans": [
         {
           "Async Capable": false,
@@ -14,23 +14,23 @@
           "Node Type": "Nested Loop",
           "Parallel Aware": false,
           "Parent Relationship": "Outer",
-          "Plan Rows": 181,
-          "Plan Width": 463,
+          "Plan Rows": 169,
+          "Plan Width": 455,
           "Plans": [
             {
               "Alias": "e",
               "Async Capable": false,
-              "Index Cond": "(\"OrganisationId\" = '01a2429b-f718-7681-9619-1cf3f4a63fae'::uuid)",
+              "Index Cond": "(\"OrganisationId\" = '01a24351-42cc-75c8-9355-4445d54498b0'::uuid)",
               "Index Name": "IX_JournalEntries_OrganisationId_SequenceNumber",
               "Node Type": "Index Scan",
               "Parallel Aware": false,
               "Parent Relationship": "Outer",
-              "Plan Rows": 305,
-              "Plan Width": 386,
+              "Plan Rows": 287,
+              "Plan Width": 378,
               "Relation Name": "JournalEntries",
               "Scan Direction": "Backward",
               "Startup Cost": 0.41,
-              "Total Cost": 616.71
+              "Total Cost": 576.32
             },
             {
               "Async Capable": false,
@@ -55,7 +55,7 @@
                   "Relation Name": "JournalLines",
                   "Scan Direction": "Forward",
                   "Startup Cost": 0.42,
-                  "Total Cost": 4.44
+                  "Total Cost": 5.21
                 },
                 {
                   "Alias": "fa",
@@ -75,15 +75,15 @@
                 }
               ],
               "Startup Cost": 0.7,
-              "Total Cost": 5.09
+              "Total Cost": 5.86
             }
           ],
           "Startup Cost": 1.12,
-          "Total Cost": 2180.37
+          "Total Cost": 2269.21
         }
       ],
       "Startup Cost": 1.12,
-      "Total Cost": 615.16
+      "Total Cost": 685.57
     }
   }
 ]

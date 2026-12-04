@@ -25,6 +25,9 @@ gate-perf:
 gate-openapi:
     ./scripts/check-openapi.sh
 
+gate-schema:
+    ./scripts/gate-schema-parity.sh
+
 gate-docker:
     ./scripts/gate-docker.sh
 
