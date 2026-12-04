@@ -345,29 +345,58 @@ async fn t_tmo_007_pool_exhaustion_queues_times_out_and_does_not_leak() {
     };
     let store = support::connect_with_timeout(&url, cfg).await;
 
-    // 6 concurrent tasks acquire a connection and hold it for 350ms:
-    // 2 succeed, 4 time out with PoolTimedOut -> Timeout.
-    let outcomes = support::barrier_run(6, |_| {
-        let store = store.clone();
-        async move {
-            match store.pool().acquire().await {
-                Ok(_conn) => {
-                    tokio::time::sleep(Duration::from_millis(350)).await;
-                    Ok(())
-                }
-                Err(e) => Err(e),
-            }
-        }
-    })
-    .await;
+    // Deterministic pool exhaustion: two holders take both connections and
+    // keep them until the four waiters have timed out. A time-based hold can
+    // let a late-scheduled waiter acquire a released connection, so the hold
+    // is released by a barrier, never by a sleep.
+    let held = std::sync::Arc::new(tokio::sync::Barrier::new(3));
+    let release = std::sync::Arc::new(tokio::sync::Barrier::new(3));
 
-    let ok_count = outcomes.iter().filter(|r| r.is_ok()).count();
-    let timeout_count = outcomes
-        .iter()
-        .filter(|r| matches!(r, Err(sqlx::Error::PoolTimedOut)))
-        .count();
-    assert_eq!(ok_count, 2, "2 tasks should acquire the 2-conn pool");
-    assert_eq!(timeout_count, 4, "4 tasks should time out");
+    let mut holders = Vec::new();
+    for _ in 0..2 {
+        let store = store.clone();
+        let held = held.clone();
+        let release = release.clone();
+        holders.push(tokio::spawn(async move {
+            // The pool is lazy and the request-path timeout is 200 ms, so the
+            // first acquire can exceed it while the connection is opened. The
+            // holder retries until it has a connection; only the waiters are
+            // supposed to observe the timeout.
+            let conn = tokio::time::timeout(Duration::from_secs(10), async {
+                loop {
+                    match store.pool().acquire().await {
+                        Ok(conn) => break conn,
+                        Err(sqlx::Error::PoolTimedOut) => continue,
+                        Err(error) => panic!("holder acquire failed: {error}"),
+                    }
+                }
+            })
+            .await
+            .expect("a holder must acquire a connection within 10s");
+            held.wait().await;
+            release.wait().await;
+            drop(conn);
+        }));
+    }
+    held.wait().await;
+
+    let mut waiters = Vec::new();
+    for _ in 0..4 {
+        let store = store.clone();
+        waiters.push(tokio::spawn(async move { store.pool().acquire().await }));
+    }
+    for waiter in waiters {
+        let outcome = waiter.await.expect("waiter joins");
+        assert!(
+            matches!(outcome, Err(sqlx::Error::PoolTimedOut)),
+            "every waiter must time out while both connections are held"
+        );
+    }
+
+    release.wait().await;
+    for holder in holders {
+        holder.await.expect("holder joins");
+    }
 
     // Verify no connection was leaked: a normal write succeeds immediately.
     let entry = store

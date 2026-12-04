@@ -472,6 +472,12 @@ fn write_plan(name: &str, plan: &Value) {
 }
 
 fn evidence_dir() -> PathBuf {
+    // The gate runs in a release build and must not dirty a tracked tree. The
+    // release-evidence wrapper points this at a temporary directory; refreshing
+    // the committed plans is an explicit act.
+    if let Ok(dir) = std::env::var("KOLO_EXPLAIN_EVIDENCE_DIR") {
+        return PathBuf::from(dir);
+    }
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .join(EVIDENCE_DIR)

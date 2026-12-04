@@ -62,14 +62,14 @@ gate.
 | O6 | Dev key refused under production | startup refuses `KOLO_ENV=production` + dev key | startup log | [ ] |
 | O7 | Smoke suite rehearsed | 12/12 checks on staging | smoke log | [ ] |
 | O8 | Dual-writer topology confirmed | C# → DB-A; Rust → DB-B, no shared schema | topology diagram / config | [ ] |
-| O9 | Maintenance mode tested | a write is refused while read-only | maintenance log | [ ] |
+| O9 | Maintenance mode tested | a write is refused while read-only (role procedure in `docs/RUNBOOK.md` §2) | maintenance log | [ ] |
 | O10 | On-call and escalation | names and numbers in the ticket | ticket | [ ] |
 
 ## 4. Documentation gates
 
 | # | Item | File | Pass |
 |---|---|---|---|
-| D1 | Runbook complete, no TODO | `docs/RUNBOOK.md` | [ ] |
+| D1 | Runbook complete, no unresolved markers | `docs/RUNBOOK.md` | [ ] |
 | D2 | Migration guide (Path A + B) | `docs/MIGRATION-GUIDE.md` | [ ] |
 | D3 | Error catalogue (11 codes) | `docs/ERROR-CATALOGUE.md` | [ ] |
 | D4 | Evidence guide | `docs/evidence/README.md` | [ ] |

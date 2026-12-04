@@ -59,6 +59,8 @@ Fields:
 | `dump_sha256`, `dump_bytes` | Identity and size of the exact dump restored. |
 | `source_dump_sha256`, `restore_dump_sha256` | Canonical digest of the source dump and of a fresh dump of the restore. |
 | `dump_sha256_match` | Canonical digests are equal. |
+| `budget_seconds` | `900` by default (`KOLO_RESTORE_BUDGET`). |
+| `within_budget` | The drill finished inside the budget; exceeding it is a `FAIL`. |
 | `table_content_sha256_match` | Every table's order-independent content hash matches. |
 | `tables[]` | `source_rows`, `restore_rows`, `source_sha256`, `restore_sha256`, `match`. |
 | `row_counts_match` | All seven tables matched. |

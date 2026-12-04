@@ -1,0 +1,55 @@
+{
+  "evidence": "rollback-rehearsal",
+  "timestamp_utc": "20261204T222826Z",
+  "status": "PASS",
+  "source_url": "postgres://postgres:***@127.0.0.1:5439/kolo_restore_source",
+  "source_db": "kolo_restore_source",
+  "rehearsal_db": "kolo_rollback_rehearsal",
+  "maintenance_mode": "assumed (disposable rehearsal database had no other writers)",
+  "sentinel": {
+    "table": "AccountingPeriods",
+    "id": "00000000-0000-0000-0000-0000000000d1",
+    "present_after_write": 1,
+    "present_after_restore": 0
+  },
+  "dump_sha256": "51b6f116a73cb4133fc4044d3a621a32e8813cc22826fae973094c70effda82d",
+  "dump_bytes": 26940,
+  "tables": [
+    {"table": "Accounts", "baseline_rows": 2, "restored_rows": 2, "match": true},
+    {"table": "Books", "baseline_rows": 1, "restored_rows": 1, "match": true},
+    {"table": "JournalEntries", "baseline_rows": 3, "restored_rows": 3, "match": true},
+    {"table": "JournalLines", "baseline_rows": 6, "restored_rows": 6, "match": true},
+    {"table": "AccountingPeriods", "baseline_rows": 0, "restored_rows": 0, "match": true},
+    {"table": "FinanceAuditEntries", "baseline_rows": 2, "restored_rows": 2, "match": true},
+    {"table": "BalanceSnapshots", "baseline_rows": 0, "restored_rows": 0, "match": true}
+  ],
+  "row_counts_match": true,
+  "integrity": {
+    "journal_chain_breaks": 0,
+    "baseline_journal_chain_breaks": 0,
+    "journal_chain_matches_baseline": true,
+    "journal_sequence_gaps": 0,
+    "journal_bad_hash_format": 0,
+    "unbalanced_entries": 0,
+    "orphan_lines": 0,
+    "audit_chain_breaks": 0,
+    "baseline_audit_chain_breaks": 0,
+    "audit_chain_matches_baseline": true,
+    "audit_bad_hash_format": 0,
+    "violations_total": 0
+  },
+  "budget_seconds": 900,
+  "elapsed_seconds": 2,
+  "wall_clock_seconds": 3,
+  "within_budget": true,
+  "timings_seconds": {
+    "setup": 1,
+    "maintenance": 0,
+    "dump": 1,
+    "write": 0,
+    "restore": 0,
+    "verify": 1,
+    "total": 2
+  },
+  "verified_by": "SQL row-count parity + hash-chain/linkage checks (audit.verify_integrity semantics)"
+}

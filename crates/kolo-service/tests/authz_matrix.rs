@@ -5,7 +5,7 @@
 //!   Verifies fail-closed `PermissionDenied` before any store call when unauthorized,
 //!   and non-`PermissionDenied` when authorized (including `finance.report.read` read-implies rules).
 //! - T-AUTHZ-030..031: Forged `organisation_id` in JSON body is ignored; `Principal.organisation_id` is enforced.
-//! - T-AUTHZ-040..042: `require_distinct_approver = true` segregation of duties.
+//! - T-AUTHZ-040..044: segregation of duties, the policy-off path, and a custom approver permission.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -697,5 +697,89 @@ async fn t_authz_040_to_042_require_distinct_approver_enforces_segregation_of_du
         res.is_ok(),
         "distinct approver with approver_permission must be accepted, got {res:?}"
     );
+    assert_eq!(ports.count(), 1);
+}
+
+#[tokio::test]
+async fn t_authz_043_distinct_approver_policy_can_be_disabled() {
+    // T-AUTHZ-043: with require_distinct_approver=false the actor may also be
+    // the approver; the write is accepted and recorded once.
+    let actor_id = LedgerId::parse_dotnet_str(UUID_A).expect("valid uuid");
+    let config = LedgerConfig {
+        require_distinct_approver: false,
+        ..LedgerConfig::default()
+    };
+    let ports = Arc::new(TrackingPorts::default());
+    let principal =
+        Principal::new(actor_id, Some(LedgerId::ZERO)).with_permissions([REALM_JOURNAL_POST]);
+    let ledger = build_ledger(config, principal, ports.clone());
+
+    let res = ledger
+        .call(
+            "journal.record_entry",
+            json!({
+                "bookId": UUID_BOOK,
+                "reference": "REF-SOD-OFF",
+                "description": "Self-approval allowed when the policy is off",
+                "approvedByUserId": UUID_A,
+                "lines": [
+                    { "accountId": UUID_A, "amount": "25.00", "entryType": "Debit", "currency": "NGN" },
+                    { "accountId": UUID_B, "amount": "25.00", "entryType": "Credit", "currency": "NGN" }
+                ]
+            }),
+        )
+        .await;
+    assert!(
+        res.is_ok(),
+        "self-approval must be accepted when require_distinct_approver is false, got {res:?}"
+    );
+    assert_eq!(ports.count(), 1);
+}
+
+#[tokio::test]
+async fn t_authz_044_custom_approver_permission_is_the_only_accepted_one() {
+    // T-AUTHZ-044: the configured approver_permission, not the default
+    // `finance.journal.approve`, decides who may approve.
+    let actor_id = LedgerId::parse_dotnet_str(UUID_A).expect("valid uuid");
+    let approver_id = UUID_B;
+    let config = LedgerConfig {
+        require_distinct_approver: true,
+        approver_permission: "ledger.custom.approve".to_owned(),
+        ..LedgerConfig::default()
+    };
+    let entry_body = || {
+        json!({
+            "bookId": UUID_BOOK,
+            "reference": "REF-SOD-CUSTOM",
+            "description": "Custom approver permission",
+            "approvedByUserId": approver_id,
+            "lines": [
+                { "accountId": UUID_A, "amount": "25.00", "entryType": "Debit", "currency": "NGN" },
+                { "accountId": UUID_B, "amount": "25.00", "entryType": "Credit", "currency": "NGN" }
+            ]
+        })
+    };
+
+    let ports = Arc::new(TrackingPorts::default());
+    let default_only = Principal::new(actor_id, Some(LedgerId::ZERO))
+        .with_permissions([REALM_JOURNAL_POST, "finance.journal.approve"]);
+    let ledger = build_ledger(config.clone(), default_only, ports.clone());
+    let err = ledger
+        .call("journal.record_entry", entry_body())
+        .await
+        .expect_err("the default permission must not satisfy a custom approver policy");
+    assert!(
+        matches!(err, KoloError::PermissionDenied(_)),
+        "expected PermissionDenied for the wrong approver permission, got {err:?}"
+    );
+    assert_eq!(ports.count(), 0);
+
+    let configured = Principal::new(actor_id, Some(LedgerId::ZERO))
+        .with_permissions([REALM_JOURNAL_POST, "ledger.custom.approve"]);
+    let ledger = build_ledger(config, configured, ports.clone());
+    ledger
+        .call("journal.record_entry", entry_body())
+        .await
+        .expect("the configured approver permission must be accepted");
     assert_eq!(ports.count(), 1);
 }

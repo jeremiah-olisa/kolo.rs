@@ -135,9 +135,23 @@ enforce_non_author() {
   AUTHOR_LIST="$(printf '%s' "$authors" | tr '\n' ',' | sed 's/,$//')"
 }
 
+# Untracked evidence files are expected: the manual §3/§4 steps write them, and
+# the wrapper itself adds one. Only other changes make the build dirty.
+tree_is_dirty() {
+  local line
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    case "$line" in
+      "?? docs/evidence/"*) ;;
+      *) return 0 ;;
+    esac
+  done < <(git -C "$ROOT_DIR" status --porcelain)
+  return 1
+}
+
 record_build() {
   BUILD_SHA="$(git -C "$ROOT_DIR" rev-parse HEAD)"
-  if [ -n "$(git -C "$ROOT_DIR" status --porcelain)" ]; then
+  if tree_is_dirty; then
     [ "$ALLOW_DIRTY" = "1" ] || die "working tree is dirty; commit first or set KOLO_DRY_RUN_ALLOW_DIRTY=1 for a non-release run"
     BUILD_DIRTY="true"
     warn "working tree is dirty: this artifact is not release evidence"
@@ -235,7 +249,7 @@ require(r.get("dump_sha256_match") is True, "restore dump sha does not match")
 ri = r.get("integrity", {})
 require(ri.get("violations_total") == 0, "restore integrity violations_total is not 0")
 require(ri.get("all_metrics_match_source") is True, "restore integrity does not match the source")
-require(r.get("timings_seconds", {}).get("total", 10**9) <= 900, "restore exceeded 900 s")
+require(r.get("within_budget") is True, "restore is not within its budget")
 
 require(b.get("status") == "PASS", f"rollback status is {b.get('status')!r}")
 require(b.get("row_counts_match") is True, "rollback row_counts_match is not true")
@@ -453,9 +467,12 @@ print_summary() {
   say "| \`scripts/rollback-rehearsal.sh\` status | PASS |"
   say "| Rollback elapsed (s) | ${rollback_elapsed} |"
   say "| Evidence files produced | ${restore_file}, ${rollback_file}, $(basename "$EVIDENCE_FILE") |"
-  say "| Deviations found | none |"
-  say "| Verdict (pass / fail) | PASS |"
+  say "| Deviations found (automated steps only) | none |"
+  say "| Verdict (automated steps only) | PASS |"
   say "| Signature | ${signature} |"
+  say ""
+  say "The tabletop sections (5-9) and the signature are the executor's judgement;"
+  say "this artifact covers only the automated §3-§4 checks."
   say ""
   if [ "$REVIEWER_KIND" = "human" ] && [ -z "$SIGNATURE_FILE" ]; then
     warn "AC5.6 is not closed yet: re-run with KOLO_DRY_RUN_GPG_KEY set, or attach a signed copy."

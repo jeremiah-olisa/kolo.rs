@@ -1,0 +1,202 @@
+{
+  "evidence": "release",
+  "timestamp_utc": "20261204T222731Z",
+  "build_sha": "a9efcbb0f3b74c6e55347fd2c31e9f368cbb2731",
+  "build_dirty": false,
+  "status": "FAIL",
+  "skipped_required": [],
+  "strict_failures": [
+    "G3 fail"
+  ],
+  "gates": [
+    {
+      "id": "G1",
+      "status": "pass",
+      "seconds": 1,
+      "command": "cargo fmt --all -- --check",
+      "output_tail": ""
+    },
+    {
+      "id": "G2",
+      "status": "pass",
+      "seconds": 0,
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "output_tail": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.39s"
+    },
+    {
+      "id": "G4",
+      "status": "pass",
+      "seconds": 3,
+      "command": "cargo test -p kolo-archtests",
+      "output_tail": "test tests::protector_flags_each_of_the_three_registries ... ok"
+    },
+    {
+      "id": "G5",
+      "status": "pass",
+      "seconds": 3,
+      "command": "cargo test -p kolo-conformance --test replay_corpus",
+      "output_tail": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s"
+    },
+    {
+      "id": "G6",
+      "status": "pass",
+      "seconds": 0,
+      "command": "cargo test -p kolo-conformance --test golden_200",
+      "output_tail": "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s"
+    },
+    {
+      "id": "G_OPENAPI",
+      "status": "pass",
+      "seconds": 3,
+      "command": "/Users/jerrydepredator/Dev/the.jungle/kolo/kolo.rs/scripts/check-openapi.sh",
+      "output_tail": "No results with a severity of 'error' found!"
+    },
+    {
+      "id": "G3",
+      "status": "fail",
+      "seconds": 107,
+      "command": "cargo test --workspace -- --test-threads=1",
+      "output_tail": "assertion `left == right` failed: 2 tasks should acquire the 2-conn pool"
+    },
+    {
+      "id": "G_PLANS",
+      "status": "pass",
+      "seconds": 2,
+      "command": "cargo test -p kolo-store-postgres --test explain_plans -- --nocapture",
+      "output_tail": "T-EXPLAIN-009 accounts_get_balance: tenant B is rejected"
+    },
+    {
+      "id": "G8",
+      "status": "pass",
+      "seconds": 3,
+      "command": "/Users/jerrydepredator/Dev/the.jungle/kolo/kolo.rs/scripts/gate-rls.sh",
+      "output_tail": "NOTICE:  policy \"kolo_tenant_isolation\" for relation \"finance.JournalEntries\" does not exist, skipping"
+    },
+    {
+      "id": "G9",
+      "status": "skipped",
+      "seconds": 0,
+      "command": "",
+      "output_tail": "not requested; run with --with-perf on a quiet host"
+    },
+    {
+      "id": "G_DOCKER",
+      "status": "skipped",
+      "seconds": 0,
+      "command": "",
+      "output_tail": "not requested; run with --with-docker"
+    },
+    {
+      "id": "G7",
+      "status": "pass",
+      "seconds": 0,
+      "command": "scripts/gate-diff.sh (ingested artifact)",
+      "output_tail": "10000 ops, report PASS"
+    },
+    {
+      "id": "G10",
+      "status": "pass",
+      "seconds": 0,
+      "command": "openapi.json operation registry (the GET /health contract)",
+      "output_tail": "27 operations + health=True"
+    },
+    {
+      "id": "G11",
+      "status": "pass",
+      "seconds": 0,
+      "command": "docs/ERROR-CATALOGUE.md vs KoloError::code",
+      "output_tail": "11 documented, 11 in source"
+    }
+  ],
+  "artifacts": {
+    "restore": {
+      "file": "restore-20261204T222819Z.json",
+      "status": "PASS",
+      "mode": "clean",
+      "elapsed_seconds": 7,
+      "violations_total": 0
+    },
+    "rollback": [
+      {
+        "file": "rollback-20261204T222809Z.json",
+        "status": "PASS",
+        "elapsed_seconds": 3,
+        "within_budget": true,
+        "violations_total": 0
+      },
+      {
+        "file": "rollback-20261204T222826Z.json",
+        "status": "PASS",
+        "elapsed_seconds": 2,
+        "within_budget": true,
+        "violations_total": 0
+      }
+    ],
+    "differential": {
+      "file": "differential/report-10000.json",
+      "status": "PASS",
+      "ops": 10000,
+      "timings": {
+        "compareMs": 665,
+        "csharpMs": 679355,
+        "rustMs": 189347
+      }
+    },
+    "reports": {
+      "file": "differential/reports-10000.json",
+      "result": "PASS"
+    },
+    "explain": {
+      "plans": 11
+    }
+  },
+  "checks": {
+    "operations": {
+      "expected": 27,
+      "registered": 27,
+      "health": true
+    },
+    "error_catalogue": {
+      "documented": [
+        "configuration_invalid",
+        "conflict",
+        "integrity_violation",
+        "not_found",
+        "period_locked",
+        "permission_denied",
+        "serialization_error",
+        "store_error",
+        "timeout",
+        "unauthorized",
+        "validation_failed"
+      ],
+      "source": [
+        "configuration_invalid",
+        "conflict",
+        "integrity_violation",
+        "not_found",
+        "period_locked",
+        "permission_denied",
+        "serialization_error",
+        "store_error",
+        "timeout",
+        "unauthorized",
+        "validation_failed"
+      ],
+      "missing_from_source": [],
+      "undocumented": []
+    },
+    "migrations": [
+      "0001_init.sql",
+      "0002_append_only_truncate_guards.sql",
+      "0003_balance_snapshots.sql",
+      "0004_read_indexes.sql",
+      "0005_rls_disable.sql",
+      "0005_rls_enable.sql"
+    ]
+  },
+  "problems": [
+    "G3 failed"
+  ],
+  "note": "G5 is the 10,240-case corpus and G6 the 200 golden fixtures; G7 and the restore/rollback artifacts are ingested, not re-run here. G10 is checked against the generated OpenAPI registry, which is drift-tested against /health."
+}

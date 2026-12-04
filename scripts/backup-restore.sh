@@ -31,6 +31,7 @@
 #   KOLO_RESTORE_DB      restore database name (default: kolo_restore_test)
 #   KOLO_MIGRATIONS_DIR  migrations directory (default: <repo>/crates/kolo-store-postgres/migrations)
 #   KOLO_SEED_FILE       demo seed file (default: <repo>/scripts/seed-demo.sql)
+#   KOLO_RESTORE_BUDGET  budget in seconds (default: 900); exceeding it fails
 #   KOLO_EVIDENCE_DIR    evidence directory (default: <repo>/docs/evidence)
 #   KOLO_PG_CONTAINER    container when psql/pg_dump are not on the host
 #                        (default: kolo-pg16)
@@ -49,6 +50,7 @@ CLEAN_SOURCE_DB="${KOLO_CLEAN_SOURCE_DB:-kolo_restore_source}"
 MIGRATIONS_DIR="${KOLO_MIGRATIONS_DIR:-$ROOT_DIR/crates/kolo-store-postgres/migrations}"
 SEED_FILE="${KOLO_SEED_FILE:-$ROOT_DIR/scripts/seed-demo.sql}"
 PG_CONTAINER="${KOLO_PG_CONTAINER:-kolo-pg16}"
+BUDGET="${KOLO_RESTORE_BUDGET:-900}"
 EVIDENCE_DIR="${1:-${KOLO_EVIDENCE_DIR:-$ROOT_DIR/docs/evidence}}"
 
 if [ -n "$SOURCE_OVERRIDE" ]; then
@@ -356,6 +358,11 @@ write_evidence() {
   \"failure\": \"$(json_escape "$note")\""
   fi
 
+  local within_budget="false"
+  if [ "$ELAPSED_TOTAL" -le "$BUDGET" ]; then
+    within_budget="true"
+  fi
+
   local tables_block="[]"
   if [ -n "$TABLES_JSON" ]; then
     tables_block="[${TABLES_JSON}
@@ -396,6 +403,8 @@ write_evidence() {
     "source": $(json_metrics SRC),
     "restore": $(json_metrics RST)
   },
+  "budget_seconds": ${BUDGET},
+  "within_budget": ${within_budget},
   "timings_seconds": {
     "clean_source": ${CLEAN_SOURCE_SECONDS},
     "dump": ${DUMP_SECONDS},
@@ -685,8 +694,11 @@ fi
 
 write_evidence "PASS" ""
 ELAPSED_TOTAL=$(( $(date +%s) - START_EPOCH ))
+if [ "$ELAPSED_TOTAL" -gt "$BUDGET" ]; then
+  fail "restore exceeded the ${BUDGET}s budget (${ELAPSED_TOTAL}s)"
+fi
 
 echo
 echo "timings: clean_source=${CLEAN_SOURCE_SECONDS}s dump=${DUMP_SECONDS}s restore=${RESTORE_SECONDS}s verify=${VERIFY_SECONDS}s total=${ELAPSED_TOTAL}s"
-echo "PASS backup-restore: ${TABLES_MATCHED}/${#TABLES[@]} tables match, content sha match, dump sha match, journal violations=0, audit chain ${SRC_audit_chain_breaks}=${RST_audit_chain_breaks} (match=${AUDIT_CHAIN_MATCHES}), sha256=${DUMP_SHA}, total=${ELAPSED_TOTAL}s"
+echo "PASS backup-restore: ${TABLES_MATCHED}/${#TABLES[@]} tables match, content sha match, dump sha match, journal violations=0, audit chain ${SRC_audit_chain_breaks}=${RST_audit_chain_breaks} (match=${AUDIT_CHAIN_MATCHES}), sha256=${DUMP_SHA}, total=${ELAPSED_TOTAL}s (budget ${BUDGET}s)"
 echo "evidence: ${EVIDENCE_FILE}"

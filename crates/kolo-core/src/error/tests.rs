@@ -29,3 +29,92 @@ fn redact_leaves_transport_safe_variants_untouched() {
         "timeout: statement timeout"
     );
 }
+
+#[test]
+fn every_redactable_variant_hides_its_internal_text() {
+    // These five variants can carry identifiers from a store/domain lookup and
+    // are replaced when `include_error_details` is false.
+    let cases = [
+        (
+            KoloError::Validation("account 3f2a".to_owned()),
+            "validation_failed",
+        ),
+        (
+            KoloError::PermissionDenied("realm 3f2a".to_owned()),
+            "permission_denied",
+        ),
+        (KoloError::NotFound("account 3f2a".to_owned()), "not_found"),
+        (KoloError::Conflict("entry 3f2a".to_owned()), "conflict"),
+        (
+            KoloError::PeriodLocked("period 3f2a".to_owned()),
+            "period_locked",
+        ),
+    ];
+
+    for (error, expected_code) in cases {
+        let redacted = error.redact("caller-safe message");
+        assert_eq!(
+            redacted.code(),
+            expected_code,
+            "code must survive redaction"
+        );
+        assert!(
+            !redacted.to_string().contains("3f2a"),
+            "redaction must drop the internal identifier"
+        );
+        assert!(redacted.to_string().contains("caller-safe message"));
+    }
+}
+
+#[test]
+fn every_variant_keeps_its_code_under_redaction() {
+    let serialization = serde_json::from_str::<i32>("not-json").expect_err("must fail");
+    let cases = [
+        (KoloError::Validation(String::new()), "validation_failed"),
+        (
+            KoloError::PermissionDenied(String::new()),
+            "permission_denied",
+        ),
+        (KoloError::Config(String::new()), "configuration_invalid"),
+        (KoloError::NotFound(String::new()), "not_found"),
+        (KoloError::Conflict(String::new()), "conflict"),
+        (KoloError::PeriodLocked(String::new()), "period_locked"),
+        (KoloError::Integrity(String::new()), "integrity_violation"),
+        (KoloError::Store(String::new()), "store_error"),
+        (KoloError::Timeout(String::new()), "timeout"),
+        (
+            KoloError::Serialization(serialization),
+            "serialization_error",
+        ),
+    ];
+
+    for (error, expected_code) in cases {
+        assert_eq!(error.code(), expected_code);
+        assert_eq!(
+            error.redact("caller-safe message").code(),
+            expected_code,
+            "redaction must never change a variant"
+        );
+    }
+}
+
+#[test]
+fn internal_variants_are_generic_at_the_transport_boundary() {
+    // Config, Integrity, Store, Timeout and Serialization are rendered by the
+    // transport as fixed strings; `redact` leaves them alone because there is
+    // nothing caller-safe to keep.
+    let serialization = serde_json::from_str::<i32>("not-json").expect_err("must fail");
+    let cases = [
+        KoloError::Config("key 3f2a".to_owned()),
+        KoloError::Integrity("hash 3f2a".to_owned()),
+        KoloError::Store("select * from ledger".to_owned()),
+        KoloError::Timeout("statement_timeout".to_owned()),
+        KoloError::Serialization(serialization),
+    ];
+
+    for error in cases {
+        let code = error.code();
+        let redacted = error.redact("ignored");
+        assert_eq!(redacted.code(), code);
+    }
+}

@@ -71,6 +71,44 @@ fn error_body_has_code_and_message_without_internal_text() {
 }
 
 #[test]
+fn error_body_hides_internal_text_for_every_internal_variant() {
+    let serialization = serde_json::from_str::<Value>("{").expect_err("invalid JSON");
+    let cases = [
+        (
+            KoloError::Config("key 3f2a".into()),
+            "configuration_invalid",
+        ),
+        (
+            KoloError::Integrity("hash 3f2a".into()),
+            "integrity_violation",
+        ),
+        (KoloError::Store("select * from t".into()), "store_error"),
+        (
+            KoloError::Timeout("statement_timeout 3f2a".into()),
+            "timeout",
+        ),
+        (
+            KoloError::Serialization(serialization),
+            "serialization_error",
+        ),
+    ];
+
+    for (error, expected_code) in cases {
+        let body = error_body(&error);
+        assert_eq!(body["code"].as_str(), Some(expected_code));
+        let message = body["message"].as_str().expect("message");
+        assert!(
+            !message.contains("3f2a") && !message.contains("select *"),
+            "{expected_code} leaked internal text: {message}"
+        );
+        assert!(
+            !message.is_empty(),
+            "{expected_code} must still explain the class of failure"
+        );
+    }
+}
+
+#[test]
 fn health_is_ok_and_lists_operations() {
     let operations = vec!["accounts.create_account", "journal.record_entry"];
     let body = health_body(&LedgerConfig::default(), operations);

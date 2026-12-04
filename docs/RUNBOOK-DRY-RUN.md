@@ -19,7 +19,8 @@ ambiguity is a failure of the runbook, not of the reader.
 
 ## 0. Before you start
 
-- [ ] You have the repository at the recorded build SHA (`git rev-parse HEAD`).
+- [ ] You have a clean checkout. Record `git rev-parse HEAD` in the **Build
+      SHA** field above before you start, and use only that build.
 - [ ] You have Docker access to the `kolo-pg16` container.
 - [ ] You have a Postgres URL for the staging/test source.
 - [ ] You have read `docs/RUNBOOK.md` once end to end.
@@ -31,7 +32,8 @@ ______________________________________________________________________
 
 ## 1. Documents exist and are complete
 
-- [ ] `docs/RUNBOOK.md` exists and has no `TODO`, `TBD`, or placeholder text.
+- [ ] `docs/RUNBOOK.md` exists and has no unresolved markers (`TODO`, `TBD`,
+      `FIXME`, `XXX`).
 - [ ] `docs/MIGRATION-GUIDE.md` documents both Path A and Path B.
 - [ ] `docs/ERROR-CATALOGUE.md` lists 11 codes including `unauthorized` 401.
 - [ ] `docs/GO-NO-GO.md` has named fields for date, build SHA, gates, evidence,
@@ -66,7 +68,7 @@ Open `docs/RUNBOOK.md` §1 and verify each precondition can actually be checked:
 
 Run the clean-source drill. The empty `KOLO_SOURCE_URL` is what selects clean
 mode; without it the script drills the default source database instead. Clean
-mode rebuilds `kolo_restore_source` from migrations `0001..0005` plus the demo
+mode rebuilds `kolo_restore_source` from migrations `0001..0004` plus the demo
 seed, proves the source has zero violations, then dumps and restores it:
 
 ```bash
@@ -78,10 +80,13 @@ To drill a real database instead (for example a staging backup), point
 restore must reproduce it exactly.
 
 ```bash
-KOLO_SOURCE_URL='postgres://postgres:***@host:5439/staging' \
+KOLO_SOURCE_URL='postgres://postgres:<password>@host:5439/staging' \
 KOLO_RESTORE_DB='kolo_restore_staging' \
   bash scripts/backup-restore.sh
 ```
+
+Replace `<password>` with the real password (or export `PGPASSWORD` and omit it
+from the URL). Nothing in this repository contains a production credential.
 
 Record:
 
@@ -93,6 +98,7 @@ Record:
 | Mode (`clean` or `source`) | |
 | Dump SHA-256 | |
 | `timings_seconds.restore` | |
+| `within_budget` | |
 | `integrity.violations_total` | |
 | `row_counts_match` | |
 | `table_content_sha256_match` | |
@@ -106,6 +112,7 @@ Verify the evidence file:
 - [ ] `mode` is `clean` for the gate run.
 - [ ] All seven tables have `match: true`.
 - [ ] `table_content_sha256_match` is `true`.
+- [ ] `within_budget` is `true`.
 - [ ] `dump_sha256_match` is `true` (canonical dump round-trip).
 - [ ] `integrity.all_metrics_match_source` is `true`; in `clean` mode
       `integrity.violations_total` and `integrity.all_metrics_total` are `0`.
@@ -122,14 +129,20 @@ Run the rehearsal against the clean source created by §3 (or against the same
 `KOLO_SOURCE_URL` you used there):
 
 ```bash
-KOLO_SOURCE_URL='postgres://postgres:***@127.0.0.1:5439/kolo_restore_source' \
+KOLO_SOURCE_URL='postgres://postgres:<password>@127.0.0.1:5439/kolo_restore_source' \
   bash scripts/rollback-rehearsal.sh
 ```
 
+The local container trusts loopback, so `postgres:postgres` also works; any
+password-enforcing host needs `<password>` replaced with the real value.
+
 If you prefer, `scripts/non-author-dry-run.sh` executes §3 and §4 for you,
-validates both evidence files, and writes a signed `dry-run-<UTC>.json`
-artifact. It does not answer §5–§9: you still have to read the runbook and
-complete the tabletop sections.
+validates both evidence files, and writes `dry-run-<UTC>.json`, signed when
+`KOLO_DRY_RUN_SSH_KEY` or `KOLO_DRY_RUN_GPG_KEY` is set. Untracked files under
+`docs/evidence/` do not block it, so you may run it before or after the manual
+steps; a tracked change makes the artifact `build_dirty: true`. It does not
+answer §5–§9: you still have to read the runbook and complete the tabletop
+sections, and only a human can provide the signature.
 
 Record:
 
@@ -169,7 +182,7 @@ Without executing anything destructive, read `docs/RUNBOOK.md` §2 and answer:
 | What exactly happens at T-60m? | |
 | What is the abort criterion at T-30m? | |
 | Which check gates T-15m? | |
-| What are the three numeric T+15m thresholds? | |
+| What are the T+15m thresholds? | |
 | Who declares rollback? | |
 | What is the rollback time budget? | |
 

@@ -67,9 +67,15 @@ step() { printf '\n== %s\n' "$*"; }
 
 # record_gate <id> <status> <seconds> <command> <logfile>
 record_gate() {
-  local id="$1" status="$2" seconds="$3" command="$4" log="$5" tail_text
+  local id="$1" status="$2" seconds="$3" command="$4" log="$5" tail_text passed failed
   tail_text="$(tail -n 12 "$log" 2>/dev/null | tr '\t' ' ')"
-  printf '%s\t%s\t%s\t%s\t%s\n' "$id" "$status" "$seconds" "$command" "$tail_text" >> "$RESULTS"
+  read -r passed failed < <(
+    grep -h '^test result:' "$log" 2>/dev/null \
+      | sed -E 's/.* ([0-9]+) passed; ([0-9]+) failed.*/\1 \2/' \
+      | awk '{p += $1; f += $2} END {if (NR) print p, f; else print "-", "-"}'
+  )
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$id" "$status" "$seconds" "$command" "$passed" "$failed" "$tail_text" >> "$RESULTS"
   case "$status" in
     pass) printf '   PASS  %-6s %ss\n' "$id" "$seconds" ;;
     skipped) printf '   SKIP  %-6s %s\n' "$id" "$(tail -n 1 "$log" | cut -c1-100)" ;;
@@ -131,7 +137,7 @@ run_database_gates() {
     return 0
   fi
   run_gate_shell G3 "cargo test --workspace -- --test-threads=1"
-  run_gate_shell G_PLANS "cargo test -p kolo-store-postgres --test explain_plans -- --nocapture"
+  run_gate_shell G_PLANS "KOLO_EXPLAIN_EVIDENCE_DIR=$TMP_DIR/explain cargo test -p kolo-store-postgres --test explain_plans -- --nocapture"
   run_gate_shell G8 "$SCRIPT_DIR/gate-rls.sh"
 }
 
@@ -270,12 +276,17 @@ gates = []
 with open(results_path) as fh:
     for line in fh:
         parts = line.rstrip("\n").split("\t")
-        if len(parts) < 4:
+        if len(parts) < 6:
             continue
-        gid, status, seconds, command = parts[:4]
-        tail = parts[4] if len(parts) > 4 else ""
-        gates.append({"id": gid, "status": status, "seconds": int(seconds or 0),
-                      "command": command, "output_tail": tail})
+        gid, status, seconds, command, passed, failed = parts[:6]
+        tail = parts[6] if len(parts) > 6 else ""
+        gate = {"id": gid, "status": status, "seconds": int(seconds or 0),
+                "command": command, "output_tail": tail}
+        if passed.isdigit():
+            gate["tests_passed"] = int(passed)
+        if failed.isdigit():
+            gate["tests_failed"] = int(failed)
+        gates.append(gate)
 
 with open(collect_path) as fh:
     collected = json.load(fh)

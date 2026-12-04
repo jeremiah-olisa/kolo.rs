@@ -47,7 +47,7 @@ attempt a partial fix in the window.
 | **T-24h** | Take the production backup and run `scripts/backup-restore.sh` against it. Run rollback rehearsal #2 with `scripts/rollback-rehearsal.sh`. | **Restore or rollback exceeds 15 min (900 s), or any integrity check is non-zero** → no-go. |
 | **T-60m** | Enable maintenance mode (read-only). Confirm no in-flight writes. Record the writer count. | **Any write succeeds, or `pg_stat_activity` still shows an active writer** → abort. |
 | **T-30m** | Take the final `pg_dump --schema=finance --inserts` and record the SHA-256. Confirm row counts against the T-24h baseline. | **Checksum mismatch, dump failure, or row-count drift** → abort. |
-| **T-15m** | Deploy the Rust service against the target DB. Run the 12-check smoke suite (health + 11 operation calls). | **Any smoke check fails** → rollback immediately. |
+| **T-15m** | Deploy the release image digest recorded on `docs/GO-NO-GO.md` §1 against the target DB (`docker compose up -d` for the reference topology; see `docker-compose.yml`). Run the 12-check smoke suite (health + 11 operation calls). | **Any smoke check fails** → rollback immediately. |
 | **T-5m** | Repoint the client/Nest adapter to the Rust base URL. Verify one read through the client. | **Connection failure or a 401/403 on a known-good token** → rollback. |
 | **T-0** | Disable maintenance mode. Open writes. Announce the start of the observation window. | **First write returns a 5xx other than `timeout`/`store_error`, or `integrity_violation`** → rollback. |
 | **T+15m** | Run `audit.verify_integrity`; check error rate and p95 latency. | **`failures` non-empty, error rate ≥ 0.1%, or p95 ≥ 25 ms** → rollback. |
@@ -71,6 +71,38 @@ Run against the Rust base URL with a valid bearer token.
 12. `audit.verify_integrity` → `failures: []`.
 
 Check 12 is the gate; it must be the last smoke call.
+
+Checks 4 and 11 are deliberately different operations: `accounts.get_account_balance`
+is the C#-compatible read, `accounts.get_balance` is the additive read that
+accepts `mode` (`snapshot`/`authoritative`) and `throughSequence`. Both are
+registered and must stay.
+
+### Maintenance mode (T-60m → T-0)
+
+There is no hidden service switch: maintenance mode is the database role plus a
+stopped writer, which is exactly what a restore requires.
+
+```bash
+# Enter (T-60m): stop the only writers, then make the app role read-only.
+docker compose stop server worker
+docker exec -i kolo-pg16 psql -U postgres -d <database> -c \
+  "ALTER ROLE kolo_app SET default_transaction_read_only = on;"
+# Prove it: this must fail with "cannot execute INSERT in a read-only transaction".
+docker exec -i kolo-pg16 psql -U kolo_app -d <database> -c \
+  "INSERT INTO finance.\"AccountingPeriods\" (\"Id\") VALUES ('00000000-0000-0000-0000-000000000000');"
+# Prove no writer is active.
+docker exec -i kolo-pg16 psql -U postgres -d <database> -c \
+  "SELECT count(*) FROM pg_stat_activity WHERE usename = 'kolo_app' AND state = 'active';"
+
+# Exit (T-0): restore write access, then start the writers.
+docker exec -i kolo-pg16 psql -U postgres -d <database> -c \
+  "ALTER ROLE kolo_app RESET default_transaction_read_only;"
+docker compose up -d server worker
+```
+
+The `INSERT` probe is expected to fail; record that failure as the proof that
+maintenance mode is on. Start fresh connections after the role change (the
+service was stopped, so no pooled connection survives with the old setting).
 
 ---
 
@@ -126,7 +158,9 @@ not run a second restore over a failed restore without capturing evidence.
 
 ### Rollback decision rule
 
-At any point one of these is true → rollback, no debate:
+The **rollback owner** named on `docs/GO-NO-GO.md` §1 declares rollback. If the
+rollback owner is unreachable, the cutover owner declares it; the approver may
+order it at any time. At any point one of these is true → rollback, no debate:
 
 - any `integrity_violation`;
 - any smoke check failure at T-15m;
