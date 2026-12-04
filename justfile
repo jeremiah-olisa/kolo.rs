@@ -40,5 +40,10 @@ gate-restore:
 gate-rollback:
     ./scripts/rollback-rehearsal.sh
 
+# Non-author runbook dry run (AC5.6). Requires KOLO_DRY_RUN_EXECUTOR,
+# KOLO_DRY_RUN_EXECUTOR_EMAIL, KOLO_DRY_RUN_ATTEST_NON_AUTHOR=1 and a signing key.
+dry-run:
+    ./scripts/non-author-dry-run.sh
+
 # Every gate. Requires Docker, Node, .NET 10 and a local Postgres for diff/explain.
 gate-all: check arch gate-openapi gate-rls gate-explain gate-diff gate-docker gate-perf

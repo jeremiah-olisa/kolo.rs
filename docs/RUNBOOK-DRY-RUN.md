@@ -36,7 +36,7 @@ ______________________________________________________________________
 - [ ] `docs/ERROR-CATALOGUE.md` lists 11 codes including `unauthorized` 401.
 - [ ] `docs/GO-NO-GO.md` has named fields for date, build SHA, gates, evidence,
       decision and approver.
-- [ ] `docs/evidence/README.md` explains both evidence file types.
+- [ ] `docs/evidence/README.md` explains all three evidence file types.
 - [ ] `docs/RUNBOOK-DRY-RUN.md` is this file.
 
 Command:
@@ -64,12 +64,13 @@ Open `docs/RUNBOOK.md` §1 and verify each precondition can actually be checked:
 
 ## 3. Restore drill
 
-Run the default clean-source drill. It rebuilds `kolo_restore_source` from
-migrations `0001..0004` plus the demo seed, proves the source has zero
-violations, then dumps and restores it:
+Run the clean-source drill. The empty `KOLO_SOURCE_URL` is what selects clean
+mode; without it the script drills the default source database instead. Clean
+mode rebuilds `kolo_restore_source` from migrations `0001..0005` plus the demo
+seed, proves the source has zero violations, then dumps and restores it:
 
 ```bash
-bash scripts/backup-restore.sh
+KOLO_SOURCE_URL="" bash scripts/backup-restore.sh
 ```
 
 To drill a real database instead (for example a staging backup), point
@@ -124,6 +125,11 @@ Run the rehearsal against the clean source created by §3 (or against the same
 KOLO_SOURCE_URL='postgres://postgres:***@127.0.0.1:5439/kolo_restore_source' \
   bash scripts/rollback-rehearsal.sh
 ```
+
+If you prefer, `scripts/non-author-dry-run.sh` executes §3 and §4 for you,
+validates both evidence files, and writes a signed `dry-run-<UTC>.json`
+artifact. It does not answer §5–§9: you still have to read the runbook and
+complete the tabletop sections.
 
 Record:
 
@@ -231,5 +237,7 @@ written package, and recorded the result truthfully.
 | Date/time (UTC) | |
 | Signature | |
 
-Attach this page to `docs/GO-NO-GO.md` §5. A missing signature is an automatic
-**NO-GO**.
+Sign `docs/evidence/dry-run-<UTC>.json` with your own key (the runner does this
+when `KOLO_DRY_RUN_SSH_KEY` or `KOLO_DRY_RUN_GPG_KEY` is set), record the scheme
+and fingerprint below, and attach this page plus the artifact to
+`docs/GO-NO-GO.md` §5. A missing signature is an automatic **NO-GO**.

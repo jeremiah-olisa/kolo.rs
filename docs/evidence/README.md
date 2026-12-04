@@ -8,6 +8,7 @@ by hand. Do not edit an evidence file: re-run the script instead.
 |---|---|---|
 | `restore-<UTC>.json` | `bash scripts/backup-restore.sh` | The finance schema can be dumped, restored into an isolated database, and verified as faithful to the source: row counts, per-table content, canonical dump digest, and integrity metrics all match. |
 | `rollback-<UTC>.json` | `bash scripts/rollback-rehearsal.sh` | A post-dump write is undone by restoring the pre-cutover dump, integrity still holds, and the whole rollback fits the 15-minute budget. |
+| `dry-run-<UTC>.json` (+ `.sig`) | `bash scripts/non-author-dry-run.sh` | A non-author executed the restore and rollback sections of `docs/RUNBOOK-DRY-RUN.md`, both passed, and the result is signed with that person's key. This is the AC5.6 record. |
 
 `<UTC>` is `YYYYMMDDTHHMMSSZ` (for example `20261204T091653Z`). One file per
 run; never overwrite a previous run.
@@ -134,6 +135,41 @@ and `kolo_rollback_rehearsal` are dropped and recreated on each run. Point them
 elsewhere with `KOLO_RESTORE_DB` / `KOLO_REHEARSAL_DB`.
 
 ---
+
+## `dry-run-<UTC>.json`
+
+`scripts/non-author-dry-run.sh` refuses to run when the executor's email
+matches an author of the runbook, the operational scripts, or the go/no-go
+sheet. It then runs the restore drill and the rollback rehearsal, re-checks
+every item in `docs/RUNBOOK-DRY-RUN.md` §3–§4 against the two evidence files,
+and writes one artifact. With a signing key it also writes a detached
+signature over those exact bytes.
+
+```bash
+KOLO_DRY_RUN_EXECUTOR='Jane Doe' \
+KOLO_DRY_RUN_EXECUTOR_EMAIL='jane@example.com' \
+KOLO_DRY_RUN_ATTEST_NON_AUTHOR=1 \
+KOLO_DRY_RUN_SSH_KEY="$HOME/.ssh/id_ed25519" \
+  bash scripts/non-author-dry-run.sh
+```
+
+Verify the signature independently:
+
+```bash
+printf '%s %s\n' 'jane@example.com' "$(cat ~/.ssh/id_ed25519.pub)" > /tmp/allowed
+ssh-keygen -Y verify -f /tmp/allowed -I jane@example.com -n kolo-dry-run \
+  -s docs/evidence/dry-run-<UTC>.json.sig < docs/evidence/dry-run-<UTC>.json
+```
+
+| Field | Meaning |
+|---|---|
+| `status` | `PASS` for a human run. An `agent` run is labelled `PASS (agent review; does not satisfy AC5.6)`. |
+| `build_sha`, `build_dirty` | The exact commit executed; release evidence must have `build_dirty: false`. |
+| `executor` | Name, email, role, kind (`human`/`agent`), and the non-author attestation. |
+| `author_guard.authors_rejected` | The author identities the script refuses. |
+| `restore`, `rollback` | The two evidence files consumed, their status and timings. |
+| `signature` | `ssh` or `openpgp`, key fingerprint, signature file, and whether it verified at signing time. |
+| `executor.kind: agent` | Supporting evidence only: a second agent can execute the package, but it cannot be the human signature. |
 
 ## Other generated evidence
 

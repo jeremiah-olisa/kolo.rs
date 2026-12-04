@@ -89,6 +89,11 @@ scripts. It is the **only** item that cannot be completed by an automated agent.
 
 Dry-run checklist: `docs/RUNBOOK-DRY-RUN.md`.
 
+Accepted signature: `docs/evidence/dry-run-<UTC>.json` signed with the
+executor's key (`ssh-keygen -Y sign` or `gpg --detach-sign`). Record the scheme
+and fingerprint in the Signature row and attach the `.sig`/`.asc` file. A typed
+name alone is not a signature.
+
 ## 6. Decision
 
 Circle one. Conditions may attach to a GO; an unresolved integrity or
