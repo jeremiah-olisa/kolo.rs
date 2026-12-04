@@ -1,0 +1,228 @@
+{
+  "evidence": "release",
+  "timestamp_utc": "20261204T231941Z",
+  "build_sha": "00d518abc7a6085ea6569e8e22f2f0557d1cc68e",
+  "build_dirty": true,
+  "status": "PASS",
+  "skipped_required": [],
+  "strict_failures": [],
+  "gates": [
+    {
+      "id": "G1",
+      "status": "pass",
+      "seconds": 1,
+      "command": "cargo fmt --all -- --check",
+      "output_tail": ""
+    },
+    {
+      "id": "G2",
+      "status": "pass",
+      "seconds": 0,
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "output_tail": "    Checking kolo-store-postgres v0.1.0 (/Users/jerrydepredator/Dev/the.jungle/kolo/kolo.rs/crates/kolo-store-postgres)"
+    },
+    {
+      "id": "G4",
+      "status": "pass",
+      "seconds": 3,
+      "command": "cargo test -p kolo-archtests",
+      "output_tail": "test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.86s",
+      "tests_passed": 39,
+      "tests_failed": 0
+    },
+    {
+      "id": "G5",
+      "status": "pass",
+      "seconds": 3,
+      "command": "cargo test -p kolo-conformance --test replay_corpus",
+      "output_tail": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.25s",
+      "tests_passed": 2,
+      "tests_failed": 0
+    },
+    {
+      "id": "G6",
+      "status": "pass",
+      "seconds": 0,
+      "command": "cargo test -p kolo-conformance --test golden_200",
+      "output_tail": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s",
+      "tests_passed": 2,
+      "tests_failed": 0
+    },
+    {
+      "id": "G_OPENAPI",
+      "status": "pass",
+      "seconds": 2,
+      "command": "/Users/jerrydepredator/Dev/the.jungle/kolo/kolo.rs/scripts/check-openapi.sh",
+      "output_tail": "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "tests_passed": 2,
+      "tests_failed": 0
+    },
+    {
+      "id": "G3",
+      "status": "pass",
+      "seconds": 88,
+      "command": "cargo test --workspace -- --test-threads=1",
+      "output_tail": "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "tests_passed": 295,
+      "tests_failed": 0
+    },
+    {
+      "id": "G_PLANS",
+      "status": "pass",
+      "seconds": 2,
+      "command": "KOLO_EXPLAIN_EVIDENCE_DIR=/var/folders/f5/f0nj395s4g77_6ks45pwqc1r0000gp/T//kolo-release.fFbpdv/explain cargo test -p kolo-store-postgres --test explain_plans -- --nocapture",
+      "output_tail": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s",
+      "tests_passed": 1,
+      "tests_failed": 0
+    },
+    {
+      "id": "G8",
+      "status": "pass",
+      "seconds": 1,
+      "command": "/Users/jerrydepredator/Dev/the.jungle/kolo/kolo.rs/scripts/gate-rls.sh",
+      "output_tail": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s",
+      "tests_passed": 2,
+      "tests_failed": 0
+    },
+    {
+      "id": "G9",
+      "status": "pass",
+      "seconds": 14,
+      "command": "KOLO_STRICT_PERF=1 cargo test -p kolo-store-postgres --test perf_envelope -- --test-threads=1 --nocapture",
+      "output_tail": "test t_perf_001_50_concurrent_posts_complete_within_envelope ... T-PERF-001: 50 concurrent posts total=308.234625ms",
+      "tests_passed": 3,
+      "tests_failed": 0
+    },
+    {
+      "id": "G_DOCKER",
+      "status": "pass",
+      "seconds": 42,
+      "command": "/Users/jerrydepredator/Dev/the.jungle/kolo/kolo.rs/scripts/gate-docker.sh",
+      "output_tail": "seed run 2 ok"
+    },
+    {
+      "id": "G7",
+      "status": "pass",
+      "seconds": 0,
+      "command": "scripts/gate-diff.sh (ingested artifact)",
+      "output_tail": "10000 ops, report PASS"
+    },
+    {
+      "id": "G10",
+      "status": "pass",
+      "seconds": 0,
+      "command": "openapi.json operation registry (the GET /health contract)",
+      "output_tail": "27 operations + health=True"
+    },
+    {
+      "id": "G11",
+      "status": "pass",
+      "seconds": 0,
+      "command": "docs/ERROR-CATALOGUE.md vs KoloError::code",
+      "output_tail": "11 documented, 11 in source"
+    },
+    {
+      "id": "G_SCHEMA",
+      "status": "pass",
+      "seconds": 0,
+      "command": "scripts/gate-schema-parity.sh (ingested artifact)",
+      "output_tail": "213 vs 213 normalised lines"
+    }
+  ],
+  "artifacts": {
+    "restore": {
+      "file": "restore-20261204T231531Z.json",
+      "status": "PASS",
+      "mode": "clean",
+      "elapsed_seconds": 4,
+      "violations_total": 0
+    },
+    "rollback": [
+      {
+        "file": "rollback-20261204T231045Z.json",
+        "status": "PASS",
+        "elapsed_seconds": 1,
+        "within_budget": true,
+        "violations_total": 0
+      },
+      {
+        "file": "rollback-20261204T231535Z.json",
+        "status": "PASS",
+        "elapsed_seconds": 1,
+        "within_budget": true,
+        "violations_total": 0
+      }
+    ],
+    "differential": {
+      "file": "differential/report-10000.json",
+      "status": "PASS",
+      "ops": 10000,
+      "timings": {
+        "compareMs": 665,
+        "csharpMs": 679355,
+        "rustMs": 189347
+      }
+    },
+    "reports": {
+      "file": "differential/reports-10000.json",
+      "result": "PASS"
+    },
+    "explain": {
+      "plans": 11
+    },
+    "schema_parity": {
+      "file": "schema-parity-20261204T231541Z.json",
+      "status": "PASS",
+      "identical": true,
+      "csharp_lines": 213,
+      "rust_lines": 213
+    }
+  },
+  "checks": {
+    "operations": {
+      "expected": 27,
+      "registered": 27,
+      "health": true
+    },
+    "error_catalogue": {
+      "documented": [
+        "configuration_invalid",
+        "conflict",
+        "integrity_violation",
+        "not_found",
+        "period_locked",
+        "permission_denied",
+        "serialization_error",
+        "store_error",
+        "timeout",
+        "unauthorized",
+        "validation_failed"
+      ],
+      "source": [
+        "configuration_invalid",
+        "conflict",
+        "integrity_violation",
+        "not_found",
+        "period_locked",
+        "permission_denied",
+        "serialization_error",
+        "store_error",
+        "timeout",
+        "unauthorized",
+        "validation_failed"
+      ],
+      "missing_from_source": [],
+      "undocumented": []
+    },
+    "migrations": [
+      "0001_init.sql",
+      "0002_append_only_truncate_guards.sql",
+      "0003_balance_snapshots.sql",
+      "0004_read_indexes.sql",
+      "0005_rls_disable.sql",
+      "0005_rls_enable.sql"
+    ]
+  },
+  "problems": [],
+  "note": "G5 is the 10,240-case corpus and G6 the 200 golden fixtures; G7 and the restore/rollback artifacts are ingested, not re-run here. G10 is checked against the generated OpenAPI registry, which is drift-tested against /health."
+}
