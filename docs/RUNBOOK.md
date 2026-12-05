@@ -20,7 +20,7 @@ Related documents: `docs/MIGRATION-GUIDE.md` (Path A/Path B),
 
 | # | Precondition | How to prove it |
 |---|---|---|
-| P1 | Day-5 acceptance criteria green: 27/27 operations, hash corpus 10,240/10,240, 200/200 golden fixtures, differential replay 100%. | `cargo test --workspace`; conformance output in the ticket. |
+| P1 | Day-5 acceptance criteria green: 28/28 operations, hash corpus 10,240/10,240, 200/200 golden fixtures, differential replay 100%. | `cargo test --workspace`; conformance output in the ticket. |
 | P2 | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace` all pass on the release SHA. | CI run URL on the go/no-go sheet. |
 | P3 | Backup taken **and restore-tested**; restore evidence exists. | `docs/evidence/restore-<timestamp>.json`, `status: PASS`. |
 | P4 | Rollback rehearsed twice, each < 15 min. | Two `docs/evidence/rollback-<timestamp>.json`, `status: PASS`, `elapsed_seconds < 900`. |

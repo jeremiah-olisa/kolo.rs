@@ -1,6 +1,7 @@
 //! Module split: one type per file.
 
 pub mod account;
+pub mod account_posting_sides;
 pub mod account_type;
 pub mod audit_event;
 pub mod balance_drift;
@@ -17,6 +18,7 @@ pub(crate) mod serde_timestamp;
 pub(crate) mod serde_timestamp_opt;
 
 pub use account::Account;
+pub use account_posting_sides::AccountPostingSides;
 pub use account_type::AccountType;
 pub use audit_event::AuditEvent;
 pub use balance_drift::BalanceDrift;

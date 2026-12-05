@@ -107,6 +107,30 @@ psql "postgres://postgres:postgres@127.0.0.1:6432/pgbouncer" -c "SHOW pool_mode;
   [`ARCHITECTURE.md`](ARCHITECTURE.md).
 - You have one instance and no connection pressure. The extra hop buys nothing.
 
+## Account policies (0007)
+
+`0007_account_policies.sql` adds four opt-in posting controls to `finance."Accounts"`:
+
+| Column | Type | Default | Meaning |
+|---|---|---|---|
+| `"MaxBalance"` | `numeric(20,8)` | NULL | Upper bound on the post-entry balance; NULL is unbounded |
+| `"MinTransactionAmount"` | `numeric(20,8)` | NULL | Per-line lower bound |
+| `"MaxTransactionAmount"` | `numeric(20,8)` | NULL | Per-line upper bound |
+| `"AllowedPostingSides"` | `varchar(16)` | `'Both'` | `Both`, `DebitOnly`, `CreditOnly`, enforced with a CHECK |
+
+All are additive. Existing rows get NULL/`Both`, which is exactly the previous
+behaviour. The existing `AllowNegativeBalance`, `AllowContraNormalPosting`,
+`MinimumBalance` and `MetadataJson` columns are unchanged; metadata remains the
+account dimension store and keeps its GIN index.
+
+## Snapshot row checksums (0006)
+
+`0006_snapshot_row_hash.sql` adds `"RowHash"` to `finance."BalanceSnapshots"`.
+Snapshot reads validate this O(1) checksum instead of recomputing the journal;
+rows written before the migration have `NULL` and are treated as unverified
+(reads fall back to authoritative SQL until rebuilt). `audit.verify_snapshots`
+still recomputes from authoritative rows.
+
 ## Verification
 
 | Test | Proves |

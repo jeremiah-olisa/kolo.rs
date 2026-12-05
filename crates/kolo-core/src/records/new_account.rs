@@ -18,4 +18,8 @@ pub struct NewAccount {
     pub allow_negative_balance: bool,
     pub allow_contra_normal_posting: bool,
     pub minimum_balance: Option<Money>,
+    pub maximum_balance: Option<Money>,
+    pub minimum_transaction_amount: Option<Money>,
+    pub maximum_transaction_amount: Option<Money>,
+    pub allowed_posting_sides: AccountPostingSides,
 }

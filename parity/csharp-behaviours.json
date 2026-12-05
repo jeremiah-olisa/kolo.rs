@@ -110,7 +110,7 @@
           "doors": [
             "rust"
           ],
-          "rust_test": "t_state_003_and_006_locked_period_blocks_normal_allows_closing",
+          "rust_test": "t_state_003_and_006_locked_period_blocks_normal_and_source_spoof",
           "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
         },
         {
@@ -120,7 +120,7 @@
           "doors": [
             "rust"
           ],
-          "rust_test": "t_state_003_and_006_locked_period_blocks_normal_allows_closing",
+          "rust_test": "t_state_003_and_006_locked_period_blocks_normal_and_source_spoof",
           "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
         },
         {
@@ -146,18 +146,22 @@
         {
           "id": "S02-B06",
           "description": "Period state is tenant-scoped: another tenant's lock does not apply",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s02_b06_legacy_null_period_applies_to_every_tenant",
+          "rust_file": "crates/kolo-store-postgres/tests/periods_postgres.rs"
         },
         {
           "id": "S02-B07",
           "description": "Closing entries are emitted in the book currency with an NGN fallback",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s02_b07_closing_uses_book_currency_with_ngn_fallback"
         }
       ]
     },
@@ -261,26 +265,32 @@
         {
           "id": "S04-B04",
           "description": "Tenant B cannot update tenant A's account by id",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s04_b04_cross_tenant_account_update_returns_not_found"
         },
         {
           "id": "S04-B05",
           "description": "AllowNegativeBalance cannot be flipped after the first posting",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s04_b05_allow_negative_balance_frozen_after_first_posting"
         },
         {
           "id": "S04-B06",
           "description": "System accounts must be global and organisation accounts tenant-scoped",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-store-postgres/tests/parity_s04_account_invariants.rs",
+          "rust_test": "t_s04_b06_account_system_organisation_check"
         }
       ]
     },
@@ -515,26 +525,32 @@
         {
           "id": "S07b-B03",
           "description": "Legacy org-less entries are visible only to their line owner",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s07b_b03_legacy_entry_visible_only_to_line_owner",
+          "rust_file": "crates/kolo-store-postgres/tests/read_tenancy_postgres.rs"
         },
         {
           "id": "S07b-B04",
           "description": "Accounts, books and reconcile queries are tenant-scoped",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s07b_b04_accounts_books_and_reconcile_are_tenant_scoped"
         },
         {
           "id": "S07b-B05",
           "description": "CreateBook stamps the provider organisation and cannot cross tenants",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s07b_b05_create_book_stamps_principal_organisation"
         },
         {
           "id": "S07b-B06",
@@ -562,10 +578,12 @@
         {
           "id": "S08-B01",
           "description": "Two tenants on a shared system account see only their own balance and lines",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s08_b01_shared_account_is_per_tenant"
         },
         {
           "id": "S08-B02",
@@ -580,18 +598,22 @@
         {
           "id": "S08-B03",
           "description": "Legacy counter-line attribution is resolved without a backfill",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s08_b03_legacy_counter_line_attribution",
+          "rust_file": "crates/kolo-store-postgres/tests/read_tenancy_postgres.rs"
         },
         {
           "id": "S08-B04",
           "description": "An entry touching only system accounts is excluded from every tenant",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s08_b04_system_only_entry_excluded_from_every_tenant",
+          "rust_file": "crates/kolo-store-postgres/tests/read_tenancy_postgres.rs"
         },
         {
           "id": "S08-B05",
@@ -681,26 +703,30 @@
         {
           "id": "S11-B03",
           "description": "Currency-aware views report the truth while IsBalanced stays the raw-sum comparison",
-          "status": "gap",
+          "status": "not_applicable",
           "doors": [
             "rust"
-          ]
+          ],
+          "reason": "C#-internal request-DTO helpers: S11 pins IsBalanced/HasMixedCurrencies/DistinctCurrencies/GetTotals on the JournalEntryRequest DTO. Rust has no request DTO; the security-relevant outcome is enforced by validate_currency before any store call, so there is no object to exercise."
         },
         {
           "id": "S11-B04",
           "description": "Mixed currency is accepted when the option is enabled",
-          "status": "gap",
+          "status": "not_applicable",
           "doors": [
             "rust"
-          ]
+          ],
+          "reason": "Rust deliberately has no AllowMixedCurrencyEntries option: a journal entry must be single-currency, and adding the C# opt-in would be a new feature rather than a port of existing logic. Mixed-currency requests are refused by validate_currency."
         },
         {
           "id": "S11-B05",
           "description": "An empty reference is a request error, not a database violation",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s11_b05_empty_reference_is_a_validation_error"
         }
       ]
     },
@@ -744,10 +770,12 @@
         {
           "id": "S12-B04",
           "description": "A reference matched only on a reversal returns null",
-          "status": "gap",
+          "status": "equivalent",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s12_b04_reference_matched_only_on_reversal_is_not_replayed"
         }
       ]
     },
@@ -857,34 +885,42 @@
         {
           "id": "S15-B01",
           "description": "Access-audit entries are written with monotonic sequence numbers",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s15_b01_audit_sequence_is_monotonic",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
         },
         {
           "id": "S15-B02",
           "description": "Verify-audit-chain reports a clean chain and detects a tampered row",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s15_b02_audit_chain_clean_and_tampered",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
         },
         {
           "id": "S15-B03",
           "description": "Legacy rows without an organisation or sequence still verify",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s15_b03_legacy_audit_rows_verify_by_linkage",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
         },
         {
           "id": "S15-B04",
           "description": "An audit write failure is fatal by default and can be swallowed when configured",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s15_b04_audit_write_failure_fatal_by_default_and_swallowable",
+          "rust_file": "crates/kolo-core/src/action/tests.rs"
         }
       ]
     },
@@ -1037,18 +1073,22 @@
         {
           "id": "S18-B01",
           "description": "Aggregate balance spans books while a book balance sees only its own book",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s18_b02_null_book_matches_aggregate_including_legacy",
+          "rust_file": "crates/kolo-store-postgres/tests/read_tenancy_postgres.rs"
         },
         {
           "id": "S18-B02",
           "description": "A null book reproduces the aggregate query",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s18_b02_null_book_matches_aggregate_including_legacy",
+          "rust_file": "crates/kolo-store-postgres/tests/read_tenancy_postgres.rs"
         },
         {
           "id": "S18-B03",
@@ -1073,10 +1113,12 @@
         {
           "id": "S18-B05",
           "description": "Account balance agrees with the book balance query",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s18_b05_account_balance_agrees_with_book_balance"
         },
         {
           "id": "S18-B06",
@@ -1100,42 +1142,52 @@
         {
           "id": "S19-B01",
           "description": "The access logger stamps organisation and restarts sequence per tenant",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s19_b01_audit_sequence_restarts_per_tenant",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
         },
         {
           "id": "S19-B02",
           "description": "Two tenant audit chains verify cleanly and independently",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s19_b02_two_tenant_audit_chains_verify_independently",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
         },
         {
           "id": "S19-B03",
           "description": "A tampered row in one audit band is reported while the other stays valid",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s19_b03_tampered_band_is_isolated",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
         },
         {
           "id": "S19-B04",
           "description": "Legacy access-audit rows with null organisation and sequence still verify",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s19_b04_legacy_band_verifies",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
         },
         {
           "id": "S19-B05",
           "description": "Verify-audit-chain does not throw on an empty ledger",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s19_b05_empty_ledger_verifies_clean",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
         },
         {
           "id": "S19-B06",
@@ -1190,10 +1242,12 @@
         {
           "id": "S20-B05",
           "description": "An unresolvable key id becomes a clear validation failure, not a crash",
-          "status": "gap",
+          "status": "equivalent",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s07a_b07_map_hash_key_provider_rejects_unknown_key_id",
+          "rust_file": "crates/kolo-core/src/ports/tests.rs"
         },
         {
           "id": "S20-B06",
@@ -1214,18 +1268,22 @@
         {
           "id": "S21-B01",
           "description": "An attributed entry maps attribution to both DTO types",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s21_b01_list_and_detail_carry_attribution"
         },
         {
           "id": "S21-B02",
           "description": "A legacy entry maps with null attribution",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s21_b02_legacy_entry_has_null_attribution"
         },
         {
           "id": "S21-B03",
@@ -1240,18 +1298,22 @@
         {
           "id": "S21-B04",
           "description": "Legacy detail JSON keeps attribution absent as null",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s21_b04_legacy_detail_json_keeps_null_attribution"
         },
         {
           "id": "S21-B05",
           "description": "The list mapper path with account scope carries attribution",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s21_b05_account_scoped_list_carries_attribution"
         }
       ]
     },
@@ -1295,10 +1357,12 @@
         {
           "id": "S22-B04",
           "description": "Book-scoped sufficiency refuses a debit funded by another book",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_test": "t_s22_b04_book_scoped_sufficiency_requires_the_entries_book",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
         },
         {
           "id": "S22-B05",
@@ -1347,7 +1411,7 @@
           "doors": [
             "rust"
           ],
-          "rust_test": "t_state_003_and_006_locked_period_blocks_normal_allows_closing",
+          "rust_test": "t_state_003_and_006_locked_period_blocks_normal_and_source_spoof",
           "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
         }
       ]
@@ -1372,18 +1436,22 @@
         {
           "id": "S23-B02",
           "description": "A missing reference yields a violation naming the reference",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s23_b02_missing_reference_names_reference"
         },
         {
           "id": "S23-B03",
           "description": "An over-long description yields a violation",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s23_b03_overlong_description_names_description"
         },
         {
           "id": "S23-B04",
@@ -1438,10 +1506,12 @@
         {
           "id": "S24-B01",
           "description": "Default options keep the detailed not-found and validation messages",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s24_b01_default_options_keep_detailed_messages"
         },
         {
           "id": "S24-B02",
@@ -1522,10 +1592,12 @@
         {
           "id": "S25-B05",
           "description": "A reversal is never blocked by the approval rule",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/tests/parity_remaining.rs",
+          "rust_test": "t_s25_b05_reversal_not_blocked_by_approval_rule"
         }
       ]
     },
@@ -1559,26 +1631,32 @@
         {
           "id": "S26-B03",
           "description": "HMAC key length and Base64 encoding are validated",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-app/src/tests.rs",
+          "rust_test": "t_s26_b03_hmac_key_length_and_base64_validated"
         },
         {
           "id": "S26-B04",
           "description": "Retry delays, retry attempts and lock timeout are validated",
-          "status": "gap",
+          "status": "covered",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-store-postgres/tests/parity_s26_options.rs",
+          "rust_test": "t_s26_b04_retry_and_lock_options_validated"
         },
         {
           "id": "S26-B05",
           "description": "Every option problem is reported in one exception",
-          "status": "gap",
+          "status": "equivalent",
           "doors": [
             "rust"
-          ]
+          ],
+          "rust_file": "crates/kolo-store-postgres/tests/parity_s26_options.rs",
+          "rust_test": "t_s26_b05_all_option_problems_in_one_error"
         },
         {
           "id": "S26-B06",

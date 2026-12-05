@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
-use kolo_core::ports::{NewJournalEntry, NewJournalLine};
+use kolo_core::ports::{NewJournalEntry, NewJournalLine, PostingKind};
 use kolo_core::records::{JournalEntryV3, REALM_JOURNAL_REVERSE};
 use kolo_core::{KoloError, LedgerId};
 
@@ -59,6 +59,11 @@ impl Action for ReverseEntryCommand {
             // system-account policy must not block the correction path.
             allow_system_accounts: true,
             enforce_non_negative_reversal: ctx.config.reversal_enforces_non_negative_balance,
+            posting_kind: PostingKind::Reversal,
+            // C# `ReverseEntryCommand` does not run the debit-sufficiency
+            // guard; the reversal only removes the original movement.
+            check_balance: false,
+            book_scoped_balance_checks: ctx.config.book_scoped_balance_checks,
             lines: original
                 .lines
                 .iter()

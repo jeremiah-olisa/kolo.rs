@@ -45,7 +45,7 @@ What the script does:
 8. Writes this file and prints `PASS`/`FAIL`.
 
 There is also a **clean mode** fixture (`KOLO_SOURCE_URL=""`): it rebuilds a
-throwaway source from migrations `0001`–`0004` and `0006` plus `scripts/seed-demo.sql`.
+throwaway source from migrations `0001`–`0004`, `0006`–`0008` plus `scripts/seed-demo.sql`.
 That fixture uses synthetic demo hashes and is a pipeline check only; it is
 **not** evidence that a production HMAC key ring matches real data. The
 production evidence must be source mode against a real database.

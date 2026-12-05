@@ -37,6 +37,7 @@ impl LedgerAuditStore for MockAudit {
             entries_checked: 2,
             lines_checked: 0,
             failures: Vec::new(),
+            bands: Vec::new(),
         })
     }
 
@@ -55,7 +56,10 @@ impl LedgerAuditStore for MockAudit {
                 kind: AuditFailureKind::BalanceDrift,
                 expected: Some("15.00000000".into()),
                 actual: Some("99.00000000".into()),
+                entry_id: None,
+                organisation_id: None,
             }],
+            bands: Vec::new(),
         })
     }
 
@@ -69,6 +73,7 @@ impl LedgerAuditStore for MockAudit {
             entries_checked: 1,
             lines_checked: 0,
             failures: Vec::new(),
+            bands: Vec::new(),
         })
     }
 }

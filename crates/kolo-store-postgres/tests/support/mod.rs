@@ -6,7 +6,7 @@ use std::future::Future;
 use std::process::Command;
 use std::sync::{Arc, OnceLock};
 
-use kolo_core::ports::{NewJournalEntry, NewJournalLine};
+use kolo_core::ports::{NewJournalEntry, NewJournalLine, PostingKind};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
 use kolo_store_postgres::{PostgresConfig, PostgresStore};
 use sqlx::PgPool;
@@ -178,6 +178,11 @@ impl TenantFixture {
             reversal_reason: None,
             allow_system_accounts: false,
             enforce_non_negative_reversal: false,
+            posting_kind: PostingKind::Standard,
+            // Store-level fixtures seed unfunded debit accounts; this helper is
+            // not exercising the debit-sufficiency guard.
+            check_balance: false,
+            book_scoped_balance_checks: true,
         }
     }
 }

@@ -1,0 +1,2309 @@
+{
+  "evidence": "behavioural-parity",
+  "schema_version": 1,
+  "timestamp_utc": "20261205T115906Z",
+  "build_sha": "601a82705cafa5c765ef7c17db3801861f20f0f0",
+  "build_sha12": "601a82705caf",
+  "manifest": "parity/csharp-behaviours.json",
+  "formula": {
+    "required": "behaviours minus not_applicable",
+    "covered": "covered + equivalent with an existing, non-ignored, passing Rust test",
+    "p": "sum(covered) / sum(required)",
+    "gate": "P >= 0.90 and every mandatory family == 1.00 and no mandatory gap"
+  },
+  "attestation": {
+    "mode": "release_evidence",
+    "release": {
+      "file": "docs/evidence/release-f51cc92ce157-20261205T065942Z.json",
+      "build_sha": "f51cc92ce1576ef681ed8d87e6d957d63bd2e1cf",
+      "timestamp_utc": "20261205T065942Z",
+      "status": "PASS",
+      "tests_failed": 0,
+      "tests_passed": 295,
+      "tests_gate": "G3"
+    },
+    "sha_match": false,
+    "tests_passed": 295,
+    "tests_failed": 0
+  },
+  "mandatory_families": [
+    "S03",
+    "S05",
+    "S06",
+    "S07a",
+    "S10",
+    "S14",
+    "S17",
+    "S22",
+    "S27",
+    "S28"
+  ],
+  "totals": {
+    "families": 28,
+    "behaviours": 161,
+    "required": 134,
+    "covered": 108,
+    "not_applicable": 27,
+    "gaps": 26,
+    "p": 0.80597
+  },
+  "families": [
+    {
+      "id": "S01",
+      "name": "Schema shape",
+      "mandatory": false,
+      "csharp_cases": 6,
+      "behaviours": 6,
+      "required": 3,
+      "covered": 3,
+      "not_applicable": 3,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S02",
+      "name": "Period lifecycle",
+      "mandatory": false,
+      "csharp_cases": 11,
+      "behaviours": 7,
+      "required": 7,
+      "covered": 6,
+      "not_applicable": 0,
+      "gaps": 1,
+      "ratio": 0.857143,
+      "status": "fail"
+    },
+    {
+      "id": "S03",
+      "name": "Authorization",
+      "mandatory": true,
+      "csharp_cases": 10,
+      "behaviours": 6,
+      "required": 3,
+      "covered": 3,
+      "not_applicable": 3,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S04",
+      "name": "Account mutation",
+      "mandatory": false,
+      "csharp_cases": 12,
+      "behaviours": 6,
+      "required": 6,
+      "covered": 3,
+      "not_applicable": 0,
+      "gaps": 3,
+      "ratio": 0.5,
+      "status": "fail"
+    },
+    {
+      "id": "S05",
+      "name": "Reversal tenancy",
+      "mandatory": true,
+      "csharp_cases": 5,
+      "behaviours": 5,
+      "required": 3,
+      "covered": 3,
+      "not_applicable": 2,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S06",
+      "name": "Reversal guards",
+      "mandatory": true,
+      "csharp_cases": 8,
+      "behaviours": 6,
+      "required": 6,
+      "covered": 6,
+      "not_applicable": 0,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S07a",
+      "name": "Hash v3",
+      "mandatory": true,
+      "csharp_cases": 18,
+      "behaviours": 7,
+      "required": 7,
+      "covered": 7,
+      "not_applicable": 0,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S07b",
+      "name": "Read tenancy",
+      "mandatory": false,
+      "csharp_cases": 15,
+      "behaviours": 7,
+      "required": 5,
+      "covered": 3,
+      "not_applicable": 2,
+      "gaps": 2,
+      "ratio": 0.6,
+      "status": "fail"
+    },
+    {
+      "id": "S08",
+      "name": "Shared-account reports",
+      "mandatory": false,
+      "csharp_cases": 6,
+      "behaviours": 5,
+      "required": 4,
+      "covered": 3,
+      "not_applicable": 1,
+      "gaps": 1,
+      "ratio": 0.75,
+      "status": "fail"
+    },
+    {
+      "id": "S10",
+      "name": "Hash chain",
+      "mandatory": true,
+      "csharp_cases": 4,
+      "behaviours": 4,
+      "required": 4,
+      "covered": 4,
+      "not_applicable": 0,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S11",
+      "name": "Currency",
+      "mandatory": false,
+      "csharp_cases": 7,
+      "behaviours": 5,
+      "required": 5,
+      "covered": 2,
+      "not_applicable": 0,
+      "gaps": 3,
+      "ratio": 0.4,
+      "status": "fail"
+    },
+    {
+      "id": "S12",
+      "name": "Try-record",
+      "mandatory": false,
+      "csharp_cases": 4,
+      "behaviours": 4,
+      "required": 4,
+      "covered": 3,
+      "not_applicable": 0,
+      "gaps": 1,
+      "ratio": 0.75,
+      "status": "fail"
+    },
+    {
+      "id": "S13",
+      "name": "Ambient transaction / system accounts",
+      "mandatory": false,
+      "csharp_cases": 8,
+      "behaviours": 4,
+      "required": 2,
+      "covered": 2,
+      "not_applicable": 2,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S14",
+      "name": "Verify integrity",
+      "mandatory": true,
+      "csharp_cases": 5,
+      "behaviours": 5,
+      "required": 3,
+      "covered": 3,
+      "not_applicable": 2,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S15",
+      "name": "Audit chain",
+      "mandatory": false,
+      "csharp_cases": 6,
+      "behaviours": 4,
+      "required": 4,
+      "covered": 3,
+      "not_applicable": 0,
+      "gaps": 1,
+      "ratio": 0.75,
+      "status": "fail"
+    },
+    {
+      "id": "S16",
+      "name": "CSV export",
+      "mandatory": false,
+      "csharp_cases": 6,
+      "behaviours": 4,
+      "required": 4,
+      "covered": 4,
+      "not_applicable": 0,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S17",
+      "name": "Read authorization",
+      "mandatory": true,
+      "csharp_cases": 11,
+      "behaviours": 9,
+      "required": 6,
+      "covered": 6,
+      "not_applicable": 3,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S18",
+      "name": "Book balance",
+      "mandatory": false,
+      "csharp_cases": 6,
+      "behaviours": 6,
+      "required": 6,
+      "covered": 5,
+      "not_applicable": 0,
+      "gaps": 1,
+      "ratio": 0.833333,
+      "status": "fail"
+    },
+    {
+      "id": "S19",
+      "name": "Audit chain tenancy",
+      "mandatory": false,
+      "csharp_cases": 6,
+      "behaviours": 6,
+      "required": 5,
+      "covered": 3,
+      "not_applicable": 1,
+      "gaps": 2,
+      "ratio": 0.6,
+      "status": "fail"
+    },
+    {
+      "id": "S20",
+      "name": "Hash on insert",
+      "mandatory": false,
+      "csharp_cases": 10,
+      "behaviours": 6,
+      "required": 3,
+      "covered": 3,
+      "not_applicable": 3,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S21",
+      "name": "DTO attribution",
+      "mandatory": false,
+      "csharp_cases": 5,
+      "behaviours": 5,
+      "required": 5,
+      "covered": 1,
+      "not_applicable": 0,
+      "gaps": 4,
+      "ratio": 0.2,
+      "status": "fail"
+    },
+    {
+      "id": "S22",
+      "name": "Write path",
+      "mandatory": true,
+      "csharp_cases": 11,
+      "behaviours": 9,
+      "required": 9,
+      "covered": 9,
+      "not_applicable": 0,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S23",
+      "name": "Request validation",
+      "mandatory": false,
+      "csharp_cases": 9,
+      "behaviours": 8,
+      "required": 5,
+      "covered": 3,
+      "not_applicable": 3,
+      "gaps": 2,
+      "ratio": 0.6,
+      "status": "fail"
+    },
+    {
+      "id": "S24",
+      "name": "Error detail",
+      "mandatory": false,
+      "csharp_cases": 12,
+      "behaviours": 4,
+      "required": 3,
+      "covered": 2,
+      "not_applicable": 1,
+      "gaps": 1,
+      "ratio": 0.666667,
+      "status": "fail"
+    },
+    {
+      "id": "S25",
+      "name": "Segregation of duties",
+      "mandatory": false,
+      "csharp_cases": 8,
+      "behaviours": 5,
+      "required": 5,
+      "covered": 4,
+      "not_applicable": 0,
+      "gaps": 1,
+      "ratio": 0.8,
+      "status": "fail"
+    },
+    {
+      "id": "S26",
+      "name": "Options validation",
+      "mandatory": false,
+      "csharp_cases": 17,
+      "behaviours": 6,
+      "required": 5,
+      "covered": 2,
+      "not_applicable": 1,
+      "gaps": 3,
+      "ratio": 0.4,
+      "status": "fail"
+    },
+    {
+      "id": "S27",
+      "name": "Contra-normal opt-in",
+      "mandatory": true,
+      "csharp_cases": 12,
+      "behaviours": 6,
+      "required": 6,
+      "covered": 6,
+      "not_applicable": 0,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    },
+    {
+      "id": "S28",
+      "name": "Minimum balance floor",
+      "mandatory": true,
+      "csharp_cases": 10,
+      "behaviours": 6,
+      "required": 6,
+      "covered": 6,
+      "not_applicable": 0,
+      "gaps": 0,
+      "ratio": 1.0,
+      "status": "pass"
+    }
+  ],
+  "gaps": [
+    {
+      "family": "S02",
+      "behaviour": "S02-B07",
+      "description": "Closing entries are emitted in the book currency with an NGN fallback",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S04",
+      "behaviour": "S04-B04",
+      "description": "Tenant B cannot update tenant A's account by id",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S04",
+      "behaviour": "S04-B05",
+      "description": "AllowNegativeBalance cannot be flipped after the first posting",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S04",
+      "behaviour": "S04-B06",
+      "description": "System accounts must be global and organisation accounts tenant-scoped",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S07b",
+      "behaviour": "S07b-B04",
+      "description": "Accounts, books and reconcile queries are tenant-scoped",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S07b",
+      "behaviour": "S07b-B05",
+      "description": "CreateBook stamps the provider organisation and cannot cross tenants",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S08",
+      "behaviour": "S08-B01",
+      "description": "Two tenants on a shared system account see only their own balance and lines",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S11",
+      "behaviour": "S11-B03",
+      "description": "Currency-aware views report the truth while IsBalanced stays the raw-sum comparison",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S11",
+      "behaviour": "S11-B04",
+      "description": "Mixed currency is accepted when the option is enabled",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S11",
+      "behaviour": "S11-B05",
+      "description": "An empty reference is a request error, not a database violation",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S12",
+      "behaviour": "S12-B04",
+      "description": "A reference matched only on a reversal returns null",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S15",
+      "behaviour": "S15-B04",
+      "description": "An audit write failure is fatal by default and can be swallowed when configured",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S18",
+      "behaviour": "S18-B05",
+      "description": "Account balance agrees with the book balance query",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S19",
+      "behaviour": "S19-B02",
+      "description": "Two tenant audit chains verify cleanly and independently",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S19",
+      "behaviour": "S19-B03",
+      "description": "A tampered row in one audit band is reported while the other stays valid",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S21",
+      "behaviour": "S21-B01",
+      "description": "An attributed entry maps attribution to both DTO types",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S21",
+      "behaviour": "S21-B02",
+      "description": "A legacy entry maps with null attribution",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S21",
+      "behaviour": "S21-B04",
+      "description": "Legacy detail JSON keeps attribution absent as null",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S21",
+      "behaviour": "S21-B05",
+      "description": "The list mapper path with account scope carries attribution",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S23",
+      "behaviour": "S23-B02",
+      "description": "A missing reference yields a violation naming the reference",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S23",
+      "behaviour": "S23-B03",
+      "description": "An over-long description yields a violation",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S24",
+      "behaviour": "S24-B01",
+      "description": "Default options keep the detailed not-found and validation messages",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S25",
+      "behaviour": "S25-B05",
+      "description": "A reversal is never blocked by the approval rule",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S26",
+      "behaviour": "S26-B03",
+      "description": "HMAC key length and Base64 encoding are validated",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S26",
+      "behaviour": "S26-B04",
+      "description": "Retry delays, retry attempts and lock timeout are validated",
+      "reason": "no Rust test mapped"
+    },
+    {
+      "family": "S26",
+      "behaviour": "S26-B05",
+      "description": "Every option problem is reported in one exception",
+      "reason": "no Rust test mapped"
+    }
+  ],
+  "failures": [
+    "P 0.8060 < 0.90"
+  ],
+  "verdict": "fail",
+  "families_detail": [
+    {
+      "id": "S01",
+      "name": "Schema shape",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S01_SchemaShapeTests.cs",
+      "csharp_cases": 6,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S01-B01",
+          "description": "JournalEntry tenant/key columns are nullable in the EF model",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "EF Core entity metadata; Rust targets the same SQL columns and is checked by schema parity, not by a Rust test."
+        },
+        {
+          "id": "S01-B02",
+          "description": "Reference uniqueness is scoped to the organisation",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_ten_001_to_010_app_filter_tenant_isolation",
+          "rust_file": "crates/kolo-store-postgres/tests/period_edges_postgres.rs"
+        },
+        {
+          "id": "S01-B03",
+          "description": "Duplicate account code within a tenant returns conflict, not 500",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_idem_012_013_duplicate_account_and_book_return_conflict_not_500",
+          "rust_file": "crates/kolo-store-postgres/tests/idempotency_postgres.rs"
+        },
+        {
+          "id": "S01-B04",
+          "description": "A filtered unique index allows at most one reversal per original entry",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_idem_010_reverse_entry_twice_is_idempotent",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S01-B05",
+          "description": "AccountingPeriod exposes a nullable organisation column",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "EF Core entity metadata; no Rust entity model exists for this table shape."
+        },
+        {
+          "id": "S01-B06",
+          "description": "FinanceAuditEntry exposes a nullable sequence number",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "EF Core entity metadata; the Rust access-audit row shape is not modelled as an EF entity."
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "name": "Period lifecycle",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S02_PeriodLifecycleTests.cs",
+      "csharp_cases": 11,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S02-B01",
+          "description": "ensure/lock/unlock period lifecycle is durable and idempotent",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_idem_014_to_016_periods_ensure_lock_unlock_idempotent",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S02-B02",
+          "description": "A posting into a locked period is refused and zero rows are written",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_state_003_and_006_locked_period_blocks_normal_and_source_spoof",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S02-B03",
+          "description": "A closing-source entry is exempt from the lock",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_state_003_and_006_locked_period_blocks_normal_and_source_spoof",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S02-B04",
+          "description": "Backdated postings at the period boundary are refused",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_period_001_to_006_period_boundaries_and_relock",
+          "rust_file": "crates/kolo-store-postgres/tests/period_edges_postgres.rs"
+        },
+        {
+          "id": "S02-B05",
+          "description": "ensure_future defaults to a year and caps the month count",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "months_default_to_a_year_and_are_capped",
+          "rust_file": "crates/kolo-service/src/modules/periods/features/ensure_future/tests.rs"
+        },
+        {
+          "id": "S02-B06",
+          "description": "Period state is tenant-scoped: another tenant's lock does not apply",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s02_b06_legacy_null_period_applies_to_every_tenant",
+          "rust_file": "crates/kolo-store-postgres/tests/periods_postgres.rs"
+        },
+        {
+          "id": "S02-B07",
+          "description": "Closing entries are emitted in the book currency with an NGN fallback",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "name": "Authorization",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S03_AuthorizationTests.cs",
+      "csharp_cases": 10,
+      "mandatory": true,
+      "behaviours": [
+        {
+          "id": "S03-B01",
+          "description": "A principal with no permission is denied every operation by default",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_002_to_010_nine_by_twenty_eight_matrix",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S03-B02",
+          "description": "A principal holding the required permission is granted",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_002_to_010_nine_by_twenty_eight_matrix",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S03-B03",
+          "description": "Authorization failure happens before any store call",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_002_to_010_nine_by_twenty_eight_matrix",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S03-B04",
+          "description": "Explicit anonymous-access mode grants every permission",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "C# AllowAnonymousAccess host mode; the Rust doors always carry an authenticated principal (wildcard init principal for kolo_call, token principal for kolo_call_as)."
+        },
+        {
+          "id": "S03-B05",
+          "description": "The DI container constructs the anonymous user from options",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "C# DI wiring; Rust has no ICurrentUser DI lifetime."
+        },
+        {
+          "id": "S03-B06",
+          "description": "Startup logs once when the host never registers a current user",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "C# startup logger diagnostic; no Rust analogue."
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "name": "Account mutation",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S04_AccountMutationTests.cs",
+      "csharp_cases": 12,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S04-B01",
+          "description": "Create stamps the tenant from the principal and ignores body organisation",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "organisation_in_request_json_is_ignored",
+          "rust_file": "crates/kolo-service/src/modules/accounts/features/create_account/tests.rs"
+        },
+        {
+          "id": "S04-B02",
+          "description": "Create rejects a duplicate code within the tenant",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_idem_012_013_duplicate_account_and_book_return_conflict_not_500",
+          "rust_file": "crates/kolo-store-postgres/tests/idempotency_postgres.rs"
+        },
+        {
+          "id": "S04-B03",
+          "description": "Update requires finance.account.manage",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_002_to_010_nine_by_twenty_eight_matrix",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S04-B04",
+          "description": "Tenant B cannot update tenant A's account by id",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S04-B05",
+          "description": "AllowNegativeBalance cannot be flipped after the first posting",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S04-B06",
+          "description": "System accounts must be global and organisation accounts tenant-scoped",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "name": "Reversal tenancy",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S05_ReversalTenancyTests.cs",
+      "csharp_cases": 5,
+      "mandatory": true,
+      "behaviours": [
+        {
+          "id": "S05-B01",
+          "description": "A cross-tenant reversal is refused as not-found and writes no reversal row",
+          "status": "equivalent",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_ten_001_to_010_app_filter_tenant_isolation",
+          "rust_file": "crates/kolo-store-postgres/tests/period_edges_postgres.rs"
+        },
+        {
+          "id": "S05-B02",
+          "description": "A tenant can reverse its own entry and exactly one reversal row is written",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_idem_010_reverse_entry_twice_is_idempotent",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S05-B03",
+          "description": "Reversal attribution comes from the authenticated principal, not a caller-supplied user id",
+          "status": "equivalent",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "balanced_entry_reaches_the_journal_store_with_trusted_actor_and_tenant",
+          "rust_file": "crates/kolo-service/src/modules/journal_entries/features/record_entry/tests.rs"
+        },
+        {
+          "id": "S05-B04",
+          "description": "Legacy null-tenant provider keeps unscoped reversal behaviour",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "Legacy C# host mode; the Rust doors always supply the principal's tenant (or the single-tenant config), and there is no separate null-tenant reversal command."
+        },
+        {
+          "id": "S05-B05",
+          "description": "A blank caller-supplied user id is rejected",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "The Rust actor id is a typed LedgerId, so a blank user id is unrepresentable."
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "name": "Reversal guards",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S06_ReversalGuardsTests.cs",
+      "csharp_cases": 8,
+      "mandatory": true,
+      "behaviours": [
+        {
+          "id": "S06-B01",
+          "description": "A second reversal does not write a second reversal row",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_idem_010_reverse_entry_twice_is_idempotent",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S06-B02",
+          "description": "Reversing a reversal is rejected",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_state_001_reversing_a_reversal_is_rejected",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S06-B03",
+          "description": "A reversal that would go negative is annotated and logged by default",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s06_b03_negative_reversal_is_annotated_and_logged",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S06-B04",
+          "description": "Strict mode rejects a negative reversal and writes zero rows",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s06_b04_strict_negative_reversal_writes_zero_rows",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S06-B05",
+          "description": "A reversal that stays non-negative is unannotated",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s06_b05_non_negative_reversal_is_unannotated",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S06-B06",
+          "description": "The reversal reference is deterministic and fits the reference column",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s06_b06_reversal_reference_fits_and_is_deterministic",
+          "rust_file": "crates/kolo-core/src/hash/tests.rs"
+        }
+      ]
+    },
+    {
+      "id": "S07a",
+      "name": "Hash v3",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S07_HashV3Tests.cs",
+      "csharp_cases": 18,
+      "mandatory": true,
+      "behaviours": [
+        {
+          "id": "S07a-B01",
+          "description": "The v3 preimage binds organisation, book, key id and actor",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "known_answer_hmac_vector_matches_independent_python_hmac",
+          "rust_file": "crates/kolo-core/src/hash/tests.rs"
+        },
+        {
+          "id": "S07a-B02",
+          "description": "Null and populated organisation/key id render distinctly",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "every_null_convention_is_exact",
+          "rust_file": "crates/kolo-core/src/hash/tests.rs"
+        },
+        {
+          "id": "S07a-B03",
+          "description": "Line ordering is deterministic and stable for identical sort keys",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "lines_sort_by_dotnet_guid_fields_then_id_tiebreak",
+          "rust_file": "crates/kolo-core/src/hash/tests.rs"
+        },
+        {
+          "id": "S07a-B04",
+          "description": "Frozen v1/v2/v3 golden digests still reproduce",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "golden_200_replays_at_100_percent",
+          "rust_file": "crates/kolo-conformance/tests/golden_200.rs"
+        },
+        {
+          "id": "S07a-B05",
+          "description": "The key ring resolves rotated key ids and unknown ids fail closed",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "a_key_ring_resolves_rotated_key_ids",
+          "rust_file": "crates/kolo-core/src/audit/tests.rs"
+        },
+        {
+          "id": "S07a-B06",
+          "description": "The full C# oracle corpus replays at 100%",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "full_corpus_replays_at_100_percent",
+          "rust_file": "crates/kolo-conformance/tests/replay_corpus.rs"
+        },
+        {
+          "id": "S07a-B07",
+          "description": "The default HMAC provider fails closed on a missing, short or unknown key",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s07a_b07_hmac_key_fails_closed",
+          "rust_file": "crates/kolo-app/src/tests.rs"
+        }
+      ]
+    },
+    {
+      "id": "S07b",
+      "name": "Read tenancy",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S07_ReadTenancyTests.cs",
+      "csharp_cases": 15,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S07b-B01",
+          "description": "A cross-tenant entry detail or reference read is not visible",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_ten_001_to_010_app_filter_tenant_isolation",
+          "rust_file": "crates/kolo-store-postgres/tests/period_edges_postgres.rs"
+        },
+        {
+          "id": "S07b-B02",
+          "description": "Reference lookup requires a journal read permission",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_002_to_010_nine_by_twenty_eight_matrix",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S07b-B03",
+          "description": "Legacy org-less entries are visible only to their line owner",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s07b_b03_legacy_entry_visible_only_to_line_owner",
+          "rust_file": "crates/kolo-store-postgres/tests/read_tenancy_postgres.rs"
+        },
+        {
+          "id": "S07b-B04",
+          "description": "Accounts, books and reconcile queries are tenant-scoped",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S07b-B05",
+          "description": "CreateBook stamps the provider organisation and cannot cross tenants",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S07b-B06",
+          "description": "A null tenant provider sees every tenant",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "Legacy C# single-tenant host mode; Rust tenancy is explicit on the principal."
+        },
+        {
+          "id": "S07b-B07",
+          "description": "The container resolves every query through the tenant-aware constructor",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "C# DI constructor selection; no Rust DI analogue."
+        }
+      ]
+    },
+    {
+      "id": "S08",
+      "name": "Shared-account reports",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S08_SharedAccountReportTests.cs",
+      "csharp_cases": 6,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S08-B01",
+          "description": "Two tenants on a shared system account see only their own balance and lines",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S08-B02",
+          "description": "A balance query returns only the calling tenant's balance",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_ten_001_to_010_app_filter_tenant_isolation",
+          "rust_file": "crates/kolo-store-postgres/tests/period_edges_postgres.rs"
+        },
+        {
+          "id": "S08-B03",
+          "description": "Legacy counter-line attribution is resolved without a backfill",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s08_b03_legacy_counter_line_attribution",
+          "rust_file": "crates/kolo-store-postgres/tests/read_tenancy_postgres.rs"
+        },
+        {
+          "id": "S08-B04",
+          "description": "An entry touching only system accounts is excluded from every tenant",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s08_b04_system_only_entry_excluded_from_every_tenant",
+          "rust_file": "crates/kolo-store-postgres/tests/read_tenancy_postgres.rs"
+        },
+        {
+          "id": "S08-B05",
+          "description": "A null tenant provider still aggregates every tenant",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "Legacy C# single-tenant host mode; Rust tenancy is explicit on the principal."
+        }
+      ]
+    },
+    {
+      "id": "S10",
+      "name": "Hash chain",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S10_ChainTests.cs",
+      "csharp_cases": 4,
+      "mandatory": true,
+      "behaviours": [
+        {
+          "id": "S10-B01",
+          "description": "Two tenants interleaved produce independent chains starting at sequence 1",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_seq_003_two_tenants_20_writers_each_do_not_serialize_sequences",
+          "rust_file": "crates/kolo-store-postgres/tests/concurrency_postgres.rs"
+        },
+        {
+          "id": "S10-B02",
+          "description": "Entries stamp organisation and key id and the hash resolves the ring key",
+          "status": "equivalent",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "record_entry_allocates_sequence_chains_hash_and_writes_balances",
+          "rust_file": "crates/kolo-store-postgres/tests/record_entry_postgres.rs"
+        },
+        {
+          "id": "S10-B03",
+          "description": "A single-tenant host keeps one global chain",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s10_b03_single_tenant_host_keeps_one_global_chain",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S10-B04",
+          "description": "Disabling tenant scoping reproduces the global chain",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s10_b04_tenant_scoping_disabled_reproduces_global_chain",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        }
+      ]
+    },
+    {
+      "id": "S11",
+      "name": "Currency",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S11_CurrencyTests.cs",
+      "csharp_cases": 7,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S11-B01",
+          "description": "Mixed currency with equal raw sums is rejected naming both currencies",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_004_mixed_currency_rejected",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S11-B02",
+          "description": "A single-currency balanced entry posts",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "balanced_entry_reaches_the_journal_store_with_trusted_actor_and_tenant",
+          "rust_file": "crates/kolo-service/src/modules/journal_entries/features/record_entry/tests.rs"
+        },
+        {
+          "id": "S11-B03",
+          "description": "Currency-aware views report the truth while IsBalanced stays the raw-sum comparison",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S11-B04",
+          "description": "Mixed currency is accepted when the option is enabled",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S11-B05",
+          "description": "An empty reference is a request error, not a database violation",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S12",
+      "name": "Try-record",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S12_TryRecordTests.cs",
+      "csharp_cases": 4,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S12-B01",
+          "description": "A deny-all policy throws before validation, lookup or write",
+          "status": "equivalent",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_002_to_010_nine_by_twenty_eight_matrix",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S12-B02",
+          "description": "A cross-tenant reference replay does not return the other tenant's entry",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_ten_001_to_010_app_filter_tenant_isolation",
+          "rust_file": "crates/kolo-store-postgres/tests/period_edges_postgres.rs"
+        },
+        {
+          "id": "S12-B03",
+          "description": "A same-tenant replay returns the existing entry",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_idem_001_002_identical_and_transport_only_replay_return_same_entry",
+          "rust_file": "crates/kolo-store-postgres/tests/idempotency_postgres.rs"
+        },
+        {
+          "id": "S12-B04",
+          "description": "A reference matched only on a reversal returns null",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S13",
+      "name": "Ambient transaction / system accounts",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S13_AmbientTxTests.cs",
+      "csharp_cases": 8,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S13-B01",
+          "description": "Ambient read-committed/serializable transaction handling",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "Rust owns exactly one transaction per operation; there is no ambient IDbContextTransaction to enlist or reject."
+        },
+        {
+          "id": "S13-B02",
+          "description": "Posting to a system account is refused by default and accepted when opted in",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_011_to_013_system_account_posting_and_reversal",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S13-B03",
+          "description": "An unspecified entry date is UTC and a local date is converted to UTC",
+          "status": "equivalent",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "parses_explicit_offset_and_normalises_to_utc",
+          "rust_file": "crates/kolo-core/src/domain/time/tests.rs"
+        },
+        {
+          "id": "S13-B04",
+          "description": "An in-memory current transaction does not crash the guard",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "EF Core ambient-transaction guard; no Rust analogue."
+        }
+      ]
+    },
+    {
+      "id": "S14",
+      "name": "Verify integrity",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S14_VerifyIntegrityTests.cs",
+      "csharp_cases": 5,
+      "mandatory": true,
+      "behaviours": [
+        {
+          "id": "S14-B01",
+          "description": "A clean chain verifies with no failures",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "a_correct_chain_has_no_failures",
+          "rust_file": "crates/kolo-core/src/audit/tests.rs"
+        },
+        {
+          "id": "S14-B02",
+          "description": "A legacy band plus two tenant bands verify independently in one report",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "C# AuditReport.Chains/Notes hybrid aggregation; the Rust operation verifies one tenant band per call (tenant from the principal)."
+        },
+        {
+          "id": "S14-B03",
+          "description": "A tampered entry in one band does not invalidate the other bands",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "Same hybrid-report shape: Rust isolates bands by verifying one tenant per operation, so cross-band aggregation is not represented."
+        },
+        {
+          "id": "S14-B04",
+          "description": "Sequence numbers restart at one in every tenant band",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_seq_003_two_tenants_20_writers_each_do_not_serialize_sequences",
+          "rust_file": "crates/kolo-store-postgres/tests/concurrency_postgres.rs"
+        },
+        {
+          "id": "S14-B05",
+          "description": "Tampering with createdByUserId is detected by v3 verification",
+          "status": "equivalent",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "a_mutated_hash_is_reported_at_its_sequence",
+          "rust_file": "crates/kolo-core/src/audit/tests.rs"
+        }
+      ]
+    },
+    {
+      "id": "S15",
+      "name": "Audit chain",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S15_AuditChainTests.cs",
+      "csharp_cases": 6,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S15-B01",
+          "description": "Access-audit entries are written with monotonic sequence numbers",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s15_b01_audit_sequence_is_monotonic",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
+        },
+        {
+          "id": "S15-B02",
+          "description": "Verify-audit-chain reports a clean chain and detects a tampered row",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s15_b02_audit_chain_clean_and_tampered",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
+        },
+        {
+          "id": "S15-B03",
+          "description": "Legacy rows without an organisation or sequence still verify",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s15_b03_legacy_audit_rows_verify_by_linkage",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
+        },
+        {
+          "id": "S15-B04",
+          "description": "An audit write failure is fatal by default and can be swallowed when configured",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S16",
+      "name": "CSV export",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S16_CsvExportTests.cs",
+      "csharp_cases": 6,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S16-B01",
+          "description": "Formula-leading cells are neutralised by default",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "formula_prefixes_are_neutralised",
+          "rust_file": "crates/kolo-service/src/modules/reporting/features/export_csv/tests.rs"
+        },
+        {
+          "id": "S16-B02",
+          "description": "Ordinary text keeps RFC 4180 quoting",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "ordinary_text_keeps_rfc_quoting",
+          "rust_file": "crates/kolo-service/src/modules/reporting/features/export_csv/tests.rs"
+        },
+        {
+          "id": "S16-B03",
+          "description": "Neutralisation can be disabled while headers are never neutralised",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "neutralisation_can_be_disabled_and_headers_are_never_neutralised",
+          "rust_file": "crates/kolo-service/src/modules/reporting/features/export_csv/tests.rs"
+        },
+        {
+          "id": "S16-B04",
+          "description": "Reversal uniqueness violations are not retried while other unique violations are",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s16_b04_reversal_uniqueness_is_not_retried",
+          "rust_file": "crates/kolo-store-postgres/tests/idempotency_postgres.rs"
+        }
+      ]
+    },
+    {
+      "id": "S17",
+      "name": "Read authorization",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S17_ReadAuthorizationTests.cs",
+      "csharp_cases": 11,
+      "mandatory": true,
+      "behaviours": [
+        {
+          "id": "S17-B01",
+          "description": "A principal with no finance permission is denied every read query",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_002_to_010_nine_by_twenty_eight_matrix",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S17-B02",
+          "description": "A journal-post-only principal can still read journal, accounts and books",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s17_b02_journal_post_principal_can_read",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S17-B03",
+          "description": "An audit-view-only principal can read journal and accounts",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s17_b03_audit_view_principal_can_read",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S17-B04",
+          "description": "A journal-read principal can read the journal but not books",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_002_to_010_nine_by_twenty_eight_matrix",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S17-B05",
+          "description": "RequireReadPermissions=false restores the pre-0.2.1 ungated reads",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "The Rust LedgerConfig has no read-permission kill switch; reads always require report.read or journal.read."
+        },
+        {
+          "id": "S17-B06",
+          "description": "Queries constructed without an authorization service keep working",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "Rust actions always receive an ActionContext with an Authz port; an unconfigured query is unrepresentable."
+        },
+        {
+          "id": "S17-B07",
+          "description": "Read authorization is asserted before the database is touched",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_002_to_010_nine_by_twenty_eight_matrix",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S17-B08",
+          "description": "Balance queries deny a principal with no permission",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_002_to_010_nine_by_twenty_eight_matrix",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S17-B09",
+          "description": "Balance queries are ungated when the kill switch is off",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "No Rust read-permission kill switch exists."
+        }
+      ]
+    },
+    {
+      "id": "S18",
+      "name": "Book balance",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S18_BookBalanceTests.cs",
+      "csharp_cases": 6,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S18-B01",
+          "description": "Aggregate balance spans books while a book balance sees only its own book",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s18_b02_null_book_matches_aggregate_including_legacy",
+          "rust_file": "crates/kolo-store-postgres/tests/read_tenancy_postgres.rs"
+        },
+        {
+          "id": "S18-B02",
+          "description": "A null book reproduces the aggregate query",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s18_b02_null_book_matches_aggregate_including_legacy",
+          "rust_file": "crates/kolo-store-postgres/tests/read_tenancy_postgres.rs"
+        },
+        {
+          "id": "S18-B03",
+          "description": "Credit-normal accounts return the natural balance sign",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "credit_normal_accounts_flip_the_sign",
+          "rust_file": "crates/kolo-core/src/reads/tests.rs"
+        },
+        {
+          "id": "S18-B04",
+          "description": "Another tenant's postings never appear in a per-book balance",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_ten_001_to_010_app_filter_tenant_isolation",
+          "rust_file": "crates/kolo-store-postgres/tests/period_edges_postgres.rs"
+        },
+        {
+          "id": "S18-B05",
+          "description": "Account balance agrees with the book balance query",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S18-B06",
+          "description": "Sub-cent amounts round to eight decimals, not truncate",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "format_f8_rounds_half_away_from_zero_like_dotnet",
+          "rust_file": "crates/kolo-core/src/domain/money/tests.rs"
+        }
+      ]
+    },
+    {
+      "id": "S19",
+      "name": "Audit chain tenancy",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S19_AuditChainTenancyTests.cs",
+      "csharp_cases": 6,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S19-B01",
+          "description": "The access logger stamps organisation and restarts sequence per tenant",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s19_b01_audit_sequence_restarts_per_tenant",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
+        },
+        {
+          "id": "S19-B02",
+          "description": "Two tenant audit chains verify cleanly and independently",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S19-B03",
+          "description": "A tampered row in one audit band is reported while the other stays valid",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S19-B04",
+          "description": "Legacy access-audit rows with null organisation and sequence still verify",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s19_b04_legacy_band_verifies",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
+        },
+        {
+          "id": "S19-B05",
+          "description": "Verify-audit-chain does not throw on an empty ledger",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s19_b05_empty_ledger_verifies_clean",
+          "rust_file": "crates/kolo-store-postgres/tests/audit_postgres.rs"
+        },
+        {
+          "id": "S19-B06",
+          "description": "The container still resolves the access logger",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "C# DI registration; no Rust DI analogue."
+        }
+      ]
+    },
+    {
+      "id": "S20",
+      "name": "Hash on insert",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S20_HashOnInsertTests.cs",
+      "csharp_cases": 10,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S20-B01",
+          "description": "A correctly hashed entry inserts successfully",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "record_entry_allocates_sequence_chains_hash_and_writes_balances",
+          "rust_file": "crates/kolo-store-postgres/tests/record_entry_postgres.rs"
+        },
+        {
+          "id": "S20-B02",
+          "description": "A caller-supplied tampered hash is rejected without echoing the digest",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "Rust computes the hash inside the write path; no caller-supplied hash enters the insert path."
+        },
+        {
+          "id": "S20-B03",
+          "description": "A structurally invalid previous hash is rejected",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "Previous hash is assigned by the sequence resolver, not supplied by the caller."
+        },
+        {
+          "id": "S20-B04",
+          "description": "Modified and deleted entries remain immutable",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_db_001_to_009_append_only_and_least_privilege_via_psql",
+          "rust_file": "crates/kolo-store-postgres/tests/append_only_psql.rs"
+        },
+        {
+          "id": "S20-B05",
+          "description": "An unresolvable key id becomes a clear validation failure, not a crash",
+          "status": "equivalent",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s07a_b07_map_hash_key_provider_rejects_unknown_key_id",
+          "rust_file": "crates/kolo-core/src/ports/tests.rs"
+        },
+        {
+          "id": "S20-B06",
+          "description": "AddKoloLedger attaches the EF interceptor to container contexts",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "EF Core interceptor wiring; Rust has no EF context."
+        }
+      ]
+    },
+    {
+      "id": "S21",
+      "name": "DTO attribution",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S21_DtoAttributionTests.cs",
+      "csharp_cases": 5,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S21-B01",
+          "description": "An attributed entry maps attribution to both DTO types",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S21-B02",
+          "description": "A legacy entry maps with null attribution",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S21-B03",
+          "description": "The detail DTO JSON round-trip preserves attribution",
+          "status": "equivalent",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "journal_records_serialize_wire_conventions",
+          "rust_file": "crates/kolo-core/src/records/tests.rs"
+        },
+        {
+          "id": "S21-B04",
+          "description": "Legacy detail JSON keeps attribution absent as null",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S21-B05",
+          "description": "The list mapper path with account scope carries attribution",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S22",
+      "name": "Write path",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S22_WritePathTests.cs",
+      "csharp_cases": 11,
+      "mandatory": true,
+      "behaviours": [
+        {
+          "id": "S22-B01",
+          "description": "The sequence resolver numbers each tenant chain independently",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_seq_003_two_tenants_20_writers_each_do_not_serialize_sequences",
+          "rust_file": "crates/kolo-store-postgres/tests/concurrency_postgres.rs"
+        },
+        {
+          "id": "S22-B02",
+          "description": "The sequence resolver without a tenant keeps the legacy global chain",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s22_b02_null_tenant_sequence_uses_global_chain",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S22-B03",
+          "description": "next_sequence_number returns the tenant number without consuming anything",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_state_005_next_sequence_number_does_not_consume",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S22-B04",
+          "description": "Book-scoped sufficiency refuses a debit funded by another book",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s22_b04_book_scoped_sufficiency_requires_the_entries_book",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S22-B05",
+          "description": "The reversal guard annotates/logs by default and throws under the strict option",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s22_b05_reversal_guard_default_and_strict",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S22-B06",
+          "description": "A contra-normal system account throws on the posting path",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_007_and_008_contra_normal_on_system_account_vs_opted_in",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S22-B07",
+          "description": "A contra-normal system account throws on the reversal path",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s22_b07_contra_normal_system_reversal_throws",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S22-B08",
+          "description": "A reversal into a locked month is refused",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s22_b08_reversal_into_locked_month_is_refused",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S22-B09",
+          "description": "The closing source is exempt from the lock while a normal post is not",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_state_003_and_006_locked_period_blocks_normal_and_source_spoof",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        }
+      ]
+    },
+    {
+      "id": "S23",
+      "name": "Request validation",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S23_RequestValidationTests.cs",
+      "csharp_cases": 9,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S23-B01",
+          "description": "A valid request has no violations",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "balanced_entry_reaches_the_journal_store_with_trusted_actor_and_tenant",
+          "rust_file": "crates/kolo-service/src/modules/journal_entries/features/record_entry/tests.rs"
+        },
+        {
+          "id": "S23-B02",
+          "description": "A missing reference yields a violation naming the reference",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S23-B03",
+          "description": "An over-long description yields a violation",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S23-B04",
+          "description": "A single-line entry is rejected",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_014_single_line_entry_rejected",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S23-B05",
+          "description": "A non-positive amount is rejected",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_002_zero_amount_rejected",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S23-B06",
+          "description": "A missing createdByUserId is a violation",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "The Rust actor id comes from the authenticated principal, not the request."
+        },
+        {
+          "id": "S23-B07",
+          "description": "ValidateAnnotations throws with every violation",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "C# DataAnnotations API; the Rust validator returns one typed error."
+        },
+        {
+          "id": "S23-B08",
+          "description": "Positional, named and with constructions all compile and validate",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "C# record/object-initialiser API shape; no Rust analogue."
+        }
+      ]
+    },
+    {
+      "id": "S24",
+      "name": "Error detail",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S24_ErrorDetailTests.cs",
+      "csharp_cases": 12,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S24-B01",
+          "description": "Default options keep the detailed not-found and validation messages",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S24-B02",
+          "description": "Redacted messages are identifier-free and keep the code",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "every_redactable_variant_hides_its_internal_text",
+          "rust_file": "crates/kolo-core/src/error/tests.rs"
+        },
+        {
+          "id": "S24-B03",
+          "description": "The error type/code is identical with and without detail",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "every_variant_keeps_its_code_under_redaction",
+          "rust_file": "crates/kolo-core/src/error/tests.rs"
+        },
+        {
+          "id": "S24-B04",
+          "description": "The container wires the detail option into every redacting type",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "C# DI wiring; Rust passes LedgerConfig through ActionContext."
+        }
+      ]
+    },
+    {
+      "id": "S25",
+      "name": "Segregation of duties",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S25_SegregationOfDutiesTests.cs",
+      "csharp_cases": 8,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S25-B01",
+          "description": "Default mode records an entry with or without an approver without enforcing the rule",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_043_distinct_approver_policy_can_be_disabled",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S25-B02",
+          "description": "Enabled mode refuses a missing approver, self-approval and a missing approver permission",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_040_to_042_require_distinct_approver_enforces_segregation_of_duties",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S25-B03",
+          "description": "Enabled mode with a distinct, permitted approver records and persists the approval",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_authz_040_to_042_require_distinct_approver_enforces_segregation_of_duties",
+          "rust_file": "crates/kolo-service/tests/authz_matrix.rs"
+        },
+        {
+          "id": "S25-B04",
+          "description": "The approver participates in the hash preimage",
+          "status": "equivalent",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "every_null_convention_is_exact",
+          "rust_file": "crates/kolo-core/src/hash/tests.rs"
+        },
+        {
+          "id": "S25-B05",
+          "description": "A reversal is never blocked by the approval rule",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S26",
+      "name": "Options validation",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S26_OptionsValidationTests.cs",
+      "csharp_cases": 17,
+      "mandatory": false,
+      "behaviours": [
+        {
+          "id": "S26-B01",
+          "description": "Legal schema names validate and hostile names are rejected by name",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "schema_validation_rejects_injection_and_bad_identifiers",
+          "rust_file": "crates/kolo-store-postgres/src/tests.rs"
+        },
+        {
+          "id": "S26-B02",
+          "description": "Page-size bounds are validated",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_pag_002_page_size_bounds_are_clamped_and_negative_refused",
+          "rust_file": "crates/kolo-service/tests/cursor_abuse.rs"
+        },
+        {
+          "id": "S26-B03",
+          "description": "HMAC key length and Base64 encoding are validated",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S26-B04",
+          "description": "Retry delays, retry attempts and lock timeout are validated",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S26-B05",
+          "description": "Every option problem is reported in one exception",
+          "status": "gap",
+          "doors": [
+            "rust"
+          ]
+        },
+        {
+          "id": "S26-B06",
+          "description": "AddKoloLedger rejects an invalid option at registration time",
+          "status": "not_applicable",
+          "doors": [],
+          "reason": "C# DI registration validation; no Rust DI analogue."
+        }
+      ]
+    },
+    {
+      "id": "S27",
+      "name": "Contra-normal opt-in",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S27_ContraNormalOptInTests.cs",
+      "csharp_cases": 12,
+      "mandatory": true,
+      "behaviours": [
+        {
+          "id": "S27-B01",
+          "description": "A contra-normal posting on a non-opted account is refused and writes zero rows",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_007_and_008_contra_normal_on_system_account_vs_opted_in",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S27-B02",
+          "description": "An opted-in liability can be debited negative and the trial balance still nets zero",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_007_and_008_contra_normal_on_system_account_vs_opted_in",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S27-B03",
+          "description": "An opted-in asset can be credited symmetrically",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_007_and_008_contra_normal_on_system_account_vs_opted_in",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S27-B04",
+          "description": "The opt-in is per account and does not leak to a neighbour",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_007_and_008_contra_normal_on_system_account_vs_opted_in",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S27-B05",
+          "description": "The opt-in survives create/reload and cannot be disabled while contra lines exist",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s27_b05_opt_in_round_trips_and_disable_guard",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S27-B06",
+          "description": "Replaying the same reference under the opt-in writes once",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s27_b06_replay_under_opt_in_writes_once",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        }
+      ]
+    },
+    {
+      "id": "S28",
+      "name": "Minimum balance floor",
+      "csharp_file": "tests/Kolo.Ledger.Tests/Findings/S28_MinimumBalanceTests.cs",
+      "csharp_cases": 10,
+      "mandatory": true,
+      "behaviours": [
+        {
+          "id": "S28-B01",
+          "description": "A floor accepts a posting at or above it and refuses one below it with the projected balance",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_009_and_010_minimum_balance_floor_enforced",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S28-B02",
+          "description": "A non-opted account is unaffected by the floor and a null floor is unbounded",
+          "status": "equivalent",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_rule_007_and_008_contra_normal_on_system_account_vs_opted_in",
+          "rust_file": "crates/kolo-app/tests/idempotency_ops.rs"
+        },
+        {
+          "id": "S28-B03",
+          "description": "The floor survives persistence and is enforced after a reload",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s28_b03_floor_round_trips_and_enforced",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S28-B04",
+          "description": "A reversal that would breach the floor is refused",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s28_b04_reversal_breach_of_floor_refused",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S28-B05",
+          "description": "Setting a floor above the balance or enabling the opt-in while below the floor is refused",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s28_b05_floor_mutation_rules",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        },
+        {
+          "id": "S28-B06",
+          "description": "Creating an account with a floor persists it",
+          "status": "covered",
+          "doors": [
+            "rust"
+          ],
+          "rust_test": "t_s28_b06_create_account_persists_floor",
+          "rust_file": "crates/kolo-app/tests/parity_mandatory_gaps.rs"
+        }
+      ]
+    }
+  ]
+}

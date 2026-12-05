@@ -19,6 +19,8 @@ pub fn verify_chain(entries: &[JournalEntryV3]) -> AuditReport {
                 kind: AuditFailureKind::SequenceGap,
                 expected: Some(expected_sequence.to_string()),
                 actual: Some(entry.sequence_number.to_string()),
+                entry_id: entry.id,
+                organisation_id: entry.organisation_id,
             });
         }
         expected_sequence = entry.sequence_number + 1;
@@ -32,6 +34,8 @@ pub fn verify_chain(entries: &[JournalEntryV3]) -> AuditReport {
                 kind: AuditFailureKind::PreviousHashMismatch,
                 expected: Some(expected_previous.to_owned()),
                 actual: Some(entry.previous_hash.clone()),
+                entry_id: entry.id,
+                organisation_id: entry.organisation_id,
             });
         }
         previous = Some(entry);

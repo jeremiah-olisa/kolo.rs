@@ -169,6 +169,10 @@ fn valid_entry_payload(
         "bookId": book,
         "reference": reference,
         "description": "Integration test entry",
+        // These fixtures post from accounts whose opening balance is seeded
+        // directly by the test; the zero balance is incidental to the rule
+        // under test, so only the debit-sufficiency guard is disabled.
+        "checkBalance": false,
         "lines": [
             {
                 "accountId": debit_acct,
@@ -310,6 +314,9 @@ async fn t_idem_011_close_period_twice_is_idempotent() {
                 "reference": "IDEM-011-REV",
                 "description": "March sale",
                 "entryDate": "2026-03-15T12:00:00.0000000Z",
+                // The cash account is not funded: this fixture only needs a
+                // revenue row for the closing test.
+                "checkBalance": false,
                 "lines": [
                     { "accountId": cash, "amount": "100.00", "entryType": "Debit", "currency": "NGN" },
                     { "accountId": revenue, "amount": "100.00", "entryType": "Credit", "currency": "NGN" }
@@ -565,7 +572,7 @@ async fn t_state_002_reverse_missing_entry_returns_not_found() {
 }
 
 #[tokio::test]
-async fn t_state_003_and_006_locked_period_blocks_normal_allows_closing() {
+async fn t_state_003_and_006_locked_period_blocks_normal_and_source_spoof() {
     let Some(store) = connect_store().await else {
         return;
     };
@@ -604,14 +611,16 @@ async fn t_state_003_and_006_locked_period_blocks_normal_allows_closing() {
     );
     assert_eq!(journal_entry_count(store.pool(), &s.tenant).await, 0);
 
-    // T-STATE-006: posting with source = "closing" to locked month -> accepted
-    let closing_entry = ledger
+    // T-STATE-006: a caller-supplied source = "closing" is NOT an exemption.
+    // The trusted PostingKind is Standard for journal.record_entry, so the
+    // locked period still rejects the request and no row is written.
+    let err = ledger
         .call(
             "journal.record_entry",
             json!({
                 "bookId": s.book,
                 "reference": "STATE-006-CLOSING",
-                "description": "Closing entry in locked period",
+                "description": "Forged closing source in locked period",
                 "entryDate": "2026-05-10T10:00:00.0000000Z",
                 "source": "closing",
                 "lines": [
@@ -621,9 +630,12 @@ async fn t_state_003_and_006_locked_period_blocks_normal_allows_closing() {
             }),
         )
         .await
-        .expect("closing entry in locked period must succeed");
-    assert_eq!(closing_entry["source"], "closing");
-    assert_eq!(journal_entry_count(store.pool(), &s.tenant).await, 1);
+        .expect_err("source spoof must not bypass the period lock");
+    assert!(
+        matches!(err, KoloError::PeriodLocked(_)),
+        "expected PeriodLocked, got {err:?}"
+    );
+    assert_eq!(journal_entry_count(store.pool(), &s.tenant).await, 0);
 }
 
 #[tokio::test]

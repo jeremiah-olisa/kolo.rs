@@ -8,3 +8,8 @@ pub(super) const CLOSING_USER: &str = "closing";
 
 /// Hint appended when a well-known closing account is missing from the chart.
 pub(super) const SEEDER_HINT: &str = "Run ChartOfAccountsSeeder first.";
+
+/// Currency codes the C# `CurrencyCode` enum defines. A book carrying anything
+/// else is treated as unparseable and closing falls back to NGN.
+pub(super) const SUPPORTED_CURRENCIES: [&str; 8] =
+    ["NGN", "USD", "EUR", "GBP", "KES", "ZAR", "GHS", "XOF"];

@@ -75,7 +75,9 @@ jobs:
             crates/kolo-store-postgres/migrations/0002_append_only_truncate_guards.sql \
             crates/kolo-store-postgres/migrations/0003_balance_snapshots.sql \
             crates/kolo-store-postgres/migrations/0004_read_indexes.sql \
-            crates/kolo-store-postgres/migrations/0006_snapshot_row_hash.sql; do
+            crates/kolo-store-postgres/migrations/0006_snapshot_row_hash.sql \
+            crates/kolo-store-postgres/migrations/0007_account_policies.sql \
+            crates/kolo-store-postgres/migrations/0008_account_path.sql; do
             psql "postgres://postgres:postgres@127.0.0.1:5439/postgres" \
               -v ON_ERROR_STOP=1 -q -f "$migration"
           done

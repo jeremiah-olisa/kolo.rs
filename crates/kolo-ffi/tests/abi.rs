@@ -184,6 +184,9 @@ fn entry_request(book_id: &str, debit: &str, credit: &str, reference: &str) -> V
         "bookId": book_id,
         "reference": reference,
         "description": "ffi authz test",
+        // The FFI fixture account is unfunded; this test proves the permission
+        // gate and call path, not the funding rule.
+        "checkBalance": false,
         "lines": [
             {"accountId": debit, "amount": "5.00", "entryType": "Debit", "currency": "NGN"},
             {"accountId": credit, "amount": "5.00", "entryType": "Credit", "currency": "NGN"},

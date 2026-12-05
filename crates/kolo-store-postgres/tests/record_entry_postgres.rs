@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 
 use kolo_core::hash::{compute_entry_hash_v3, GENESIS_HASH};
 use kolo_core::ports::{
-    JournalStore, LedgerAuditStore, LedgerReadStore, NewJournalEntry, NewJournalLine,
+    JournalStore, LedgerAuditStore, LedgerReadStore, NewJournalEntry, NewJournalLine, PostingKind,
     StaticHashKeyProvider,
 };
 use kolo_core::reads::{JournalFilter, JournalPageRequest, JournalSortField, SortDirection};
@@ -280,6 +280,9 @@ fn posting(
         reversal_reason: None,
         allow_system_accounts: false,
         enforce_non_negative_reversal: false,
+        posting_kind: PostingKind::Standard,
+        check_balance: false,
+        book_scoped_balance_checks: true,
         lines: vec![
             NewJournalLine {
                 account_id: id(cash),

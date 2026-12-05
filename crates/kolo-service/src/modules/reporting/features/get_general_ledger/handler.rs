@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
+use kolo_core::reads::{BalanceMode, BalanceQuery};
 use kolo_core::records::{REALM_JOURNAL_READ, REALM_REPORT_READ};
 use kolo_core::{KoloError, LedgerId};
 
@@ -24,6 +25,23 @@ impl Action for GeneralLedgerQuery {
             .map(LedgerId::parse_dotnet_str)
             .transpose()
             .map_err(|_| KoloError::Validation("invalid book_id".to_owned()))?;
+        // C# `GetGeneralLedgerQuery` throws `KeyNotFoundException` for an
+        // unknown account before reading any lines. The store's ledger query
+        // simply returns no rows, so resolve the account first (and keep the
+        // detailed or redacted message identical to the balance queries).
+        ctx.read_store()?
+            .read_balance(BalanceQuery {
+                organisation_id: ctx.tenant_id(),
+                book_id: None,
+                account_id,
+                through_sequence: None,
+                mode: BalanceMode::Authoritative,
+            })
+            .await
+            .map_err(|error| match &error {
+                KoloError::NotFound(_) => ctx.redact(error, "Account not found."),
+                _ => error,
+            })?;
         let lines = ctx
             .read_store()?
             .general_ledger(

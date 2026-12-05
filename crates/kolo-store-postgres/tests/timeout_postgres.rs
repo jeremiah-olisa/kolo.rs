@@ -94,12 +94,10 @@ async fn t_tmo_002_statement_timeout_maps_to_timeout() {
         .update_account(
             fixture.cash,
             fixture.org,
-            Some("New Cash".to_owned()),
-            None,
-            None,
-            None,
-            None,
-            false,
+            kolo_core::ports::AccountPolicyUpdate {
+                name: Some("New Cash".to_owned()),
+                ..Default::default()
+            },
             None,
         )
         .await

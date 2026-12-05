@@ -64,4 +64,35 @@ impl PostgresConfig {
             self.statement_cache_capacity
         }
     }
+
+    /// Refuse a retry/lock configuration that cannot make progress.
+    ///
+    /// Mirrors C# `LedgerOptionsValidator`: zero retry attempts, a cap below
+    /// the base delay and zero timeouts are rejected by name. Negative values
+    /// are unrepresentable in Rust (`u64`/`usize`), which removes that C#
+    /// failure mode instead of silently accepting it. Every problem is
+    /// collected so one error reports all of them.
+    pub fn validate(&self) -> Result<(), kolo_core::KoloError> {
+        let mut problems = Vec::new();
+        if self.max_sequence_attempts == 0 {
+            problems.push("max_sequence_attempts must be greater than zero".to_owned());
+        }
+        if self.retry_cap_ms < self.retry_base_ms {
+            problems.push("retry_cap_ms must be greater than or equal to retry_base_ms".to_owned());
+        }
+        if self.retry_deadline_ms == 0 {
+            problems.push("retry_deadline_ms must be greater than zero".to_owned());
+        }
+        if self.lock_timeout_ms == 0 {
+            problems.push("lock_timeout_ms must be greater than zero".to_owned());
+        }
+        if self.statement_timeout_ms == 0 {
+            problems.push("statement_timeout_ms must be greater than zero".to_owned());
+        }
+        if problems.is_empty() {
+            Ok(())
+        } else {
+            Err(kolo_core::KoloError::Config(problems.join("; ")))
+        }
+    }
 }

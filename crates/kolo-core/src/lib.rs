@@ -31,6 +31,6 @@ pub use reads::{
     JournalSortField, SortDirection,
 };
 pub use records::{
-    Account, AccountType, AuditEvent, BalanceDrift, BalanceRecomputeReport, JournalEntryV3,
-    JournalLineV3, NewAccount, Principal,
+    Account, AccountPostingSides, AccountType, AuditEvent, BalanceDrift, BalanceRecomputeReport,
+    JournalEntryV3, JournalLineV3, NewAccount, Principal,
 };

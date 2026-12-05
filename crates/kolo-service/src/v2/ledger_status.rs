@@ -12,4 +12,6 @@ pub struct LedgerStatus {
     pub operations: Vec<String>,
     pub missing_operations: Vec<String>,
     pub warnings: Vec<String>,
+    /// Audit-write failure mode. Mirrors C# `LedgerOptions.AuditFailureIsFatal`.
+    pub audit_failure_is_fatal: bool,
 }

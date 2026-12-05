@@ -1,6 +1,6 @@
 //! Authoritative account projection used inside the journal write path.
 
-use kolo_core::records::AccountType;
+use kolo_core::records::{AccountPostingSides, AccountType};
 use kolo_core::Money;
 
 /// Authoritative per-account state loaded inside the posting transaction.
@@ -14,6 +14,11 @@ pub(crate) struct AccountState {
     pub(crate) allow_negative_balance: bool,
     pub(crate) allow_contra_normal_posting: bool,
     pub(crate) minimum_balance: Option<Money>,
+    pub(crate) maximum_balance: Option<Money>,
+    pub(crate) minimum_transaction_amount: Option<Money>,
+    pub(crate) maximum_transaction_amount: Option<Money>,
+    pub(crate) allowed_posting_sides: AccountPostingSides,
+    pub(crate) currency: String,
     pub(crate) code: String,
     pub(crate) is_system: bool,
 }

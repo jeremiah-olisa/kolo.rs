@@ -6,16 +6,15 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use kolo_core::hash::{compute_entry_hash_v3, GENESIS_HASH, SIGNATURE_VERSION};
-use kolo_core::ports::{JournalStore, NewJournalEntry};
+use kolo_core::ports::{JournalStore, NewJournalEntry, NewJournalLine, PostingKind};
 use kolo_core::reads::natural_balance;
-use kolo_core::records::{AccountType, JournalEntryV3, JournalLineV3};
+use kolo_core::records::{AccountPostingSides, AccountType, JournalEntryV3, JournalLineV3};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
 use sqlx::postgres::{PgRow, Postgres};
 use sqlx::{Row, Transaction};
 use uuid::Uuid;
 
 use crate::account_state::AccountState;
-use crate::constants::SOURCE_CLOSING;
 use crate::store::{account_type_from_text, parse_ledger_id};
 use crate::PostgresStore;
 
@@ -58,7 +57,11 @@ impl PostgresStore {
         request: &NewJournalEntry,
     ) -> Result<Option<JournalEntryV3>, KoloError> {
         let Some(existing) = self
-            .find_entry_by_reference(request.organisation_id, &request.reference)
+            .find_entry_by_reference(
+                request.organisation_id,
+                &request.reference,
+                request.is_reversal,
+            )
             .await?
         else {
             return Ok(None);
@@ -186,6 +189,9 @@ impl PostgresStore {
         };
         let hash = compute_entry_hash_v3(&entry, key);
         entry.hash = Some(hash.clone());
+        if request.check_balance {
+            assert_sufficient_balance(request, &accounts, &book_accounts)?;
+        }
         self.persist_entry(&mut tx, entry_id, &entry, &hash).await?;
 
         tx.commit()
@@ -220,7 +226,9 @@ impl PostgresStore {
     ) -> Result<(), KoloError> {
         // Closing entries are dated inside the month they close, exactly like
         // C# `FinanceConstants.SourceClosing`, so they must bypass the lock.
-        if request.source == SOURCE_CLOSING {
+        // The exemption is driven by the trusted handler-set kind, never by the
+        // caller-supplied `source` string.
+        if request.posting_kind == PostingKind::Closing {
             return Ok(());
         }
         let predicate = tenant_predicate("p.\"OrganisationId\"", request.organisation_id, "$1");
@@ -316,7 +324,9 @@ impl PostgresStore {
                     COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Debit' THEN l.\"Amount\" ELSE 0 END), 0)::numeric(20,8)::text, \
                     COALESCE(SUM(CASE WHEN l.\"EntryType\" = 'Credit' THEN l.\"Amount\" ELSE 0 END), 0)::numeric(20,8)::text, \
                     a.\"AllowNegativeBalance\", a.\"AllowContraNormalPosting\", a.\"MinimumBalance\"::text, \
-                    a.\"Code\", a.\"IsSystem\" \
+                    a.\"Code\", a.\"IsSystem\", a.\"Currency\", \
+                    a.\"MaximumBalance\"::text, a.\"MinimumTransactionAmount\"::text, \
+                    a.\"MaximumTransactionAmount\"::text, a.\"AllowedPostingSides\" \
              FROM {schema}.\"Accounts\" a \
              LEFT JOIN ( \
                  SELECT l.\"AccountId\", l.\"EntryType\", l.\"Amount\" \
@@ -330,7 +340,9 @@ impl PostgresStore {
                     OR a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
                     OR a.\"IsSystem\") \
              GROUP BY a.\"Id\", a.\"Type\", a.\"AllowNegativeBalance\", \
-                      a.\"AllowContraNormalPosting\", a.\"MinimumBalance\", a.\"Code\", a.\"IsSystem\"",
+                      a.\"AllowContraNormalPosting\", a.\"MinimumBalance\", a.\"Code\", a.\"IsSystem\", \
+                      a.\"Currency\", a.\"MaximumBalance\", a.\"MinimumTransactionAmount\", \
+                      a.\"MaximumTransactionAmount\", a.\"AllowedPostingSides\"",
             schema = self.schema
         );
         let rows = sqlx::query(sql.as_str())
@@ -350,13 +362,23 @@ impl PostgresStore {
         &self,
         organisation_id: Option<LedgerId>,
         reference: &str,
+        include_reversals: bool,
     ) -> Result<Option<JournalEntryV3>, KoloError> {
         let mut builder = sqlx::QueryBuilder::<Postgres>::new(self.entry_select());
+        // C# `FindEntryByReferenceAsync` only resolves a *posting*: a reference
+        // that appears solely on a reversal is not an idempotent replay, so the
+        // try-record path returns null instead of the reversal.
         builder
             .push(" AND e.\"OrganisationId\" IS NOT DISTINCT FROM ")
             .push_bind(organisation_id.map(|id| id.to_string()))
             .push("::uuid AND e.\"Reference\" = ")
             .push_bind(reference.to_owned());
+        // A posting reference that appears only on a reversal is not a replay
+        // (C# S12-B04). A reversal must still find its own prior reversal, or
+        // the second reverse_entry would hit the one-reversal unique index.
+        if !include_reversals {
+            builder.push(" AND e.\"IsReversal\" = false");
+        }
         let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
         let row = crate::rls_exec!(self, tx, builder.build(), fetch_optional)
             .map_err(|error| self.map_journal_error(error))?;
@@ -545,6 +567,12 @@ fn account_state_from_row(row: &PgRow) -> Result<(LedgerId, AccountState), KoloE
         minimum_balance: parse_optional_money(row.get::<Option<String>, _>(6))?,
         code: row.get(7),
         is_system: row.get(8),
+        currency: row.get(9),
+        maximum_balance: parse_optional_money(row.get::<Option<String>, _>(10))?,
+        minimum_transaction_amount: parse_optional_money(row.get::<Option<String>, _>(11))?,
+        maximum_transaction_amount: parse_optional_money(row.get::<Option<String>, _>(12))?,
+        allowed_posting_sides: AccountPostingSides::from_db_str(&row.get::<String, _>(13))
+            .ok_or_else(|| KoloError::Store("unknown allowed posting sides".to_owned()))?,
     };
     Ok((account_id, state))
 }
@@ -639,6 +667,7 @@ fn project_balances(
     let mut after_by_account = HashMap::new();
     let mut annotations: Vec<(LedgerId, String)> = Vec::new();
     for (account_id, (state, before, signed_net)) in balances {
+        assert_line_policies(request, *account_id, state)?;
         let net_change = natural_balance(state.account_type, *signed_net)?;
         let after = before
             .checked_add(net_change)?
@@ -672,6 +701,93 @@ fn project_balances(
         after_by_account,
         annotations.into_iter().map(|(_, text)| text).collect(),
     ))
+}
+
+/// Per-line new-policy checks for one touched account.
+///
+/// Sides and absolute line amounts are book-independent. Closing and reversal
+/// entries are exempt from every new policy; existing guards still run for
+/// them unchanged.
+fn assert_line_policies(
+    request: &NewJournalEntry,
+    account_id: LedgerId,
+    state: &AccountState,
+) -> Result<(), KoloError> {
+    if request.posting_kind != PostingKind::Standard {
+        return Ok(());
+    }
+    for (index, line) in request
+        .lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| line.account_id == account_id)
+    {
+        let line_number = index + 1;
+        assert_line_currency(state, line, line_number)?;
+        if !state.allowed_posting_sides.permits(line.is_debit) {
+            let side = if line.is_debit { "Debit" } else { "Credit" };
+            return Err(KoloError::Validation(format!(
+                "account {} does not permit {side} postings (allowed: {})",
+                state.code,
+                state.allowed_posting_sides.as_db_str()
+            )));
+        }
+        let amount = line.amount.round_to(Money::DEFAULT_SCALE)?;
+        assert_line_floor(state, amount, line_number)?;
+        assert_line_ceiling(state, amount, line_number)?;
+    }
+    Ok(())
+}
+
+fn assert_line_currency(
+    state: &AccountState,
+    line: &NewJournalLine,
+    line_number: usize,
+) -> Result<(), KoloError> {
+    if line.currency != state.currency {
+        return Err(KoloError::Validation(format!(
+            "line {line_number} currency {} does not match account {} currency {}",
+            line.currency, state.code, state.currency
+        )));
+    }
+    Ok(())
+}
+
+fn assert_line_floor(
+    state: &AccountState,
+    amount: Money,
+    line_number: usize,
+) -> Result<(), KoloError> {
+    if let Some(floor) = state.minimum_transaction_amount {
+        // Scale-safe comparison: `Money` derives `Ord` on raw units.
+        if amount.checked_sub(floor)?.units() < 0 {
+            return Err(KoloError::Validation(format!(
+                "line {line_number} amount {} is below the minimum transaction amount for account {}: floor {}",
+                amount.format_f8(),
+                state.code,
+                floor.format_f8()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn assert_line_ceiling(
+    state: &AccountState,
+    amount: Money,
+    line_number: usize,
+) -> Result<(), KoloError> {
+    if let Some(ceiling) = state.maximum_transaction_amount {
+        if ceiling.checked_sub(amount)?.units() < 0 {
+            return Err(KoloError::Validation(format!(
+                "line {line_number} amount {} exceeds the maximum transaction amount for account {}: ceiling {}",
+                amount.format_f8(),
+                state.code,
+                ceiling.format_f8()
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// C# `BalanceGuard` parity: contra-normal, negative and floor checks.
@@ -734,7 +850,85 @@ fn assert_posting_guards(
             )));
         }
     }
+    if request.posting_kind == PostingKind::Standard {
+        if let Some(ceiling) = guard_state.maximum_balance {
+            // Book-scoped, like the floor: funds in another book must not
+            // authorise a posting that breaches this book's ceiling.
+            if ceiling.checked_sub(guard_after)?.units() < 0 {
+                return Err(KoloError::Validation(format!(
+                    "posting would exceed the maximum balance for account {}: \
+                     projected {}, ceiling {}",
+                    state.code,
+                    guard_after.format_f8(),
+                    ceiling.format_f8()
+                )));
+            }
+        }
+    }
     Ok(None)
+}
+
+/// C# `CheckSufficientBalanceAsync`: every debit account that has not opted
+/// into contra-normal postings must already hold the debit it is being charged.
+///
+/// Ordering is deterministic and matches the oracle: per-line/account policies
+/// (`assert_line_policies`, `assert_posting_guards`) run while the projection is
+/// built, the v3 hash is computed over the assembled entry, then this guard
+/// runs, and only then is anything inserted. A rejection therefore leaves zero
+/// rows in the transaction. Accounts are visited in first-appearance order of
+/// their debit lines, exactly like C# `Distinct()`, and the summed debit amount
+/// is compared with the pre-entry funding balance.
+fn assert_sufficient_balance(
+    request: &NewJournalEntry,
+    accounts: &HashMap<LedgerId, AccountState>,
+    book_accounts: &HashMap<LedgerId, AccountState>,
+) -> Result<(), KoloError> {
+    let mut seen = BTreeSet::new();
+    for line in request.lines.iter().filter(|line| line.is_debit) {
+        if !seen.insert(line.account_id) {
+            continue;
+        }
+        let Some(state) = accounts.get(&line.account_id) else {
+            continue;
+        };
+        // C# `Account.AllowContraNormalPosting` is the only exemption: the
+        // opt-in exists to let the balance cross zero, so requiring the debit to
+        // be funded from a positive balance would block those postings.
+        if state.allow_contra_normal_posting {
+            continue;
+        }
+        let debit_amount = debit_total(request, line.account_id)?;
+        // Book-scoped checks read this book's balance; the aggregate (pre-0.2.1)
+        // mode reads the balance across every book.
+        let funding_state = if request.book_scoped_balance_checks {
+            book_accounts.get(&line.account_id).unwrap_or(state)
+        } else {
+            state
+        };
+        let balance = funding_state.balance;
+        if balance < debit_amount {
+            return Err(KoloError::Validation(format!(
+                "Account {} has insufficient balance. Current: {}, Required: {}",
+                line.account_id,
+                format_guard_balance(balance),
+                format_guard_balance(debit_amount)
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Sum the debit lines for one account in this entry, on the storage scale.
+fn debit_total(request: &NewJournalEntry, account_id: LedgerId) -> Result<Money, KoloError> {
+    let mut total = Money::from_units(0, Money::DEFAULT_SCALE);
+    for line in request
+        .lines
+        .iter()
+        .filter(|line| line.is_debit && line.account_id == account_id)
+    {
+        total = total.checked_add(line.amount)?;
+    }
+    total.round_to(Money::DEFAULT_SCALE)
 }
 
 /// Append the C# `reversal-guard` annotation to the caller's reason, capped at

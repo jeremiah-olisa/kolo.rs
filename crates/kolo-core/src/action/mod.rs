@@ -9,3 +9,6 @@ pub use action_context::ActionContext;
 pub use action_handler::ActionHandler;
 pub use action_trait::Action;
 pub use handler::Handler;
+
+#[cfg(test)]
+mod tests;

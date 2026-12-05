@@ -13,7 +13,7 @@ use kolo_core::reads::{
     ReconciliationDifference, ReconciliationReport, SnapshotDriftRecord, SnapshotScanRequest,
     SnapshotVerificationReport, SortDirection, TrialBalanceRow,
 };
-use kolo_core::records::{AccountType, JournalEntryV3, JournalLineV3};
+use kolo_core::records::{AccountPostingSides, AccountType, JournalEntryV3, JournalLineV3};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
 use sqlx::postgres::{PgRow, Postgres};
 use sqlx::{QueryBuilder, Row};
@@ -28,7 +28,7 @@ impl LedgerReadStore for PostgresStore {
         let through_sequence = match query.through_sequence {
             Some(sequence) => sequence,
             None => {
-                self.head_sequence(query.organisation_id, query.book_id)
+                self.attributed_head_sequence(query.organisation_id, query.book_id)
                     .await?
             }
         };
@@ -118,10 +118,9 @@ impl LedgerReadStore for PostgresStore {
         entry_id: LedgerId,
     ) -> Result<Option<JournalEntryV3>, KoloError> {
         let mut builder = QueryBuilder::<Postgres>::new(self.entry_select());
+        push_attributed_organisation_filter(&mut builder, organisation_id);
         builder
-            .push(" AND e.\"OrganisationId\" IS NOT DISTINCT FROM ")
-            .push_bind(organisation_id.map(|id| id.to_string()))
-            .push("::uuid AND e.\"Id\" = ")
+            .push(" AND e.\"Id\" = ")
             .push_bind(entry_id.to_string())
             .push("::uuid");
         let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
@@ -149,13 +148,14 @@ impl LedgerReadStore for PostgresStore {
         // planner can resolve each account through an index. The previous
         // `LEFT JOIN ... GROUP BY` shape forced a full scan of JournalLines
         // because the tenant filter never bounded the join input.
+        let entry_predicate = optional_attributed_org_predicate(&self.schema, "$1");
         let sql = format!(
             "SELECT a.\"Id\"::text, a.\"Code\", a.\"Name\", a.\"Type\", \
                     COALESCE((SELECT SUM(l.\"Amount\") \
                               FROM {schema}.\"JournalLines\" l \
                               JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
                               WHERE l.\"AccountId\" = a.\"Id\" AND l.\"EntryType\" = 'Debit' \
-                                AND e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+                                AND {entry_predicate} \
                                 AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
                                 AND ($3::timestamptz IS NULL OR (e.\"EntryDate\" >= $3::timestamptz \
                                      AND e.\"EntryDate\" < $4::timestamptz))), 0)::numeric(20,8)::text, \
@@ -163,14 +163,15 @@ impl LedgerReadStore for PostgresStore {
                               FROM {schema}.\"JournalLines\" l \
                               JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
                               WHERE l.\"AccountId\" = a.\"Id\" AND l.\"EntryType\" = 'Credit' \
-                                AND e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+                                AND {entry_predicate} \
                                 AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid) \
                                 AND ($3::timestamptz IS NULL OR (e.\"EntryDate\" >= $3::timestamptz \
                                      AND e.\"EntryDate\" < $4::timestamptz))), 0)::numeric(20,8)::text \
              FROM {schema}.\"Accounts\" a \
-             WHERE (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
+             WHERE ($1::uuid IS NULL OR a.\"OrganisationId\" = $1::uuid OR a.\"IsSystem\") \
              ORDER BY a.\"Code\"",
-            schema = self.schema
+            schema = self.schema,
+            entry_predicate = entry_predicate,
         );
         let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
         let rows = crate::rls_exec!(
@@ -201,7 +202,9 @@ impl LedgerReadStore for PostgresStore {
                     (extract(epoch from a.\"CreatedAt\")*1000000)::bigint, \
                     a.\"ParentAccountId\"::text, a.\"MetadataJson\"::text, \
                     a.\"AllowNegativeBalance\", a.\"AllowContraNormalPosting\", a.\"MinimumBalance\"::text, \
-                    (extract(epoch from a.\"UpdatedAt\")*1000000)::bigint \
+                    a.\"MaximumBalance\"::text, a.\"MinimumTransactionAmount\"::text, \
+                    a.\"MaximumTransactionAmount\"::text, a.\"AllowedPostingSides\", \
+                    (extract(epoch from a.\"UpdatedAt\")*1000000)::bigint, a.\"Path\" \
              FROM {schema}.\"Accounts\" a \
              WHERE (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
                AND ($2::text IS NULL OR (a.\"MetadataJson\" IS NOT NULL \
@@ -238,6 +241,7 @@ impl LedgerReadStore for PostgresStore {
         from_sequence: Option<i64>,
         to_sequence: Option<i64>,
     ) -> Result<Vec<GeneralLedgerRow>, KoloError> {
+        let entry_predicate = optional_attributed_org_predicate(&self.schema, "$2");
         let sql = format!(
             "SELECT e.\"Id\"::text, e.\"SequenceNumber\", \
                     (extract(epoch from e.\"EntryDate\")*1000000)::bigint, e.\"Reference\", \
@@ -246,12 +250,13 @@ impl LedgerReadStore for PostgresStore {
              FROM {schema}.\"JournalLines\" l \
              JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
              WHERE l.\"AccountId\" = $1::uuid \
-               AND e.\"OrganisationId\" IS NOT DISTINCT FROM $2::uuid \
+               AND {entry_predicate} \
                AND ($3::uuid IS NULL OR e.\"BookId\" = $3::uuid) \
                AND ($4::bigint IS NULL OR e.\"SequenceNumber\" >= $4::bigint) \
                AND ($5::bigint IS NULL OR e.\"SequenceNumber\" <= $5::bigint) \
              ORDER BY e.\"SequenceNumber\", l.\"Id\"",
-            schema = self.schema
+            schema = self.schema,
+            entry_predicate = entry_predicate,
         );
         let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
         let rows = crate::rls_exec!(
@@ -278,10 +283,9 @@ impl LedgerReadStore for PostgresStore {
         reference: &str,
     ) -> Result<Option<JournalEntryReferenceInfo>, KoloError> {
         let mut builder = QueryBuilder::<Postgres>::new(self.entry_select());
+        push_attributed_organisation_filter(&mut builder, organisation_id);
         builder
-            .push(" AND e.\"OrganisationId\" IS NOT DISTINCT FROM ")
-            .push_bind(organisation_id.map(|id| id.to_string()))
-            .push("::uuid AND e.\"Reference\" = ")
+            .push(" AND e.\"Reference\" = ")
             .push_bind(reference.to_owned());
         let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
         let row = crate::rls_exec!(self, tx, builder.build(), fetch_optional)
@@ -291,14 +295,16 @@ impl LedgerReadStore for PostgresStore {
             return Ok(None);
         };
         let entry_id = parse_ledger_id(row.get::<String, _>(0).as_str())?;
+        let entry_predicate = optional_attributed_org_predicate(&self.schema, "$2");
         let reversed_by: Option<String> = crate::rls_exec!(
             self,
             tx,
             sqlx::query_scalar(&format!(
-                "SELECT \"Id\"::text FROM {schema}.\"JournalEntries\" \
-                 WHERE \"ReversedEntryId\" = $1::uuid \
-                   AND \"OrganisationId\" IS NOT DISTINCT FROM $2::uuid LIMIT 1",
-                schema = self.schema
+                "SELECT e.\"Id\"::text FROM {schema}.\"JournalEntries\" e \
+                 WHERE e.\"ReversedEntryId\" = $1::uuid \
+                   AND {entry_predicate} LIMIT 1",
+                schema = self.schema,
+                entry_predicate = entry_predicate,
             ))
             .bind(entry_id.to_string())
             .bind(organisation_id.map(|id| id.to_string())),
@@ -541,12 +547,14 @@ impl PostgresStore {
         book_id: LedgerId,
         through_sequence: i64,
     ) -> Result<String, KoloError> {
+        let entry_predicate = optional_attributed_org_predicate(&self.schema, "$1");
         let sql = format!(
             "SELECT e.\"Hash\" FROM {schema}.\"JournalEntries\" e \
-             WHERE ($1::uuid IS NULL OR e.\"OrganisationId\" = $1::uuid) \
+             WHERE {entry_predicate} \
                AND e.\"BookId\" = $2::uuid AND e.\"SequenceNumber\" <= $3::bigint \
              ORDER BY e.\"SequenceNumber\" DESC LIMIT 1",
-            schema = self.schema
+            schema = self.schema,
+            entry_predicate = entry_predicate,
         );
         let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
         let hash = crate::rls_exec!(
@@ -767,6 +775,37 @@ impl PostgresStore {
         Ok(seq)
     }
 
+    /// Highest sequence in the tenant's attributed view: its own entries plus
+    /// legacy rows attributed through a tenant-owned leg. A legacy row can carry
+    /// a sequence above the tenant band, so the balance window must span both.
+    async fn attributed_head_sequence(
+        &self,
+        organisation_id: Option<LedgerId>,
+        book_id: Option<LedgerId>,
+    ) -> Result<i64, KoloError> {
+        let entry_predicate = optional_attributed_org_predicate(&self.schema, "$1");
+        let sql = format!(
+            "SELECT COALESCE(MAX(e.\"SequenceNumber\"), 0)::bigint \
+             FROM {schema}.\"JournalEntries\" e \
+             WHERE {entry_predicate} \
+               AND ($2::uuid IS NULL OR e.\"BookId\" = $2::uuid)",
+            schema = self.schema,
+            entry_predicate = entry_predicate,
+        );
+        let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
+        let seq = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query_scalar::<_, i64>(sql.as_str())
+                .bind(organisation_id.map(|id| id.to_string()))
+                .bind(book_id.map(|id| id.to_string())),
+            fetch_one
+        )
+        .map_err(|error| KoloError::Store(format!("attributed_head_sequence: {error}")))?;
+        self.commit_if_rls(tx).await?;
+        Ok(seq)
+    }
+
     async fn account_type(
         &self,
         organisation_id: Option<LedgerId>,
@@ -775,7 +814,8 @@ impl PostgresStore {
         let sql = format!(
             "SELECT a.\"Type\" FROM {schema}.\"Accounts\" a \
              WHERE a.\"Id\" = $1::uuid \
-               AND (a.\"OrganisationId\" IS NOT DISTINCT FROM $2::uuid OR a.\"IsSystem\")",
+               AND ($2::uuid IS NULL \
+                    OR a.\"OrganisationId\" IS NOT DISTINCT FROM $2::uuid OR a.\"IsSystem\")",
             schema = self.schema
         );
         let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
@@ -849,17 +889,19 @@ impl PostgresStore {
         after_sequence: i64,
         through_sequence: i64,
     ) -> Result<Vec<BalanceDelta>, KoloError> {
+        let entry_predicate = optional_attributed_org_predicate(&self.schema, "$2");
         let sql = format!(
             "SELECT e.\"SequenceNumber\", l.\"Amount\"::text, l.\"EntryType\" \
              FROM {schema}.\"JournalLines\" l \
              JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
              WHERE l.\"AccountId\" = $1::uuid \
-               AND ($2::uuid IS NULL OR e.\"OrganisationId\" = $2::uuid) \
+               AND {entry_predicate} \
                AND ($3::uuid IS NULL OR e.\"BookId\" = $3::uuid) \
                AND e.\"SequenceNumber\" > $4::bigint \
                AND e.\"SequenceNumber\" <= $5::bigint \
              ORDER BY e.\"SequenceNumber\", l.\"Id\"",
-            schema = self.schema
+            schema = self.schema,
+            entry_predicate = entry_predicate,
         );
         let mut tx = self.tenant_tx_if_rls(organisation_id).await?;
         let rows = crate::rls_exec!(
@@ -1047,12 +1089,51 @@ fn push_filters(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter
 }
 
 fn push_organisation_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
-    if let Some(organisation_id) = filter.organisation_id {
-        builder
-            .push(" AND e.\"OrganisationId\" = ")
-            .push_bind(organisation_id.to_string())
-            .push("::uuid");
-    }
+    push_attributed_organisation_filter(builder, filter.organisation_id);
+}
+
+/// The C# `ScopeToTenant` rule shared by every read path: a null organisation is
+/// single-tenant mode and adds no predicate; otherwise the tenant sees its own
+/// entries plus legacy rows (null organisation) attributed through a leg that
+/// posts to an account the tenant owns.
+fn push_attributed_organisation_filter(
+    builder: &mut QueryBuilder<'_, Postgres>,
+    organisation_id: Option<LedgerId>,
+) {
+    let Some(organisation_id) = organisation_id else {
+        return;
+    };
+    let organisation = organisation_id.to_string();
+    builder
+        .push(" AND (e.\"OrganisationId\" = ")
+        .push_bind(organisation.clone())
+        .push("::uuid OR (e.\"OrganisationId\" IS NULL AND EXISTS (")
+        .push("SELECT 1 FROM \"JournalLines\" al JOIN \"Accounts\" aa ON aa.\"Id\" = al.\"AccountId\" ")
+        .push("WHERE al.\"JournalEntryId\" = e.\"Id\" AND aa.\"OrganisationId\" = ")
+        .push_bind(organisation)
+        .push("::uuid)))");
+}
+
+/// Raw-SQL form of [`push_attributed_organisation_filter`] bound to a
+/// positional parameter such as `$1`; the caller supplies the schema.
+fn attributed_org_predicate(schema: &str, org_parameter: &str) -> String {
+    format!(
+        "(e.\"OrganisationId\" = {org_parameter}::uuid \
+         OR (e.\"OrganisationId\" IS NULL AND EXISTS (SELECT 1 \
+             FROM {schema}.\"JournalLines\" al \
+             JOIN {schema}.\"Accounts\" aa ON aa.\"Id\" = al.\"AccountId\" \
+             WHERE al.\"JournalEntryId\" = e.\"Id\" \
+               AND aa.\"OrganisationId\" = {org_parameter}::uuid)))"
+    )
+}
+
+/// [`attributed_org_predicate`] with the single-tenant mode: a null organisation
+/// applies no filter, matching the C# `ScopeToTenant(null)` behaviour.
+fn optional_attributed_org_predicate(schema: &str, org_parameter: &str) -> String {
+    format!(
+        "({org_parameter}::uuid IS NULL OR {predicate})",
+        predicate = attributed_org_predicate(schema, org_parameter)
+    )
 }
 
 fn push_book_filter(builder: &mut QueryBuilder<'_, Postgres>, filter: &JournalFilter) {
@@ -1195,8 +1276,9 @@ fn account_row(row: &PgRow) -> Result<AccountRow, KoloError> {
         currency: row.get(5),
         is_system: row.get(6),
         created_at: micros_to_timestamp(row.get(7)),
-        updated_at: micros_to_timestamp(row.get(13)),
+        updated_at: micros_to_timestamp(row.get(17)),
         parent_account_id: parse_optional_id(row.get(8))?,
+        path: row.get(18),
         metadata_json: row.get(9),
         allow_negative_balance: row.get(10),
         allow_contra_normal_posting: row.get(11),
@@ -1204,6 +1286,20 @@ fn account_row(row: &PgRow) -> Result<AccountRow, KoloError> {
             Some(value) => Some(Money::parse(&value)?),
             None => None,
         },
+        maximum_balance: match row.get::<Option<String>, _>(13) {
+            Some(value) => Some(Money::parse(&value)?),
+            None => None,
+        },
+        minimum_transaction_amount: match row.get::<Option<String>, _>(14) {
+            Some(value) => Some(Money::parse(&value)?),
+            None => None,
+        },
+        maximum_transaction_amount: match row.get::<Option<String>, _>(15) {
+            Some(value) => Some(Money::parse(&value)?),
+            None => None,
+        },
+        allowed_posting_sides: AccountPostingSides::from_db_str(&row.get::<String, _>(16))
+            .ok_or_else(|| KoloError::Store("unknown allowed posting sides".to_owned()))?,
     })
 }
 

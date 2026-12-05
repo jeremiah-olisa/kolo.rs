@@ -67,7 +67,7 @@ pgsql "$PG_ADMIN" 'CREATE DATABASE kolo_rust;'
 
 ### A2. Apply the Rust schema
 
-Apply `0001`–`0004` in order. `0005_rls_enable.sql` / `0005_rls_disable.sql`
+Apply `0001`–`0004`, `0006` and `0007` in order. `0005_rls_enable.sql` / `0005_rls_disable.sql`
 are an optional mode pair, not a fifth sequential migration: enable only when
 the runtime role is a non-owner without `BYPASSRLS`.
 
@@ -76,7 +76,10 @@ for migration in \
   0001_init \
   0002_append_only_truncate_guards \
   0003_balance_snapshots \
-  0004_read_indexes
+  0004_read_indexes \
+  0006_snapshot_row_hash \
+  0007_account_policies \
+  0008_account_path
 do
   pgfile "$PG_TARGET" "crates/kolo-store-postgres/migrations/${migration}.sql"
 done
@@ -197,7 +200,10 @@ for migration in \
   0001_init \
   0002_append_only_truncate_guards \
   0003_balance_snapshots \
-  0004_read_indexes
+  0004_read_indexes \
+  0006_snapshot_row_hash \
+  0007_account_policies \
+  0008_account_path
 do
   pgfile "$PG_TARGET" "crates/kolo-store-postgres/migrations/${migration}.sql"
 done
@@ -358,7 +364,7 @@ The timings for a rehearsed restore are in
 | 1 | Writes quiesced on source | `pg_stat_activity` count = 0 |
 | 2 | Full rollback backup + checksum | `pre-migration-full.sql`, sha256 |
 | 3 | Data-only dump with `--inserts` | `dev-data.sql`, sha256 |
-| 4 | Target on `0001`–`0004` | seven `finance` tables |
+| 4 | Target on `0001`–`0004`, `0006`, `0007` | seven `finance` tables + snapshot checksum + policy columns |
 | 5 | Load with `--single-transaction` | psql exit 0 |
 | 6 | `audit.verify_integrity` failures = 0 | JSON report |
 | 7 | Six SQL checks each = 0 | query output |

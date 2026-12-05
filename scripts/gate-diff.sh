@@ -109,7 +109,13 @@ for database in "$RS_DB" "$CS_DB"; do
   # planner turns into 5k+ primary-key lookups. A hash join is ~5x faster and
   # changes no data; the setting is scoped to this disposable harness database.
   admin_sql "ALTER DATABASE \"$database\" SET enable_nestloop = off"
-  for migration in "$RS_ROOT"/crates/kolo-store-postgres/migrations/000{1,2,3,4}_*.sql; do
+  # Apply the base + additive schema migrations in order. The optional RLS
+  # mode pair (0005_rls_enable/disable) is a deploy-time toggle rather than a
+  # schema change and is exercised by scripts/gate-rls.sh instead.
+  for migration in "$RS_ROOT"/crates/kolo-store-postgres/migrations/000[0-9]_*.sql; do
+    case "$migration" in
+      *rls*) continue ;;
+    esac
     apply_file "$database" "$migration"
   done
 done

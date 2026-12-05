@@ -38,4 +38,9 @@ pub struct RecordEntryCommand {
     pub approved_at: Option<String>,
     #[serde(default)]
     pub key_id: Option<String>,
+    /// Mirrors the C# `ExecuteAsync(request, checkBalance, ct)` argument:
+    /// default on, additive, and disableable to bypass only the
+    /// debit-sufficiency guard.
+    #[serde(default, alias = "check_balance")]
+    pub check_balance: Option<bool>,
 }

@@ -90,3 +90,32 @@ fn t_s07a_b07_hmac_key_fails_closed() {
         "16-byte ring key must fail"
     );
 }
+
+#[test]
+fn t_s26_b03_hmac_key_length_and_base64_validated() {
+    use crate::keys::load_hash_key;
+
+    // Three decoded bytes are far below the 32-byte minimum.
+    let three_bytes = test_env(Some(b64(&[1u8, 2, 3])), None);
+    let error = load_hash_key(&three_bytes)
+        .err()
+        .expect("three bytes must be rejected by name");
+    assert!(error.to_string().contains("KOLO_HMAC_KEY"), "{error}");
+    assert!(error.to_string().contains("32 bytes"), "{error}");
+
+    // A 32-byte value that is not Base64 is rejected by the decoder, still
+    // naming the same key.
+    let not_base64 = test_env(Some("not-base64-@@@".to_owned()), None);
+    let error = load_hash_key(&not_base64)
+        .err()
+        .expect("non-Base64 must be rejected");
+    assert!(error.to_string().contains("KOLO_HMAC_KEY"), "{error}");
+    assert!(error.to_string().contains("Base64"), "{error}");
+
+    // Ring keys go through the same length and encoding checks.
+    let short_ring = test_env(None, Some(format!("{{\"k1\":\"{}\"}}", b64(&[1u8, 2, 3]))));
+    let error = load_hash_key(&short_ring)
+        .err()
+        .expect("a short ring key must be rejected");
+    assert!(error.to_string().contains("KOLO_HMAC_KEY_RING"), "{error}");
+}

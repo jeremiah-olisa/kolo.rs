@@ -1,7 +1,7 @@
 //! Journal posting for one period close.
 
 use kolo_core::action::ActionContext;
-use kolo_core::ports::{NewJournalEntry, NewJournalLine};
+use kolo_core::ports::{NewJournalEntry, NewJournalLine, PostingKind};
 use kolo_core::reads::{AccountRow, TrialBalanceRow};
 use kolo_core::records::{AccountType, JournalEntryV3};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
@@ -9,7 +9,7 @@ use kolo_core::{KoloError, LedgerId, Money, Timestamp};
 use crate::constants::DEFAULT_CURRENCY;
 
 use super::closing_line::ClosingLine;
-use super::constants::{CLOSING_SOURCE, CLOSING_USER, SEEDER_HINT};
+use super::constants::{CLOSING_SOURCE, CLOSING_USER, SEEDER_HINT, SUPPORTED_CURRENCIES};
 
 /// Everything one closing run needs to append entries: the trusted context, the
 /// book and period, the resolved currency and hash key, and the posting instant.
@@ -56,6 +56,11 @@ impl PostingSession<'_> {
             reversal_reason: None,
             allow_system_accounts: true,
             enforce_non_negative_reversal: false,
+            posting_kind: PostingKind::Closing,
+            // C# `ClosePeriodCommand` calls RecordEntry with
+            // `checkBalance: false` for every closing entry.
+            check_balance: false,
+            book_scoped_balance_checks: self.ctx.config.book_scoped_balance_checks,
             lines: lines
                 .into_iter()
                 .map(|(account_id, amount, is_debit)| NewJournalLine {
@@ -188,6 +193,10 @@ pub(super) fn account_by_code(
 }
 
 /// Currency of the book being closed, defaulting when the book is absent.
+///
+/// Mirrors C# `ResolveClosingCurrency`: an absent book, or a stored code that
+/// is not one of the `CurrencyCode` enum members (including numeric strings),
+/// falls back to NGN so closing entries can always post.
 pub(super) async fn book_currency(
     ctx: &ActionContext,
     book_id: LedgerId,
@@ -199,5 +208,17 @@ pub(super) async fn book_currency(
         .into_iter()
         .find(|book| book.id == book_id)
         .map(|book| book.currency);
-    Ok(currency.unwrap_or_else(|| DEFAULT_CURRENCY.to_owned()))
+    Ok(currency
+        .as_deref()
+        .map(parse_supported_currency)
+        .unwrap_or_else(|| DEFAULT_CURRENCY.to_owned()))
+}
+
+fn parse_supported_currency(code: &str) -> String {
+    let candidate = code.trim().to_ascii_uppercase();
+    if SUPPORTED_CURRENCIES.contains(&candidate.as_str()) {
+        candidate
+    } else {
+        DEFAULT_CURRENCY.to_owned()
+    }
 }

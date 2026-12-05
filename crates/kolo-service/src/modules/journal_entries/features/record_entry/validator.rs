@@ -33,7 +33,7 @@ fn validate_reference(reference: &str) -> Result<(), KoloError> {
     let reference = reference.trim();
     if reference.is_empty() || reference.len() > MAX_REFERENCE_LEN {
         return Err(KoloError::Validation(
-            "reference must be 1..=255 characters".to_owned(),
+            "Reference must be 1..=255 characters".to_owned(),
         ));
     }
     Ok(())
@@ -42,7 +42,7 @@ fn validate_reference(reference: &str) -> Result<(), KoloError> {
 fn validate_description(description: &str) -> Result<(), KoloError> {
     if description.len() > MAX_DESCRIPTION_LEN {
         return Err(KoloError::Validation(
-            "description must be at most 1000 characters".to_owned(),
+            "Description must be at most 1000 characters".to_owned(),
         ));
     }
     Ok(())

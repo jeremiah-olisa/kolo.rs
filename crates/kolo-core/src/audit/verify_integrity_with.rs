@@ -28,6 +28,8 @@ where
                             kind: AuditFailureKind::UnsupportedVersion,
                             expected: None,
                             actual: Some(entry.signature_version.clone()),
+                            entry_id: entry.id,
+                            organisation_id: entry.organisation_id,
                         });
                         continue;
                     };
@@ -37,6 +39,8 @@ where
                             kind: AuditFailureKind::HashMismatch,
                             expected: Some(expected),
                             actual: Some(stored.clone()),
+                            entry_id: entry.id,
+                            organisation_id: entry.organisation_id,
                         });
                     }
                 }
@@ -45,6 +49,8 @@ where
                     kind: AuditFailureKind::MissingKey,
                     expected: entry.key_id.clone(),
                     actual: Some(error.to_string()),
+                    entry_id: entry.id,
+                    organisation_id: entry.organisation_id,
                 }),
             },
             None => report.failures.push(AuditFailure {
@@ -52,6 +58,8 @@ where
                 kind: AuditFailureKind::MissingHash,
                 expected: None,
                 actual: None,
+                entry_id: entry.id,
+                organisation_id: entry.organisation_id,
             }),
         }
     }
@@ -65,6 +73,8 @@ where
                     kind: AuditFailureKind::BalanceDrift,
                     expected: Some(drift.computed_after.format_f8()),
                     actual: Some(drift.stored_after.format_f8()),
+                    entry_id: None,
+                    organisation_id: entries.first().and_then(|entry| entry.organisation_id),
                 });
             }
         }
@@ -73,6 +83,8 @@ where
             kind: AuditFailureKind::BalanceDrift,
             expected: None,
             actual: Some(error.to_string()),
+            entry_id: None,
+            organisation_id: entries.first().and_then(|entry| entry.organisation_id),
         }),
     }
 

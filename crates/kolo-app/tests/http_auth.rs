@@ -186,6 +186,10 @@ async fn post_entry(app: &Router, token: &str, tenant: &Tenant, reference: &str)
         .debit(&tenant.cash, "7.00")
         .credit(&tenant.payable, "7.00");
     let request = builder.commit().expect("builder commit");
+    let mut request = request;
+    // The fixture's cash account has no opening balance; this test proves the
+    // transport reaches record_entry, not the funding rule.
+    request["checkBalance"] = json!(false);
     let response = app
         .clone()
         .oneshot(json_request(

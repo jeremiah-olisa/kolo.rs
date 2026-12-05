@@ -29,10 +29,15 @@ impl KoloStore for MockStore {
             currency: new.currency.clone(),
             is_system: false,
             parent_account_id: new.parent_account_id,
+            path: Some(format!("/{}/", new.code)),
             metadata_json: new.metadata_json.clone(),
             allow_negative_balance: new.allow_negative_balance,
             allow_contra_normal_posting: new.allow_contra_normal_posting,
             minimum_balance: new.minimum_balance,
+            maximum_balance: new.maximum_balance,
+            minimum_transaction_amount: new.minimum_transaction_amount,
+            maximum_transaction_amount: new.maximum_transaction_amount,
+            allowed_posting_sides: new.allowed_posting_sides,
             created_at: Timestamp::from_unix_nanos(CREATED_AT_NANOS),
         };
 
@@ -78,6 +83,10 @@ fn command(code: &str, name: &str, account_type: AccountType) -> CreateAccountCo
         allow_negative_balance: false,
         allow_contra_normal_posting: false,
         minimum_balance: None,
+        maximum_balance: None,
+        minimum_transaction_amount: None,
+        maximum_transaction_amount: None,
+        allowed_posting_sides: kolo_core::AccountPostingSides::Both,
     }
 }
 

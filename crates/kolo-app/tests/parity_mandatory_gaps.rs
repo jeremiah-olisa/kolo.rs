@@ -170,7 +170,31 @@ VALUES ('{id}','{code}','{name}','{account_type}','NGN',{org_sql},
     id
 }
 
+/// Setup entry for the reversal/chain/floor fixtures in this file. Those
+/// scenarios seed balances directly and are about another rule, so the
+/// zero-balance debit is incidental and only the debit-sufficiency guard is
+/// disabled. The new S22-B04 tests use [`checked_entry_payload`].
 fn entry_payload(book: &str, debit: &str, credit: &str, reference: &str, amount: &str) -> Value {
+    json!({
+        "bookId": book,
+        "reference": reference,
+        "description": "parity fixture",
+        "checkBalance": false,
+        "lines": [
+            { "accountId": debit, "amount": amount, "entryType": "Debit", "currency": "NGN" },
+            { "accountId": credit, "amount": amount, "entryType": "Credit", "currency": "NGN" }
+        ]
+    })
+}
+
+/// Same shape with the default-on debit-sufficiency guard active.
+fn checked_entry_payload(
+    book: &str,
+    debit: &str,
+    credit: &str,
+    reference: &str,
+    amount: &str,
+) -> Value {
     json!({
         "bookId": book,
         "reference": reference,
@@ -198,6 +222,54 @@ async fn reversal_count(pool: &PgPool, tenant: &str) -> i64 {
     .fetch_one(pool)
     .await
     .expect("count reversals")
+}
+
+async fn entry_count(pool: &PgPool, tenant: &str) -> i64 {
+    sqlx::query_scalar::<_, i64>(
+        r#"SELECT COUNT(*)::bigint FROM finance."JournalEntries"
+           WHERE "OrganisationId" = $1::uuid"#,
+    )
+    .bind(tenant)
+    .fetch_one(pool)
+    .await
+    .expect("count entries")
+}
+
+/// Add a second book to a seeded tenant for the book-scoping fixture.
+async fn seed_book(pool: &PgPool, tenant: &str, code: &str) -> String {
+    let book = Uuid::now_v7().to_string();
+    sqlx::raw_sql(&format!(
+        r#"
+INSERT INTO finance."Books" ("Id","Name","Code","DefaultCurrencyCode","Type","OrganisationId","IsActive","CreatedAt")
+VALUES ('{book}','{code}','{code}-{book}','NGN','General','{tenant}',true,now());
+"#
+    ))
+    .execute(pool)
+    .await
+    .expect("seed book");
+    book
+}
+
+/// Two debit lines on the same account plus the balancing credit.
+fn multi_debit_payload(
+    book: &str,
+    debit: &str,
+    credit: &str,
+    reference: &str,
+    first: &str,
+    second: &str,
+    total: &str,
+) -> Value {
+    json!({
+        "bookId": book,
+        "reference": reference,
+        "description": "sufficiency fixture",
+        "lines": [
+            { "accountId": debit, "amount": first, "entryType": "Debit", "currency": "NGN" },
+            { "accountId": debit, "amount": second, "entryType": "Debit", "currency": "NGN" },
+            { "accountId": credit, "amount": total, "entryType": "Credit", "currency": "NGN" }
+        ]
+    })
 }
 
 // ------------------------------------------------------------------ logging
@@ -494,6 +566,314 @@ async fn t_s22_b07_contra_normal_system_reversal_throws() {
         .await
         .expect_err("a system account may not be moved contra-normal by a reversal");
     assert!(matches!(error, KoloError::Validation(_)), "{error:?}");
+}
+
+// ------------------------------------------- S22-B04: debit sufficiency
+
+#[tokio::test]
+async fn t_s22_b04_unfunded_debit_is_refused_with_zero_rows() {
+    let Some(store) = connect_store().await else {
+        return;
+    };
+    let seed = seed_tenant(&store).await;
+    let ledger = build_ledger(&store, Some(&seed.tenant), LedgerConfig::default());
+
+    let error = ledger
+        .call(
+            "journal.record_entry",
+            checked_entry_payload(
+                &seed.book,
+                &seed.cash,
+                &seed.equity,
+                "S22-B04-UNFUNDED",
+                "50.00",
+            ),
+        )
+        .await
+        .expect_err("an unfunded debit is refused");
+
+    assert_eq!(error.code(), "validation_failed");
+    let message = error.to_string();
+    assert!(message.contains("insufficient balance"), "{message}");
+    assert!(message.contains(&seed.cash), "{message}");
+    assert!(message.contains("Current: 0"), "{message}");
+    assert!(message.contains("Required: 50"), "{message}");
+    assert_eq!(entry_count(store.pool(), &seed.tenant).await, 0);
+}
+
+#[tokio::test]
+async fn t_s22_b04_funded_debit_is_accepted() {
+    let Some(store) = connect_store().await else {
+        return;
+    };
+    let seed = seed_tenant(&store).await;
+    let ledger = build_ledger(&store, Some(&seed.tenant), LedgerConfig::default());
+
+    // Opening balance for the fixture; the guard cannot fund the first
+    // movement from nothing, so this setup entry is explicit about that.
+    record(
+        &ledger,
+        entry_payload(
+            &seed.book,
+            &seed.cash,
+            &seed.equity,
+            "S22-B04-FUND",
+            "100.00",
+        ),
+    )
+    .await;
+
+    let posted = record(
+        &ledger,
+        checked_entry_payload(
+            &seed.book,
+            &seed.cash,
+            &seed.equity,
+            "S22-B04-SPEND",
+            "40.00",
+        ),
+    )
+    .await;
+    assert!(posted["id"].is_string(), "{posted}");
+    assert_eq!(entry_count(store.pool(), &seed.tenant).await, 2);
+}
+
+#[tokio::test]
+async fn t_s22_b04_book_scoped_sufficiency_requires_the_entries_book() {
+    let Some(store) = connect_store().await else {
+        return;
+    };
+    let seed = seed_tenant(&store).await;
+    let petty_cash_book = seed_book(store.pool(), &seed.tenant, "PC").await;
+    let ledger = build_ledger(&store, Some(&seed.tenant), LedgerConfig::default());
+
+    // All the cash sits in the tenant's main book.
+    record(
+        &ledger,
+        entry_payload(
+            &seed.book,
+            &seed.cash,
+            &seed.equity,
+            "S22-B04-GL-FUNDS",
+            "100.00",
+        ),
+    )
+    .await;
+
+    let refused = ledger
+        .call(
+            "journal.record_entry",
+            checked_entry_payload(
+                &petty_cash_book,
+                &seed.cash,
+                &seed.equity,
+                "S22-B04-PC-DEBIT",
+                "50.00",
+            ),
+        )
+        .await
+        .expect_err("another book's cash must not fund this debit");
+    assert_eq!(refused.code(), "validation_failed");
+    assert!(
+        refused.to_string().contains("insufficient balance"),
+        "{refused}"
+    );
+    assert_eq!(entry_count(store.pool(), &seed.tenant).await, 1);
+
+    // The documented pre-0.2.1 escape hatch: aggregate funding.
+    let mut aggregate_config = LedgerConfig::default();
+    aggregate_config.book_scoped_balance_checks = false;
+    let aggregate_ledger = build_ledger(&store, Some(&seed.tenant), aggregate_config);
+    let posted = record(
+        &aggregate_ledger,
+        checked_entry_payload(
+            &petty_cash_book,
+            &seed.cash,
+            &seed.equity,
+            "S22-B04-PC-DEBIT",
+            "50.00",
+        ),
+    )
+    .await;
+    assert_eq!(posted["book_id"].as_str(), Some(petty_cash_book.as_str()));
+    assert_eq!(entry_count(store.pool(), &seed.tenant).await, 2);
+}
+
+#[tokio::test]
+async fn t_s22_b04_contra_normal_opt_in_is_exempt_from_the_debit_check() {
+    let Some(store) = connect_store().await else {
+        return;
+    };
+    let seed = seed_tenant(&store).await;
+    let opted_in = seed_account(
+        store.pool(),
+        &seed.tenant,
+        "2200",
+        "Contra liability",
+        "Liability",
+        false,
+        false,
+        true,
+        None,
+    )
+    .await;
+    let ledger = build_ledger(&store, Some(&seed.tenant), LedgerConfig::default());
+
+    // `counter` allows a negative asset balance, so only the opted-in
+    // liability's unfunded debit is under test.
+    let posted = record(
+        &ledger,
+        checked_entry_payload(
+            &seed.book,
+            &opted_in,
+            &seed.counter,
+            "S22-B04-OPT-IN",
+            "100.00",
+        ),
+    )
+    .await;
+    assert!(posted["id"].is_string(), "{posted}");
+    assert_eq!(entry_count(store.pool(), &seed.tenant).await, 1);
+}
+
+#[tokio::test]
+async fn t_s22_b04_multiple_debit_lines_are_summed() {
+    let Some(store) = connect_store().await else {
+        return;
+    };
+    let seed = seed_tenant(&store).await;
+    let ledger = build_ledger(&store, Some(&seed.tenant), LedgerConfig::default());
+
+    record(
+        &ledger,
+        entry_payload(
+            &seed.book,
+            &seed.cash,
+            &seed.equity,
+            "S22-B04-MULTI-FUND",
+            "100.00",
+        ),
+    )
+    .await;
+
+    let refused = ledger
+        .call(
+            "journal.record_entry",
+            multi_debit_payload(
+                &seed.book,
+                &seed.cash,
+                &seed.equity,
+                "S22-B04-MULTI-OVER",
+                "60.00",
+                "50.00",
+                "110.00",
+            ),
+        )
+        .await
+        .expect_err("60 + 50 exceeds the 100 already held");
+    assert_eq!(refused.code(), "validation_failed");
+    assert!(
+        refused.to_string().contains("Required: 110"),
+        "the guard must sum the account's debit lines: {refused}"
+    );
+    assert_eq!(entry_count(store.pool(), &seed.tenant).await, 1);
+
+    let posted = record(
+        &ledger,
+        multi_debit_payload(
+            &seed.book,
+            &seed.cash,
+            &seed.equity,
+            "S22-B04-MULTI-OK",
+            "60.00",
+            "40.00",
+            "100.00",
+        ),
+    )
+    .await;
+    assert!(posted["id"].is_string(), "{posted}");
+    assert_eq!(entry_count(store.pool(), &seed.tenant).await, 2);
+}
+
+#[tokio::test]
+async fn t_s22_b04_check_balance_false_bypasses_only_the_sufficiency_rule() {
+    let Some(store) = connect_store().await else {
+        return;
+    };
+    let seed = seed_tenant(&store).await;
+    let ledger = build_ledger(&store, Some(&seed.tenant), LedgerConfig::default());
+
+    let mut bypass = checked_entry_payload(
+        &seed.book,
+        &seed.cash,
+        &seed.equity,
+        "S22-B04-BYPASS",
+        "100.00",
+    );
+    bypass["checkBalance"] = json!(false);
+    let posted = record(&ledger, bypass).await;
+    assert!(posted["id"].is_string(), "{posted}");
+    assert_eq!(entry_count(store.pool(), &seed.tenant).await, 1);
+
+    // Disable only the funding rule: the new posting does not violate it (the
+    // account now holds 100), but narrowing the side policy still refuses the
+    // debit, so `checkBalance: false` cannot bypass unrelated rules.
+    ledger
+        .call(
+            "accounts.update_account",
+            json!({ "accountId": seed.cash, "allowedPostingSides": "CreditOnly" }),
+        )
+        .await
+        .expect("narrow the posting sides");
+    let mut policy_bypass = checked_entry_payload(
+        &seed.book,
+        &seed.cash,
+        &seed.equity,
+        "S22-B04-BYPASS-POLICY",
+        "1.00",
+    );
+    policy_bypass["checkBalance"] = json!(false);
+    let refused = ledger
+        .call("journal.record_entry", policy_bypass)
+        .await
+        .expect_err("the posting-side policy still applies");
+    assert_eq!(refused.code(), "validation_failed");
+    assert!(
+        refused
+            .to_string()
+            .contains("does not permit Debit postings"),
+        "{refused}"
+    );
+    assert_eq!(entry_count(store.pool(), &seed.tenant).await, 1);
+}
+
+#[tokio::test]
+async fn t_s22_b04_forged_closing_source_does_not_bypass_the_check() {
+    let Some(store) = connect_store().await else {
+        return;
+    };
+    let seed = seed_tenant(&store).await;
+    let ledger = build_ledger(&store, Some(&seed.tenant), LedgerConfig::default());
+
+    let mut forged = checked_entry_payload(
+        &seed.book,
+        &seed.cash,
+        &seed.equity,
+        "S22-B04-FORGED-CLOSING",
+        "25.00",
+    );
+    forged["source"] = json!("closing");
+
+    let refused = ledger
+        .call("journal.record_entry", forged)
+        .await
+        .expect_err("the caller's source string is not a funding exemption");
+    assert_eq!(refused.code(), "validation_failed");
+    assert!(
+        refused.to_string().contains("insufficient balance"),
+        "{refused}"
+    );
+    assert_eq!(entry_count(store.pool(), &seed.tenant).await, 0);
 }
 
 // ---------------------------------------------------- legacy global chain

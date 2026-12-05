@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
-use kolo_core::ports::{NewJournalEntry, NewJournalLine};
+use kolo_core::ports::{NewJournalEntry, NewJournalLine, PostingKind};
 use kolo_core::records::{JournalEntryV3, REALM_JOURNAL_POST};
 use kolo_core::KoloError;
 use kolo_core::LedgerId;
@@ -51,6 +51,9 @@ impl Action for RecordEntryCommand {
             reversal_reason: None,
             allow_system_accounts: ctx.config.allow_system_account_posting,
             enforce_non_negative_reversal: false,
+            posting_kind: PostingKind::Standard,
+            check_balance: self.check_balance.unwrap_or(true),
+            book_scoped_balance_checks: ctx.config.book_scoped_balance_checks,
             lines: validated
                 .lines
                 .into_iter()

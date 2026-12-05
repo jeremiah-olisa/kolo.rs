@@ -1,4 +1,4 @@
-use kolo_core::{AccountType, Money};
+use kolo_core::{AccountPostingSides, AccountType, Money};
 use serde::Deserialize;
 
 /// Request to create a chart-of-accounts entry.
@@ -27,6 +27,14 @@ pub struct CreateAccountCommand {
     pub allow_contra_normal_posting: bool,
     #[serde(default, alias = "minimumBalance")]
     pub minimum_balance: Option<Money>,
+    #[serde(default, alias = "maximumBalance")]
+    pub maximum_balance: Option<Money>,
+    #[serde(default, alias = "minimumTransactionAmount")]
+    pub minimum_transaction_amount: Option<Money>,
+    #[serde(default, alias = "maximumTransactionAmount")]
+    pub maximum_transaction_amount: Option<Money>,
+    #[serde(default, alias = "allowedPostingSides")]
+    pub allowed_posting_sides: AccountPostingSides,
 }
 
 fn default_currency() -> String {

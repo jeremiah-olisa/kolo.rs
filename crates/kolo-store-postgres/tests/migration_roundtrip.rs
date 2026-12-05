@@ -69,6 +69,14 @@ async fn apply(url: &str) {
         .execute(&pool)
         .await
         .expect("0004");
+    sqlx::raw_sql(include_str!("../migrations/0007_account_policies.sql"))
+        .execute(&pool)
+        .await
+        .expect("0007");
+    sqlx::raw_sql(include_str!("../migrations/0008_account_path.sql"))
+        .execute(&pool)
+        .await
+        .expect("0008");
     pool.close().await;
 }
 
@@ -109,6 +117,11 @@ async fn verify(url: &str) {
                 ("ParentAccountId", "uuid", "YES"),
                 ("AllowContraNormalPosting", "bool", "NO"),
                 ("MinimumBalance", "numeric", "YES"),
+                ("MaximumBalance", "numeric", "YES"),
+                ("MinimumTransactionAmount", "numeric", "YES"),
+                ("MaximumTransactionAmount", "numeric", "YES"),
+                ("AllowedPostingSides", "varchar", "NO"),
+                ("Path", "text", "YES"),
             ],
         ),
         (
@@ -261,6 +274,7 @@ async fn verify(url: &str) {
         ("IX_Books_OrganisationId_Code", true),
         ("IX_AccountingPeriods_OrganisationId_Year_Month", true),
         ("IX_BalanceSnapshots_Lookup", false),
+        ("IX_Accounts_Path", false),
     ];
 
     for (index_name, expect_unique) in expected_indexes {

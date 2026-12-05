@@ -47,8 +47,14 @@ gate.
 | G7 | Differential replay 100% row equality | replay run | | [ ] |
 | G8 | RLS / append-only from `psql` | `scripts/gate-rls.sh` | | [ ] |
 | G9 | Performance p95 `record_entry` < 25 ms | `just gate-perf` | | [ ] |
-| G10 | 27/27 operations registered | `GET /health` | | [ ] |
+| G10 | 28/28 operations registered | `GET /health` | | [ ] |
 | G11 | Error catalogue matches code | `docs/ERROR-CATALOGUE.md` review | | [ ] |
+| G12 | C ABI: versioned ABI, no panic across the boundary, header drift clean | `cargo test -p kolo-ffi`; `scripts/check-ffi-header.sh` | | [ ] |
+| G13 | Fuzz: 10k malformed inputs, 0 panics/aborts | `scripts/ffi-fuzz.sh` | | [ ] |
+| G14 | Behavioural parity `P >= 0.90`, every mandatory family 1.00 | `scripts/check-parity.py` | | [ ] |
+| G15 | NuGet package with the native asset; package-only consumer smoke | `kolo.net/tools/pack-nuget.sh`; `Kolo.Rust.Client.PackageSmoke` | | [ ] |
+| G16 | Million-row EXPLAIN: index scans, no seq scan on the large tables | `explain_plans t_exp_001` | | [ ] |
+| G17 | Account policies/paths schema applied and verified | migrations `0007`, `0008` | | [ ] |
 
 ## 3. Operational evidence
 

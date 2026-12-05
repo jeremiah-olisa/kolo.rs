@@ -93,9 +93,6 @@ pub(crate) const RLS_FINANCE_TABLES: [&str; 7] = [
     "BalanceSnapshots",
 ];
 
-/// Journal source that bypasses the accounting-period lock.
-pub(crate) const SOURCE_CLOSING: &str = "closing";
-
 /// Genesis link for the `FinanceAuditEntries` access chain.
 pub(crate) const AUDIT_GENESIS_HASH: &str = "GENESIS";
 

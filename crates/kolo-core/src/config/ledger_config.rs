@@ -27,6 +27,15 @@ pub struct LedgerConfig {
     /// `false`). When off, a reversal that would drive an account negative is
     /// accepted and annotated instead of refused.
     pub reversal_enforces_non_negative_balance: bool,
+    /// Mirrors C# `LedgerOptions.AuditFailureIsFatal` (default `true`). When
+    /// off, a failed audit write is logged and the business operation
+    /// continues; when on it propagates and aborts the operation.
+    pub audit_failure_is_fatal: bool,
+    /// Mirrors C# `LedgerOptions.BookScopedBalanceChecks` (default `true`).
+    /// When on and the entry names a book, the debit-sufficiency guard reads
+    /// the account's balance in that book; when off it reads the account's
+    /// balance across every book (the pre-0.2.1 behaviour).
+    pub book_scoped_balance_checks: bool,
     /// Mirrors C# `LedgerOptions.UseTenantScopedLedger` (default `true`).
     /// Disabling it is the pre-0.2.1 single-tenant host: entries are written to
     /// the legacy null-organisation band and share one global hash chain.
@@ -48,6 +57,8 @@ impl Default for LedgerConfig {
             include_error_details: true,
             require_distinct_approver: false,
             reversal_enforces_non_negative_balance: false,
+            audit_failure_is_fatal: true,
+            book_scoped_balance_checks: true,
             use_tenant_scoped_ledger: true,
             approver_permission: crate::constants::DEFAULT_APPROVER_PERMISSION.to_owned(),
             schema: crate::constants::DEFAULT_SCHEMA.to_owned(),

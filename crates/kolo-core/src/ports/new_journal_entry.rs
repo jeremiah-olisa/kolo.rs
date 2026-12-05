@@ -34,4 +34,14 @@ pub struct NewJournalEntry {
     /// request is a reversal and this is false (the C# default), a projected
     /// negative balance is annotated onto `reversal_reason` instead of refused.
     pub enforce_non_negative_reversal: bool,
+    /// Trusted posting classification set by the handler. Never serialized and
+    /// never hashed; drives the period-lock and new-policy exemptions.
+    pub posting_kind: PostingKind,
+    /// C# `checkBalance`: run the per-debit-account debit-sufficiency guard.
+    /// Default-on for `journal.record_entry`; closing and reversal paths pass
+    /// false because the C# oracle does not run the check there.
+    pub check_balance: bool,
+    /// C# `LedgerOptions.BookScopedBalanceChecks`: when true the sufficiency
+    /// guard funds a debit from the entry's book, otherwise from every book.
+    pub book_scoped_balance_checks: bool,
 }

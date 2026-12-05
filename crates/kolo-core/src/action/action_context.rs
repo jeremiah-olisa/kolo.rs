@@ -109,11 +109,16 @@ impl ActionContext {
 
     /// Single audit gate. A13 requires action code to call this instead of
     /// testing `access_log` directly.
+    ///
+    /// `audit_failure_is_fatal` mirrors C# `LedgerOptions.AuditFailureIsFatal`:
+    /// when on (the default) a failed audit write aborts the operation; when
+    /// off it is logged and the operation continues.
     pub async fn record_audit(&self, operation: &str, outcome: &str) -> Result<(), KoloError> {
         if !self.config.features.access_log {
             return Ok(());
         }
-        self.audit
+        let result = self
+            .audit
             .record(AuditEvent {
                 actor_id: self.principal.actor_id,
                 organisation_id: self.principal.organisation_id,
@@ -121,6 +126,21 @@ impl ActionContext {
                 outcome: outcome.to_owned(),
                 at: self.clock.now(),
             })
-            .await
+            .await;
+        match result {
+            Ok(()) => Ok(()),
+            Err(error) if self.config.audit_failure_is_fatal => Err(error),
+            Err(error) => {
+                log_audit_failure(operation, &error);
+                Ok(())
+            }
+        }
     }
+}
+
+/// Best-effort diagnostic for a swallowed audit failure. `kolo-core` has no
+/// logging dependency, so this writes to stderr; hosts that need structured
+/// logs implement their own `AuditSink`.
+fn log_audit_failure(operation: &str, error: &KoloError) {
+    eprintln!("kolo: audit write failed for '{operation}' (continuing): {error}");
 }

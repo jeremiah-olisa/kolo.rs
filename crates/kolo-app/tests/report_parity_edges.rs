@@ -132,6 +132,9 @@ fn entry_payload(
         "bookId": book,
         "reference": reference,
         "description": format!("Scenario {reference}"),
+        // Reporting-parity fixtures deliberately overdraw accounts to exercise
+        // negative balances; only the debit-sufficiency guard is disabled.
+        "checkBalance": false,
         "lines": json_lines,
     });
     if let Some(dt) = entry_date {

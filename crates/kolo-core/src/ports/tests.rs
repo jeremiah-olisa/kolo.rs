@@ -66,3 +66,42 @@ fn t_s07a_b07_map_hash_key_provider_rejects_unknown_key_id() {
         .expect_err("an unknown id must never fall back to the current key");
     assert!(error.to_string().contains("k9"), "{error}");
 }
+
+struct NoopAuditStore;
+
+#[async_trait::async_trait]
+impl LedgerAuditStore for NoopAuditStore {
+    async fn audit_chain(
+        &self,
+        _organisation_id: Option<crate::LedgerId>,
+    ) -> Result<crate::audit::AuditReport, crate::KoloError> {
+        Ok(crate::audit::AuditReport::default())
+    }
+
+    async fn audit_integrity(
+        &self,
+        _organisation_id: Option<crate::LedgerId>,
+        _keys: &dyn HashKeyProvider,
+    ) -> Result<crate::audit::AuditReport, crate::KoloError> {
+        Ok(crate::audit::AuditReport::default())
+    }
+}
+
+fn block_on<F: std::future::Future>(future: F) -> F::Output {
+    use std::task::{Context, Poll, Waker};
+    let mut context = Context::from_waker(Waker::noop());
+    let mut future = Box::pin(future);
+    loop {
+        match future.as_mut().poll(&mut context) {
+            Poll::Ready(output) => return output,
+            Poll::Pending => std::thread::yield_now(),
+        }
+    }
+}
+
+#[test]
+fn third_party_audit_store_must_opt_in_to_multi_band_loading() {
+    let error = block_on(NoopAuditStore.load_all_bands(0))
+        .expect_err("the default must fail closed, not report an empty ledger");
+    assert_eq!(error.code(), "configuration_invalid");
+}

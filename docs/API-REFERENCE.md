@@ -95,6 +95,41 @@ even though the `verify_` prefix classifies it as a write verb.
 
 Counts: 28 operations — 15 write, 13 read.
 
+## Account operations
+
+`accounts.create_account`, `accounts.update_account`, and
+`accounts.list_accounts` carry the additive account-policy fields documented in
+[`ACCOUNT-POLICIES.md`](ACCOUNT-POLICIES.md). All four are optional; old
+payloads and old clients keep working unchanged.
+
+```json
+{
+  "code": "1000",
+  "name": "Cash",
+  "account_type": "Asset",
+  "currency": "NGN",
+  "maximum_balance": "1000000.00",
+  "minimum_transaction_amount": "1.00",
+  "maximum_transaction_amount": "50000.00",
+  "allowed_posting_sides": "DebitOnly"
+}
+```
+
+`accounts.create_account` returns the stored account with the four new
+properties (`maximum_balance`, `minimum_transaction_amount`,
+`maximum_transaction_amount`, `allowed_posting_sides`) before `created_at`.
+`accounts.update_account` accepts `maximumBalance`,
+`minimumTransactionAmount`, `maximumTransactionAmount`, and
+`allowedPostingSides`, plus `clearMaximumBalance`,
+`clearMinimumTransactionAmount`, and `clearMaximumTransactionAmount`. Money is
+always a decimal string; the enum is a PascalCase string. An unknown enum value
+is a `serialization_error`.
+
+`journal.record_entry` enforces the policies for standard postings; closing
+entries and true reversals are exempt from the new policies, and a forged
+`source: "closing"` does not bypass the period lock. See
+[`ACCOUNT-POLICIES.md`](ACCOUNT-POLICIES.md) for the full semantics.
+
 ## Error envelope
 
 Every failure returns one JSON object:

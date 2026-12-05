@@ -246,10 +246,15 @@ fn t_wire_001_dto_json_fields_are_frozen() {
         currency: "NGN".to_owned(),
         is_system: false,
         parent_account_id: None,
+        path: Some("/1000/".to_owned()),
         metadata_json: None,
         allow_negative_balance: false,
         allow_contra_normal_posting: false,
         minimum_balance: None,
+        maximum_balance: Some(zero_money),
+        minimum_transaction_amount: Some(zero_money),
+        maximum_transaction_amount: Some(zero_money),
+        allowed_posting_sides: kolo_core::records::AccountPostingSides::DebitOnly,
         created_at: ts,
         updated_at: ts,
     };
@@ -259,19 +264,30 @@ fn t_wire_001_dto_json_fields_are_frozen() {
             "account_type",
             "allow_contra_normal_posting",
             "allow_negative_balance",
+            "allowed_posting_sides",
             "code",
             "created_at",
             "currency",
             "id",
             "is_system",
+            "maximum_balance",
+            "maximum_transaction_amount",
             "metadata_json",
             "minimum_balance",
+            "minimum_transaction_amount",
             "name",
             "organisation_id",
             "parent_account_id",
+            "path",
             "updated_at",
         ])
     );
+    // Additive fields keep the existing wire types: money is a decimal string.
+    let account_json = serde_json::to_value(&account_row).expect("serialize account row");
+    assert_eq!(account_json["maximum_balance"], "0.00");
+    assert_eq!(account_json["minimum_transaction_amount"], "0.00");
+    assert_eq!(account_json["maximum_transaction_amount"], "0.00");
+    assert_eq!(account_json["allowed_posting_sides"], "DebitOnly");
 
     let book_row = BookRow {
         id: LedgerId::ZERO,

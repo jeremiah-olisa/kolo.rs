@@ -49,6 +49,10 @@ impl CreateAccountCommand {
             allow_negative_balance: self.allow_negative_balance,
             allow_contra_normal_posting: self.allow_contra_normal_posting,
             minimum_balance: self.minimum_balance,
+            maximum_balance: self.maximum_balance,
+            minimum_transaction_amount: self.minimum_transaction_amount,
+            maximum_transaction_amount: self.maximum_transaction_amount,
+            allowed_posting_sides: self.allowed_posting_sides,
         };
 
         ctx.store.create_account(new).await

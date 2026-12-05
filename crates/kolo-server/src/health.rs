@@ -35,5 +35,6 @@ fn health_policy(config: &LedgerConfig) -> Value {
         "include_error_details": config.include_error_details,
         "require_distinct_approver": config.require_distinct_approver,
         "approver_permission": config.approver_permission,
+        "audit_failure_is_fatal": config.audit_failure_is_fatal,
     })
 }

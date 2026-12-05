@@ -37,6 +37,7 @@ impl LedgerAuditStore for MockAudit {
             entries_checked: 2,
             lines_checked: 0,
             failures: Vec::new(),
+            bands: Vec::new(),
         })
     }
 
@@ -50,6 +51,7 @@ impl LedgerAuditStore for MockAudit {
             entries_checked: 2,
             lines_checked: 4,
             failures: Vec::new(),
+            bands: Vec::new(),
         })
     }
 
@@ -63,6 +65,7 @@ impl LedgerAuditStore for MockAudit {
             entries_checked: 1,
             lines_checked: 0,
             failures: Vec::new(),
+            bands: Vec::new(),
         })
     }
 }

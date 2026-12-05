@@ -202,6 +202,10 @@ async fn t_idem_012_013_duplicate_account_and_book_return_conflict_not_500() {
             allow_negative_balance: false,
             allow_contra_normal_posting: false,
             minimum_balance: None,
+            maximum_balance: None,
+            minimum_transaction_amount: None,
+            maximum_transaction_amount: None,
+            allowed_posting_sides: kolo_core::records::AccountPostingSides::Both,
             created_by_user_id: Some("tester".to_owned()),
         })
         .await

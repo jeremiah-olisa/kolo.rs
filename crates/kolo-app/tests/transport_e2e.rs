@@ -68,6 +68,10 @@ async fn post_builder_to_record_entry_to_balance_over_http() {
         .debit(&cash, "10.00")
         .credit(&payable, "10.00");
     let request = builder.commit().expect("builder commit");
+    let mut request = request;
+    // The fixture's cash account has no opening balance; this end-to-end test
+    // exercises the transport and money rendering, not the funding rule.
+    request["checkBalance"] = json!(false);
 
     let response = app
         .clone()

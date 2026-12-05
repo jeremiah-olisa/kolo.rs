@@ -48,6 +48,7 @@ impl LedgerV2 {
             operations,
             missing_operations,
             warnings,
+            audit_failure_is_fatal: config.audit_failure_is_fatal,
         })
     }
 

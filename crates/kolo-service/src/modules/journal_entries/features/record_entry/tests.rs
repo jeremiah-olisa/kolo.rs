@@ -157,6 +157,7 @@ fn command() -> RecordEntryCommand {
         approved_by_user_id: None,
         approved_at: None,
         key_id: None,
+        check_balance: None,
     }
 }
 

@@ -2,7 +2,7 @@
 
 ## Proven today
 
-- 27/27 ledger operations implemented in Rust.
+- 28/28 ledger operations implemented in Rust.
 - 160 Rust tests, 10,240/10,240 hash corpus, 200/200 C# golden fixture.
 - Scale-8 money, banker's arithmetic, rusty-money cross-check.
 - Mandatory `BalanceBefore`/`BalanceAfter`, drift audit, snapshot+delta reads.

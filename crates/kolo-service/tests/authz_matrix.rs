@@ -92,6 +92,7 @@ impl KoloStore for TrackingPorts {
     async fn create_account(&self, new: NewAccount) -> Result<Account, KoloError> {
         self.hit();
         let org_id = new.organisation_id;
+        let new_code = new.code.clone();
         self.recorded_accounts
             .lock()
             .expect("mutex")
@@ -104,10 +105,15 @@ impl KoloStore for TrackingPorts {
             currency: new.currency,
             organisation_id: org_id,
             parent_account_id: new.parent_account_id,
+            path: Some(format!("/{}/", new_code)),
             is_system: false,
             allow_negative_balance: new.allow_negative_balance,
             allow_contra_normal_posting: new.allow_contra_normal_posting,
             minimum_balance: new.minimum_balance,
+            maximum_balance: new.maximum_balance,
+            minimum_transaction_amount: new.minimum_transaction_amount,
+            maximum_transaction_amount: new.maximum_transaction_amount,
+            allowed_posting_sides: new.allowed_posting_sides,
             metadata_json: new.metadata_json,
             created_at: Timestamp::UNIX_EPOCH,
         })
@@ -117,12 +123,7 @@ impl KoloStore for TrackingPorts {
         &self,
         _account_id: LedgerId,
         _organisation_id: Option<LedgerId>,
-        _name: Option<String>,
-        _metadata_json: Option<String>,
-        _allow_negative_balance: Option<bool>,
-        _allow_contra_normal_posting: Option<bool>,
-        _minimum_balance: Option<Money>,
-        _clear_minimum_balance: bool,
+        _update: kolo_core::ports::AccountPolicyUpdate,
         _updated_by_user_id: Option<String>,
     ) -> Result<(), KoloError> {
         self.hit();
