@@ -350,6 +350,7 @@ Only `KOLO_DATABASE_URL` is required.
 | `KOLO_REQUIRE_DISTINCT_APPROVER` | `false` | require a different user to approve |
 | `KOLO_APPROVER_PERMISSION` | `finance.journal.post` | permission required to approve |
 | `KOLO_JOBS_ENABLED` | `true` | start the outbox worker |
+| `KOLO_ACCESS_LOG` | `true` | write access-audit rows; `false` selects `NoopAuditSink` (parity/testing profile; invariants unaffected) |
 
 Runtime feature flags (`LedgerFeatures`) are a different layer from Cargo
 features. They default on and only cover non-invariants:
