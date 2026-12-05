@@ -1,0 +1,684 @@
+{
+  "acceptance": "ACW3.6",
+  "analyze_duration_ms": 20304,
+  "build_sha": "ef0a29a68672f1473e93a03a4499a1d62b922f96",
+  "database": {
+    "enable_seqscan": "on",
+    "random_page_cost": "1.1",
+    "server_version": "16.15"
+  },
+  "findings": [],
+  "generated_at_utc": "20261205T110734Z",
+  "lines_seeded": 2000000,
+  "passed": true,
+  "post_seed_maintenance": "VACUUM (ANALYZE)",
+  "predicates": [
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-001",
+      "index_names": [
+        "IX_JournalEntries_OrganisationId_SequenceNumber"
+      ],
+      "name": "list_journal_entries_book_ids",
+      "pass": true,
+      "plan": {
+        "actual_rows": 51,
+        "actual_total_time_ms": 0.53,
+        "execution_time_ms": 0.628,
+        "index_names": [
+          "IX_JournalEntries_OrganisationId_SequenceNumber"
+        ],
+        "node_details": [
+          {
+            "index": null,
+            "node": "Limit",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalEntries_OrganisationId_SequenceNumber",
+            "node": "Index Scan",
+            "relation": "JournalEntries"
+          }
+        ],
+        "nodes": [
+          "Limit",
+          "Index Scan"
+        ],
+        "planning_time_ms": 4.961,
+        "root_node": "Limit",
+        "total_cost": 9.18
+      }
+    },
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-002",
+      "index_names": [
+        "IX_JournalEntries_OrganisationId_SequenceNumber",
+        "IX_JournalLines_JournalEntryId_AccountId",
+        "PK_Accounts"
+      ],
+      "name": "list_journal_entries_account_codes",
+      "pass": true,
+      "plan": {
+        "actual_rows": 51,
+        "actual_total_time_ms": 0.653,
+        "execution_time_ms": 0.785,
+        "index_names": [
+          "IX_JournalEntries_OrganisationId_SequenceNumber",
+          "IX_JournalLines_JournalEntryId_AccountId",
+          "PK_Accounts"
+        ],
+        "node_details": [
+          {
+            "index": null,
+            "node": "Limit",
+            "relation": null
+          },
+          {
+            "index": null,
+            "node": "Nested Loop",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalEntries_OrganisationId_SequenceNumber",
+            "node": "Index Scan",
+            "relation": "JournalEntries"
+          },
+          {
+            "index": null,
+            "node": "Nested Loop",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalLines_JournalEntryId_AccountId",
+            "node": "Index Only Scan",
+            "relation": "JournalLines"
+          },
+          {
+            "index": "PK_Accounts",
+            "node": "Index Scan",
+            "relation": "Accounts"
+          }
+        ],
+        "nodes": [
+          "Limit",
+          "Nested Loop",
+          "Index Scan",
+          "Nested Loop",
+          "Index Only Scan",
+          "Index Scan"
+        ],
+        "planning_time_ms": 3.829,
+        "root_node": "Limit",
+        "total_cost": 112.35
+      }
+    },
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-003",
+      "index_names": [
+        "IX_JournalEntries_OrganisationId_SequenceNumber"
+      ],
+      "name": "list_journal_entries_date_range",
+      "pass": true,
+      "plan": {
+        "actual_rows": 51,
+        "actual_total_time_ms": 1.166,
+        "execution_time_ms": 2.355,
+        "index_names": [
+          "IX_JournalEntries_OrganisationId_SequenceNumber"
+        ],
+        "node_details": [
+          {
+            "index": null,
+            "node": "Limit",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalEntries_OrganisationId_SequenceNumber",
+            "node": "Index Scan",
+            "relation": "JournalEntries"
+          }
+        ],
+        "nodes": [
+          "Limit",
+          "Index Scan"
+        ],
+        "planning_time_ms": 0.372,
+        "root_node": "Limit",
+        "total_cost": 39.82
+      }
+    },
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-004",
+      "index_names": [
+        "IX_JournalEntries_OrganisationId_SequenceNumber"
+      ],
+      "name": "list_journal_entries_sequence_range",
+      "pass": true,
+      "plan": {
+        "actual_rows": 51,
+        "actual_total_time_ms": 0.355,
+        "execution_time_ms": 0.408,
+        "index_names": [
+          "IX_JournalEntries_OrganisationId_SequenceNumber"
+        ],
+        "node_details": [
+          {
+            "index": null,
+            "node": "Limit",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalEntries_OrganisationId_SequenceNumber",
+            "node": "Index Scan",
+            "relation": "JournalEntries"
+          }
+        ],
+        "nodes": [
+          "Limit",
+          "Index Scan"
+        ],
+        "planning_time_ms": 0.436,
+        "root_node": "Limit",
+        "total_cost": 25.81
+      }
+    },
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-005",
+      "index_names": [
+        "IX_JournalEntries_OrganisationId_SequenceNumber"
+      ],
+      "name": "list_journal_entries_reversal",
+      "pass": true,
+      "plan": {
+        "actual_rows": 51,
+        "actual_total_time_ms": 2.156,
+        "execution_time_ms": 2.222,
+        "index_names": [
+          "IX_JournalEntries_OrganisationId_SequenceNumber"
+        ],
+        "node_details": [
+          {
+            "index": null,
+            "node": "Limit",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalEntries_OrganisationId_SequenceNumber",
+            "node": "Index Scan",
+            "relation": "JournalEntries"
+          }
+        ],
+        "nodes": [
+          "Limit",
+          "Index Scan"
+        ],
+        "planning_time_ms": 0.165,
+        "root_node": "Limit",
+        "total_cost": 313.98
+      }
+    },
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-006",
+      "index_names": [
+        "IX_JournalEntries_OrganisationId_SequenceNumber"
+      ],
+      "name": "list_journal_entries_metadata",
+      "pass": true,
+      "plan": {
+        "actual_rows": 51,
+        "actual_total_time_ms": 0.318,
+        "execution_time_ms": 0.369,
+        "index_names": [
+          "IX_JournalEntries_OrganisationId_SequenceNumber"
+        ],
+        "node_details": [
+          {
+            "index": null,
+            "node": "Limit",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalEntries_OrganisationId_SequenceNumber",
+            "node": "Index Scan",
+            "relation": "JournalEntries"
+          }
+        ],
+        "nodes": [
+          "Limit",
+          "Index Scan"
+        ],
+        "planning_time_ms": 0.209,
+        "root_node": "Limit",
+        "total_cost": 1216.42
+      }
+    },
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-007",
+      "index_names": [
+        "IX_JournalEntries_OrganisationId_SequenceNumber",
+        "IX_JournalLines_JournalEntryId_AccountId"
+      ],
+      "name": "general_ledger",
+      "pass": true,
+      "plan": {
+        "actual_rows": 300,
+        "actual_total_time_ms": 1403.676,
+        "execution_time_ms": 1540.727,
+        "index_names": [
+          "IX_JournalEntries_OrganisationId_SequenceNumber",
+          "IX_JournalLines_JournalEntryId_AccountId"
+        ],
+        "node_details": [
+          {
+            "index": null,
+            "node": "Gather Merge",
+            "relation": null
+          },
+          {
+            "index": null,
+            "node": "Sort",
+            "relation": null
+          },
+          {
+            "index": null,
+            "node": "Nested Loop",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalEntries_OrganisationId_SequenceNumber",
+            "node": "Index Scan",
+            "relation": "JournalEntries"
+          },
+          {
+            "index": "IX_JournalLines_JournalEntryId_AccountId",
+            "node": "Index Scan",
+            "relation": "JournalLines"
+          }
+        ],
+        "nodes": [
+          "Gather Merge",
+          "Sort",
+          "Nested Loop",
+          "Index Scan",
+          "Index Scan"
+        ],
+        "planning_time_ms": 1.946,
+        "root_node": "Gather Merge",
+        "total_cost": 121731.64
+      }
+    },
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-008",
+      "index_names": [
+        "IX_JournalLines_AccountId_Covering",
+        "PK_JournalEntries"
+      ],
+      "name": "trial_balance",
+      "pass": true,
+      "plan": {
+        "actual_rows": 288,
+        "actual_total_time_ms": 14062.741,
+        "execution_time_ms": 14070.134,
+        "index_names": [
+          "IX_JournalLines_AccountId_Covering",
+          "PK_JournalEntries",
+          "IX_JournalLines_AccountId_Covering",
+          "PK_JournalEntries"
+        ],
+        "node_details": [
+          {
+            "index": null,
+            "node": "Sort",
+            "relation": null
+          },
+          {
+            "index": null,
+            "node": "Seq Scan",
+            "relation": "Accounts"
+          },
+          {
+            "index": null,
+            "node": "Aggregate",
+            "relation": null
+          },
+          {
+            "index": null,
+            "node": "Nested Loop",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalLines_AccountId_Covering",
+            "node": "Index Only Scan",
+            "relation": "JournalLines"
+          },
+          {
+            "index": "PK_JournalEntries",
+            "node": "Index Scan",
+            "relation": "JournalEntries"
+          },
+          {
+            "index": null,
+            "node": "Aggregate",
+            "relation": null
+          },
+          {
+            "index": null,
+            "node": "Nested Loop",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalLines_AccountId_Covering",
+            "node": "Index Only Scan",
+            "relation": "JournalLines"
+          },
+          {
+            "index": "PK_JournalEntries",
+            "node": "Index Scan",
+            "relation": "JournalEntries"
+          }
+        ],
+        "nodes": [
+          "Sort",
+          "Seq Scan",
+          "Aggregate",
+          "Nested Loop",
+          "Index Only Scan",
+          "Index Scan",
+          "Aggregate",
+          "Nested Loop",
+          "Index Only Scan",
+          "Index Scan"
+        ],
+        "planning_time_ms": 1.203,
+        "root_node": "Sort",
+        "total_cost": 1157706.72
+      }
+    },
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-009",
+      "index_names": [
+        "IX_JournalEntries_OrganisationId_SequenceNumber",
+        "IX_JournalLines_JournalEntryId_AccountId"
+      ],
+      "name": "accounts_get_balance",
+      "pass": true,
+      "plan": {
+        "actual_rows": 300,
+        "actual_total_time_ms": 64.21,
+        "execution_time_ms": 64.341,
+        "index_names": [
+          "IX_JournalEntries_OrganisationId_SequenceNumber",
+          "IX_JournalLines_JournalEntryId_AccountId"
+        ],
+        "node_details": [
+          {
+            "index": null,
+            "node": "Gather Merge",
+            "relation": null
+          },
+          {
+            "index": null,
+            "node": "Incremental Sort",
+            "relation": null
+          },
+          {
+            "index": null,
+            "node": "Nested Loop",
+            "relation": null
+          },
+          {
+            "index": "IX_JournalEntries_OrganisationId_SequenceNumber",
+            "node": "Index Scan",
+            "relation": "JournalEntries"
+          },
+          {
+            "index": "IX_JournalLines_JournalEntryId_AccountId",
+            "node": "Index Scan",
+            "relation": "JournalLines"
+          }
+        ],
+        "nodes": [
+          "Gather Merge",
+          "Incremental Sort",
+          "Nested Loop",
+          "Index Scan",
+          "Index Scan"
+        ],
+        "planning_time_ms": 0.535,
+        "root_node": "Gather Merge",
+        "total_cost": 88272.89
+      }
+    },
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-010",
+      "index_names": [
+        "IX_BalanceSnapshots_Lookup"
+      ],
+      "name": "accounts_get_balance_snapshot",
+      "pass": true,
+      "plan": {
+        "actual_rows": 1,
+        "actual_total_time_ms": 39.941,
+        "execution_time_ms": 39.983,
+        "index_names": [
+          "IX_BalanceSnapshots_Lookup"
+        ],
+        "node_details": [
+          {
+            "index": null,
+            "node": "Limit",
+            "relation": null
+          },
+          {
+            "index": "IX_BalanceSnapshots_Lookup",
+            "node": "Index Scan",
+            "relation": "BalanceSnapshots"
+          }
+        ],
+        "nodes": [
+          "Limit",
+          "Index Scan"
+        ],
+        "planning_time_ms": 12.377,
+        "root_node": "Limit",
+        "total_cost": 2.64
+      }
+    },
+    {
+      "cross_tenant_rows": 0,
+      "failure": null,
+      "id": "T-EXPLAIN-011",
+      "index_names": [
+        "IX_JournalEntries_BookId",
+        "IX_JournalLines_AccountId_Covering",
+        "PK_JournalEntries"
+      ],
+      "name": "books_reconcile",
+      "pass": true,
+      "plan": {
+        "source": {
+          "actual_rows": 291,
+          "actual_total_time_ms": 15556.358,
+          "execution_time_ms": 15559.142,
+          "index_names": [
+            "IX_JournalLines_AccountId_Covering",
+            "PK_JournalEntries",
+            "IX_JournalLines_AccountId_Covering",
+            "PK_JournalEntries"
+          ],
+          "node_details": [
+            {
+              "index": null,
+              "node": "Sort",
+              "relation": null
+            },
+            {
+              "index": null,
+              "node": "Seq Scan",
+              "relation": "Accounts"
+            },
+            {
+              "index": null,
+              "node": "Aggregate",
+              "relation": null
+            },
+            {
+              "index": null,
+              "node": "Nested Loop",
+              "relation": null
+            },
+            {
+              "index": "IX_JournalLines_AccountId_Covering",
+              "node": "Index Only Scan",
+              "relation": "JournalLines"
+            },
+            {
+              "index": "PK_JournalEntries",
+              "node": "Index Scan",
+              "relation": "JournalEntries"
+            },
+            {
+              "index": null,
+              "node": "Aggregate",
+              "relation": null
+            },
+            {
+              "index": null,
+              "node": "Nested Loop",
+              "relation": null
+            },
+            {
+              "index": "IX_JournalLines_AccountId_Covering",
+              "node": "Index Only Scan",
+              "relation": "JournalLines"
+            },
+            {
+              "index": "PK_JournalEntries",
+              "node": "Index Scan",
+              "relation": "JournalEntries"
+            }
+          ],
+          "nodes": [
+            "Sort",
+            "Seq Scan",
+            "Aggregate",
+            "Nested Loop",
+            "Index Only Scan",
+            "Index Scan",
+            "Aggregate",
+            "Nested Loop",
+            "Index Only Scan",
+            "Index Scan"
+          ],
+          "planning_time_ms": 0.988,
+          "root_node": "Sort",
+          "total_cost": 1156322.15
+        },
+        "target": {
+          "actual_rows": 291,
+          "actual_total_time_ms": 21.618,
+          "execution_time_ms": 21.798,
+          "index_names": [
+            "IX_JournalEntries_BookId",
+            "IX_JournalLines_AccountId_Covering",
+            "IX_JournalEntries_BookId",
+            "IX_JournalLines_AccountId_Covering"
+          ],
+          "node_details": [
+            {
+              "index": null,
+              "node": "Sort",
+              "relation": null
+            },
+            {
+              "index": null,
+              "node": "Seq Scan",
+              "relation": "Accounts"
+            },
+            {
+              "index": null,
+              "node": "Aggregate",
+              "relation": null
+            },
+            {
+              "index": null,
+              "node": "Nested Loop",
+              "relation": null
+            },
+            {
+              "index": "IX_JournalEntries_BookId",
+              "node": "Index Scan",
+              "relation": "JournalEntries"
+            },
+            {
+              "index": "IX_JournalLines_AccountId_Covering",
+              "node": "Index Only Scan",
+              "relation": "JournalLines"
+            },
+            {
+              "index": null,
+              "node": "Aggregate",
+              "relation": null
+            },
+            {
+              "index": null,
+              "node": "Nested Loop",
+              "relation": null
+            },
+            {
+              "index": "IX_JournalEntries_BookId",
+              "node": "Index Scan",
+              "relation": "JournalEntries"
+            },
+            {
+              "index": "IX_JournalLines_AccountId_Covering",
+              "node": "Index Only Scan",
+              "relation": "JournalLines"
+            }
+          ],
+          "nodes": [
+            "Sort",
+            "Seq Scan",
+            "Aggregate",
+            "Nested Loop",
+            "Index Scan",
+            "Index Only Scan",
+            "Aggregate",
+            "Nested Loop",
+            "Index Scan",
+            "Index Only Scan"
+          ],
+          "planning_time_ms": 7.499,
+          "root_node": "Sort",
+          "total_cost": 55171.48
+        }
+      }
+    }
+  ],
+  "requirement": "FR-W3-06",
+  "rows_expected": 1000000,
+  "rows_seeded": 1000000,
+  "seed_duration_ms": 428727,
+  "seed_reused": false,
+  "tenant_id": "11111111-1111-7111-8111-111111111111",
+  "test": "T-EXP-001"
+}
