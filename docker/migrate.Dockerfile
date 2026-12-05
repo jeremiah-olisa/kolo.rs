@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 #
 # One-shot migration image. The official Postgres image already ships the
 # matching `psql` client; the SQL files are applied with `psql -f` because they
