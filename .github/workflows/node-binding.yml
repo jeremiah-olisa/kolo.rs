@@ -80,7 +80,9 @@ jobs:
             echo "napi build produced no kolo-node.*.node file" >&2
             exit 1
           fi
-          mv "${file}" "${{ matrix.artifact }}"
+          if [ "$(basename "${file}")" != "${{ matrix.artifact }}" ]; then
+            mv "${file}" "${{ matrix.artifact }}"
+          fi
 
       - name: Load smoke test
         working-directory: clients/node
