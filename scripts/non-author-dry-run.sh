@@ -119,9 +119,16 @@ validate_identity() {
   [ -d "$EVIDENCE_DIR" ] || mkdir -p "$EVIDENCE_DIR"
 }
 
+# `local+tag@domain` is the same mailbox as `local@domain`; an alias must not
+# let an author past the non-author guard.
+normalise_email() {
+  printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' \
+    | sed -E 's/^([^+@]+)\+[^@]*@/\1@/'
+}
+
 author_emails() {
   git -C "$ROOT_DIR" log --format='%ae' -- "${AUTHOR_PATHS[@]}" 2>/dev/null \
-    | tr '[:upper:]' '[:lower:]' | sort -u
+    | while IFS= read -r email; do normalise_email "$email"; done | sort -u
 }
 
 # The executor must not be anyone whose commits touch the runbook, the
@@ -129,7 +136,7 @@ author_emails() {
 # and bare addresses alike.
 enforce_non_author() {
   local email_lc authors
-  email_lc="$(printf '%s' "$EXECUTOR_EMAIL" | tr '[:upper:]' '[:lower:]')"
+  email_lc="$(normalise_email "$EXECUTOR_EMAIL")"
   authors="$(author_emails)"
   if printf '%s\n' "$authors" | grep -Fqx "$email_lc"; then
     die "refusing: $EXECUTOR_EMAIL authored part of the runbook package; AC5.6 needs a non-author"
