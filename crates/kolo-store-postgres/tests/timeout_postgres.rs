@@ -345,40 +345,25 @@ async fn t_tmo_007_pool_exhaustion_queues_times_out_and_does_not_leak() {
     };
     let store = support::connect_with_timeout(&url, cfg).await;
 
-    // Deterministic pool exhaustion: two holders take both connections and
-    // keep them until the four waiters have timed out. A time-based hold can
-    // let a late-scheduled waiter acquire a released connection, so the hold
-    // is released by a barrier, never by a sleep.
-    let held = std::sync::Arc::new(tokio::sync::Barrier::new(3));
-    let release = std::sync::Arc::new(tokio::sync::Barrier::new(3));
-
-    let mut holders = Vec::new();
+    // Deterministic pool exhaustion: the test task itself holds both
+    // connections. The pool is lazy, so a cold-connect attempt can exceed the
+    // 200 ms request-path timeout; retry that leg only. No cross-task barrier:
+    // a failed holder cannot strand the test.
+    let mut held = Vec::new();
     for _ in 0..2 {
-        let store = store.clone();
-        let held = held.clone();
-        let release = release.clone();
-        holders.push(tokio::spawn(async move {
-            // The pool is lazy and the request-path timeout is 200 ms, so the
-            // first acquire can exceed it while the connection is opened. The
-            // holder retries until it has a connection; only the waiters are
-            // supposed to observe the timeout.
-            let conn = tokio::time::timeout(Duration::from_secs(10), async {
-                loop {
-                    match store.pool().acquire().await {
-                        Ok(conn) => break conn,
-                        Err(sqlx::Error::PoolTimedOut) => continue,
-                        Err(error) => panic!("holder acquire failed: {error}"),
-                    }
+        let conn = tokio::time::timeout(Duration::from_secs(60), async {
+            loop {
+                match store.pool().acquire().await {
+                    Ok(conn) => break conn,
+                    Err(sqlx::Error::PoolTimedOut) => continue,
+                    Err(error) => panic!("holding acquire failed: {error}"),
                 }
-            })
-            .await
-            .expect("a holder must acquire a connection within 10s");
-            held.wait().await;
-            release.wait().await;
-            drop(conn);
-        }));
+            }
+        })
+        .await
+        .expect("the test must acquire both pool connections");
+        held.push(conn);
     }
-    held.wait().await;
 
     let mut waiters = Vec::new();
     for _ in 0..4 {
@@ -393,10 +378,7 @@ async fn t_tmo_007_pool_exhaustion_queues_times_out_and_does_not_leak() {
         );
     }
 
-    release.wait().await;
-    for holder in holders {
-        holder.await.expect("holder joins");
-    }
+    drop(held);
 
     // Verify no connection was leaked: a normal write succeeds immediately.
     let entry = store
