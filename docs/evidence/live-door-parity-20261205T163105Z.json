@@ -1,0 +1,420 @@
+{
+  "status": "PASS",
+  "verification": "AC9.6 / T-DOOR-001 live axum-vs-C-ABI parity",
+  "timestamp_utc": "20261205T163105Z",
+  "build": {
+    "kolo_rs_sha": "9bdba6c012ee",
+    "kolo_rs_access_log_commit": "9fa1b55",
+    "kolo_net_sha": "4b4648920e6c",
+    "server": {
+      "path": "kolo.rs/target/debug/kolo-server",
+      "profile": "debug",
+      "sha256": "128ce27493a2310d88ca9a9475d6d9906997a07eb8b8788a211d481ecafee9b7",
+      "bytes": 31644184
+    },
+    "ffi": {
+      "path": "kolo.rs/target/release/libkolo_ffi.dylib",
+      "profile": "release",
+      "sha256": "f0b56d834f5707aa93931904bd106f9d8d0cd2039b387810c56b06f85b8d17b4",
+      "bytes": 6891920
+    },
+    "postgres": "16.15"
+  },
+  "server": {
+    "base_url": "http://127.0.0.1:8099",
+    "database": "kolo_door_parity",
+    "schema": "finance",
+    "jobs_enabled": false,
+    "access_log": false,
+    "multi_tenant": false,
+    "auth": "HS256 bearer; claims sub, org, permissions, exp",
+    "organisation_id": "3e304ae2-789c-472d-82fa-59f6b0ca90e5",
+    "migrations": [
+      "0001_init",
+      "0002_append_only_truncate_guards",
+      "0003_balance_snapshots",
+      "0004_read_indexes",
+      "0006_snapshot_row_hash",
+      "0007_account_policies",
+      "0008_account_path"
+    ]
+  },
+  "seeded": {
+    "book_id": "01a2470a-68fb-70ad-a29b-790e3bf2f3f9",
+    "book2_id": "01a2470a-6924-7000-a150-290d5123e0ff",
+    "account_id": "6c271f84-a1bd-0c16-0000-000000000001",
+    "account2_id": "6c271f84-a1bd-0c16-0000-000000000002",
+    "entry_id": "01a2470a-6967-721a-aa92-cb2e8fd08a2f",
+    "reference": "PARITY-SEED-20261205172954",
+    "entry_hash": "ff811e64e9f4f7b613a90437854eac3443a3f6f5f5025fbe3e39259bfdb7d350",
+    "sequence_number": 1,
+    "period_year": 2026,
+    "period_month": 12,
+    "periods_ensured": 13,
+    "seeded_via": "axum HTTP door with the bearer token"
+  },
+  "environment_profile": {
+    "KOLO_ACCESS_LOG": "false",
+    "KOLO_JOBS_ENABLED": "false",
+    "KOLO_SCHEMA": "finance",
+    "note": "Both doors use a no-op audit sink: the axum composition root injects NoopAuditSink and sets LedgerFeatures.access_log=false; the C ABI already injects NoopAuditSink."
+  },
+  "door_parity": {
+    "command": "bash tools/door-parity/run.sh",
+    "status": "pass",
+    "operations": 40,
+    "matches": 40,
+    "divergences": 0,
+    "first_divergence": null,
+    "build_sha": "4b4648920e6c",
+    "timestamp_utc": "2026-12-05T16:30:03.7054860Z",
+    "duration_seconds": 2.73,
+    "artifact": "kolo.net/artifacts/door-parity-4b4648920e6c-20261205T163003Z.json",
+    "comparisons": [
+      {
+        "index": 0,
+        "operation": "accounts.list_accounts",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 1,
+        "operation": "accounts.list_accounts",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 2,
+        "operation": "accounts.get_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 3,
+        "operation": "accounts.get_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 4,
+        "operation": "accounts.get_account_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 5,
+        "operation": "accounts.get_account_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 6,
+        "operation": "accounts.get_book_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 7,
+        "operation": "accounts.get_book_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 8,
+        "operation": "accounts.get_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 9,
+        "operation": "reporting.trial_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 10,
+        "operation": "reporting.trial_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 11,
+        "operation": "reporting.trial_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 12,
+        "operation": "reporting.general_ledger",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 13,
+        "operation": "reporting.general_ledger",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 14,
+        "operation": "reporting.general_ledger",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 15,
+        "operation": "reporting.list_journal_entries",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 16,
+        "operation": "reporting.list_journal_entries",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 17,
+        "operation": "reporting.list_journal_entries",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 18,
+        "operation": "reporting.list_journal_entries",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 19,
+        "operation": "reporting.journal_entry_detail",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 20,
+        "operation": "journal.entry_reference",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 21,
+        "operation": "journal.next_sequence_number",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 22,
+        "operation": "journal.validate_entry",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 23,
+        "operation": "periods.is_locked",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 24,
+        "operation": "books.list",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 25,
+        "operation": "books.reconcile",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 26,
+        "operation": "audit.verify_integrity",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 27,
+        "operation": "audit.verify_chain",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 28,
+        "operation": "reporting.export_csv",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 29,
+        "operation": "reporting.export_csv",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 30,
+        "operation": "accounts.get_balance",
+        "verdict": "match",
+        "detail": "error_code=not_found",
+        "axum_status": 404,
+        "abi_status": 404
+      },
+      {
+        "index": 31,
+        "operation": "reporting.journal_entry_detail",
+        "verdict": "match",
+        "detail": "error_code=not_found",
+        "axum_status": 404,
+        "abi_status": 404
+      },
+      {
+        "index": 32,
+        "operation": "journal.entry_reference",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 33,
+        "operation": "accounts.get_book_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 34,
+        "operation": "reporting.general_ledger",
+        "verdict": "match",
+        "detail": "error_code=not_found",
+        "axum_status": 404,
+        "abi_status": 404
+      },
+      {
+        "index": 35,
+        "operation": "journal.validate_entry",
+        "verdict": "match",
+        "detail": "error_code=validation_failed",
+        "axum_status": 400,
+        "abi_status": 400
+      },
+      {
+        "index": 36,
+        "operation": "reporting.trial_balance",
+        "verdict": "match",
+        "detail": "error_code=validation_failed",
+        "axum_status": 400,
+        "abi_status": 400
+      },
+      {
+        "index": 37,
+        "operation": "accounts.get_balance",
+        "verdict": "match",
+        "detail": "error_code=validation_failed",
+        "axum_status": 400,
+        "abi_status": 400
+      },
+      {
+        "index": 38,
+        "operation": "parity.unknown_operation",
+        "verdict": "match",
+        "detail": "error_code=not_found",
+        "axum_status": 404,
+        "abi_status": 404
+      },
+      {
+        "index": 39,
+        "operation": "journal.record_entry",
+        "verdict": "match",
+        "detail": "error_code=serialization_error",
+        "axum_status": 400,
+        "abi_status": 400
+      }
+    ],
+    "audit_verify_chain_comparison": {
+      "index": 27,
+      "operation": "audit.verify_chain",
+      "verdict": "match",
+      "detail": null,
+      "axum_status": 200,
+      "abi_status": 200
+    },
+    "audit_entries_in_database": 0,
+    "audit_entries_note": "finance.FinanceAuditEntries is empty after the seed, the 40-operation parity script and the smoke runs, proving both doors used the no-op audit sink."
+  },
+  "health": {
+    "status": "degraded",
+    "disabled": [
+      "access_log"
+    ],
+    "operations": 28,
+    "note": "Expected in the parity profile: access_log is intentionally off. It does not affect operation results."
+  },
+  "historical_context": {
+    "prior_failed_run": "docs/evidence/live-door-parity-20261205T162245Z.json",
+    "prior_divergence": "audit.verify_chain reported 34 entries on axum and 35 on the C ABI because the production axum door appended its own access-log row before the ABI read.",
+    "fix": "KOLO_ACCESS_LOG=false now makes the server inject NoopAuditSink and set LedgerFeatures.access_log=false, matching the C ABI."
+  },
+  "conclusion": "40/40 operations matched byte-for-byte. audit.verify_chain matched (no 34 vs 35). The parity profile uses the same no-op audit sink on both doors."
+}

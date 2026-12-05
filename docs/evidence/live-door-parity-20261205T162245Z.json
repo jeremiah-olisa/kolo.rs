@@ -1,0 +1,1115 @@
+{
+  "status": "FAIL",
+  "verification": "AC9.6 / T-DOOR-001 live axum-vs-C-ABI parity",
+  "timestamp_utc": "20261205T162245Z",
+  "build": {
+    "kolo_rs_sha": "a6fb4efccf0f",
+    "kolo_net_sha": "58f1d9f88905",
+    "server": {
+      "path": "kolo.rs/target/debug/kolo-server",
+      "profile": "debug",
+      "sha256": "0ccd38bbc65aefd15b7601bf56347780a5cc8d98217a3e1bf386d6f26548c3fd",
+      "bytes": 31642920
+    },
+    "ffi": {
+      "path": "kolo.rs/target/release/libkolo_ffi.dylib",
+      "profile": "release",
+      "sha256": "f0b56d834f5707aa93931904bd106f9d8d0cd2039b387810c56b06f85b8d17b4",
+      "bytes": 6891920
+    },
+    "postgres": "16.15"
+  },
+  "server": {
+    "base_url": "http://127.0.0.1:8099",
+    "database": "kolo_door_parity",
+    "schema": "finance",
+    "jobs_enabled": false,
+    "multi_tenant": false,
+    "auth": "HS256 bearer; claims sub, org, permissions, exp",
+    "organisation_id": "88669518-1e2a-4dac-80d9-7384d047058d",
+    "migrations": [
+      "0001_init",
+      "0002_append_only_truncate_guards",
+      "0003_balance_snapshots",
+      "0004_read_indexes",
+      "0006_snapshot_row_hash",
+      "0007_account_policies",
+      "0008_account_path"
+    ]
+  },
+  "seeded": {
+    "book_id": "01a246fa-47c2-7146-97ca-21640234cb8f",
+    "book2_id": "01a246fa-4829-74b8-a04b-eb90ff40a4b6",
+    "account_id": "54c75b30-3886-4202-0000-000000000001",
+    "account2_id": "54c75b30-3886-4202-0000-000000000002",
+    "entry_id": "01a246fa-485d-7007-932c-c86bcfb617f3",
+    "reference": "PARITY-SEED-20261205171217",
+    "entry_hash": "77fa0a0bbf6a13aa81bb2208f3bc315ce219f0d7cee6eeb69c6aff3691ded77a",
+    "sequence_number": 1,
+    "period_year": 2026,
+    "period_month": 12,
+    "periods_ensured": 13,
+    "seeded_via": "axum HTTP door with the bearer token"
+  },
+  "door_parity": {
+    "command": "bash tools/door-parity/run.sh",
+    "required_environment_present": [
+      "KOLO_RUST_HTTP_BASE_URL",
+      "KOLO_RUST_AUTH_TOKEN",
+      "KOLO_FFI_DATABASE_URL",
+      "KOLO_FFI_ORGANISATION_ID",
+      "KOLO_FFI_HMAC_KEY",
+      "KOLO_FFI_LIBRARY",
+      "KOLO_DOOR_BOOK_ID",
+      "KOLO_DOOR_BOOK2_ID",
+      "KOLO_DOOR_ACCOUNT_ID",
+      "KOLO_DOOR_ACCOUNT2_ID",
+      "KOLO_DOOR_ENTRY_ID",
+      "KOLO_DOOR_REFERENCE",
+      "KOLO_DOOR_PERIOD_YEAR",
+      "KOLO_DOOR_PERIOD_MONTH"
+    ],
+    "step_5_run_before_smoke": {
+      "result": {
+        "status": "fail",
+        "operations": 40,
+        "matches": 39,
+        "divergences": 1,
+        "first_divergence": {
+          "index": 27,
+          "operation": "audit.verify_chain",
+          "verdict": "body_divergence",
+          "detail": "axum={\"bands\":[{\"entries\":34,\"failures\":[],\"first_sequence\":1,\"last_sequence\":34,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":34,\"failures\":[],\"lines_checked\":0}\nabi={\"bands\":[{\"entries\":35,\"failures\":[],\"first_sequence\":1,\"last_sequence\":35,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":35,\"failures\":[],\"lines_checked\":0}",
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        "build_sha": "58f1d9f88905",
+        "timestamp_utc": "2026-12-05T16:12:34.6723320Z"
+      },
+      "artifact": "kolo.net/artifacts/door-parity-58f1d9f88905-20261205T161234Z.json",
+      "comparisons": [
+        {
+          "index": 0,
+          "operation": "accounts.list_accounts",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 1,
+          "operation": "accounts.list_accounts",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 2,
+          "operation": "accounts.get_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 3,
+          "operation": "accounts.get_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 4,
+          "operation": "accounts.get_account_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 5,
+          "operation": "accounts.get_account_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 6,
+          "operation": "accounts.get_book_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 7,
+          "operation": "accounts.get_book_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 8,
+          "operation": "accounts.get_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 9,
+          "operation": "reporting.trial_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 10,
+          "operation": "reporting.trial_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 11,
+          "operation": "reporting.trial_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 12,
+          "operation": "reporting.general_ledger",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 13,
+          "operation": "reporting.general_ledger",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 14,
+          "operation": "reporting.general_ledger",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 15,
+          "operation": "reporting.list_journal_entries",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 16,
+          "operation": "reporting.list_journal_entries",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 17,
+          "operation": "reporting.list_journal_entries",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 18,
+          "operation": "reporting.list_journal_entries",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 19,
+          "operation": "reporting.journal_entry_detail",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 20,
+          "operation": "journal.entry_reference",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 21,
+          "operation": "journal.next_sequence_number",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 22,
+          "operation": "journal.validate_entry",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 23,
+          "operation": "periods.is_locked",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 24,
+          "operation": "books.list",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 25,
+          "operation": "books.reconcile",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 26,
+          "operation": "audit.verify_integrity",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 27,
+          "operation": "audit.verify_chain",
+          "verdict": "body_divergence",
+          "detail": "axum={\"bands\":[{\"entries\":34,\"failures\":[],\"first_sequence\":1,\"last_sequence\":34,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":34,\"failures\":[],\"lines_checked\":0}\nabi={\"bands\":[{\"entries\":35,\"failures\":[],\"first_sequence\":1,\"last_sequence\":35,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":35,\"failures\":[],\"lines_checked\":0}",
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 28,
+          "operation": "reporting.export_csv",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 29,
+          "operation": "reporting.export_csv",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 30,
+          "operation": "accounts.get_balance",
+          "verdict": "match",
+          "detail": "error_code=not_found",
+          "axum_status": 404,
+          "abi_status": 404
+        },
+        {
+          "index": 31,
+          "operation": "reporting.journal_entry_detail",
+          "verdict": "match",
+          "detail": "error_code=not_found",
+          "axum_status": 404,
+          "abi_status": 404
+        },
+        {
+          "index": 32,
+          "operation": "journal.entry_reference",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 33,
+          "operation": "accounts.get_book_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 34,
+          "operation": "reporting.general_ledger",
+          "verdict": "match",
+          "detail": "error_code=not_found",
+          "axum_status": 404,
+          "abi_status": 404
+        },
+        {
+          "index": 35,
+          "operation": "journal.validate_entry",
+          "verdict": "match",
+          "detail": "error_code=validation_failed",
+          "axum_status": 400,
+          "abi_status": 400
+        },
+        {
+          "index": 36,
+          "operation": "reporting.trial_balance",
+          "verdict": "match",
+          "detail": "error_code=validation_failed",
+          "axum_status": 400,
+          "abi_status": 400
+        },
+        {
+          "index": 37,
+          "operation": "accounts.get_balance",
+          "verdict": "match",
+          "detail": "error_code=validation_failed",
+          "axum_status": 400,
+          "abi_status": 400
+        },
+        {
+          "index": 38,
+          "operation": "parity.unknown_operation",
+          "verdict": "match",
+          "detail": "error_code=not_found",
+          "axum_status": 404,
+          "abi_status": 404
+        },
+        {
+          "index": 39,
+          "operation": "journal.record_entry",
+          "verdict": "match",
+          "detail": "error_code=serialization_error",
+          "axum_status": 400,
+          "abi_status": 400
+        }
+      ]
+    },
+    "timed_reproduction_after_smoke": {
+      "result": {
+        "status": "fail",
+        "operations": 40,
+        "matches": 39,
+        "divergences": 1,
+        "first_divergence": {
+          "index": 27,
+          "operation": "audit.verify_chain",
+          "verdict": "body_divergence",
+          "detail": "axum={\"bands\":[{\"entries\":77,\"failures\":[],\"first_sequence\":1,\"last_sequence\":77,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":77,\"failures\":[],\"lines_checked\":0}\nabi={\"bands\":[{\"entries\":78,\"failures\":[],\"first_sequence\":1,\"last_sequence\":78,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":78,\"failures\":[],\"lines_checked\":0}",
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        "build_sha": "58f1d9f88905",
+        "timestamp_utc": "2026-12-05T16:21:07.3493320Z"
+      },
+      "duration_seconds": 8.13,
+      "artifact": "kolo.net/artifacts/door-parity-58f1d9f88905-20261205T162107Z.json",
+      "comparisons": [
+        {
+          "index": 0,
+          "operation": "accounts.list_accounts",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 1,
+          "operation": "accounts.list_accounts",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 2,
+          "operation": "accounts.get_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 3,
+          "operation": "accounts.get_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 4,
+          "operation": "accounts.get_account_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 5,
+          "operation": "accounts.get_account_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 6,
+          "operation": "accounts.get_book_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 7,
+          "operation": "accounts.get_book_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 8,
+          "operation": "accounts.get_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 9,
+          "operation": "reporting.trial_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 10,
+          "operation": "reporting.trial_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 11,
+          "operation": "reporting.trial_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 12,
+          "operation": "reporting.general_ledger",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 13,
+          "operation": "reporting.general_ledger",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 14,
+          "operation": "reporting.general_ledger",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 15,
+          "operation": "reporting.list_journal_entries",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 16,
+          "operation": "reporting.list_journal_entries",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 17,
+          "operation": "reporting.list_journal_entries",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 18,
+          "operation": "reporting.list_journal_entries",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 19,
+          "operation": "reporting.journal_entry_detail",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 20,
+          "operation": "journal.entry_reference",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 21,
+          "operation": "journal.next_sequence_number",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 22,
+          "operation": "journal.validate_entry",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 23,
+          "operation": "periods.is_locked",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 24,
+          "operation": "books.list",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 25,
+          "operation": "books.reconcile",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 26,
+          "operation": "audit.verify_integrity",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 27,
+          "operation": "audit.verify_chain",
+          "verdict": "body_divergence",
+          "detail": "axum={\"bands\":[{\"entries\":77,\"failures\":[],\"first_sequence\":1,\"last_sequence\":77,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":77,\"failures\":[],\"lines_checked\":0}\nabi={\"bands\":[{\"entries\":78,\"failures\":[],\"first_sequence\":1,\"last_sequence\":78,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":78,\"failures\":[],\"lines_checked\":0}",
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 28,
+          "operation": "reporting.export_csv",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 29,
+          "operation": "reporting.export_csv",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 30,
+          "operation": "accounts.get_balance",
+          "verdict": "match",
+          "detail": "error_code=not_found",
+          "axum_status": 404,
+          "abi_status": 404
+        },
+        {
+          "index": 31,
+          "operation": "reporting.journal_entry_detail",
+          "verdict": "match",
+          "detail": "error_code=not_found",
+          "axum_status": 404,
+          "abi_status": 404
+        },
+        {
+          "index": 32,
+          "operation": "journal.entry_reference",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 33,
+          "operation": "accounts.get_book_balance",
+          "verdict": "match",
+          "detail": null,
+          "axum_status": 200,
+          "abi_status": 200
+        },
+        {
+          "index": 34,
+          "operation": "reporting.general_ledger",
+          "verdict": "match",
+          "detail": "error_code=not_found",
+          "axum_status": 404,
+          "abi_status": 404
+        },
+        {
+          "index": 35,
+          "operation": "journal.validate_entry",
+          "verdict": "match",
+          "detail": "error_code=validation_failed",
+          "axum_status": 400,
+          "abi_status": 400
+        },
+        {
+          "index": 36,
+          "operation": "reporting.trial_balance",
+          "verdict": "match",
+          "detail": "error_code=validation_failed",
+          "axum_status": 400,
+          "abi_status": 400
+        },
+        {
+          "index": 37,
+          "operation": "accounts.get_balance",
+          "verdict": "match",
+          "detail": "error_code=validation_failed",
+          "axum_status": 400,
+          "abi_status": 400
+        },
+        {
+          "index": 38,
+          "operation": "parity.unknown_operation",
+          "verdict": "match",
+          "detail": "error_code=not_found",
+          "axum_status": 404,
+          "abi_status": 404
+        },
+        {
+          "index": 39,
+          "operation": "journal.record_entry",
+          "verdict": "match",
+          "detail": "error_code=serialization_error",
+          "axum_status": 400,
+          "abi_status": 400
+        }
+      ]
+    },
+    "duration_seconds": 8.13
+  },
+  "divergence_analysis": {
+    "classification": "real, reproducible door-side-effect divergence",
+    "operation": "audit.verify_chain",
+    "verdict": "body_divergence",
+    "delta_entries": 1,
+    "step_5_bodies": {
+      "axum": "{\"bands\":[{\"entries\":34,\"failures\":[],\"first_sequence\":1,\"last_sequence\":34,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":34,\"failures\":[],\"lines_checked\":0}",
+      "abi": "{\"bands\":[{\"entries\":35,\"failures\":[],\"first_sequence\":1,\"last_sequence\":35,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":35,\"failures\":[],\"lines_checked\":0}"
+    },
+    "reproduction_bodies": {
+      "axum": "{\"bands\":[{\"entries\":77,\"failures\":[],\"first_sequence\":1,\"last_sequence\":77,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":77,\"failures\":[],\"lines_checked\":0}",
+      "abi": "{\"bands\":[{\"entries\":78,\"failures\":[],\"first_sequence\":1,\"last_sequence\":78,\"organisation_id\":\"88669518-1e2a-4dac-80d9-7384d047058d\",\"valid\":true}],\"entries_checked\":78,\"failures\":[],\"lines_checked\":0}"
+    },
+    "root_cause": "The production axum composition root injects PostgresAuditSink with LedgerFeatures.access_log=true, so every successful axum operation appends an access-log row to finance.FinanceAuditEntries. The C ABI (kolo_init) injects NoopAuditSink. audit.verify_chain verifies that access-log chain, and its own success appends one row on the axum side before the harness calls the ABI. The ABI therefore observes exactly one more audit row than the axum body that was just produced. All other 39 operations match byte-for-byte.",
+    "not_a_transport_or_DTO_mismatch": true,
+    "recommended_fixes": [
+      "Expose the runtime access_log feature in the server composition root (for example KOLO_FEATURE_ACCESS_LOG=false) so a parity run can configure the axum door exactly like the C ABI.",
+      "Or run the parity door with the same Noop audit sink as the C ABI in a dedicated parity profile.",
+      "Or make the parity script compare audit.verify_chain against a frozen audit chain instead of a chain that the HTTP door mutates as a side effect."
+    ]
+  },
+  "supplementary_control_run": {
+    "description": "Verification-only control server outside product code: the same axum router, service, Postgres store and bearer auth, but with LedgerFeatures.access_log=false and NoopAuditSink, matching the C ABI's audit configuration. This isolates the audit-sink side effect from transport/DTO parity.",
+    "result": {
+      "status": "pass",
+      "operations": 40,
+      "matches": 40,
+      "divergences": 0,
+      "first_divergence": null,
+      "build_sha": "58f1d9f88905",
+      "timestamp_utc": "2026-12-05T16:21:23.6016530Z"
+    },
+    "duration_seconds": 8.3,
+    "artifact": "kolo.net/artifacts/door-parity-58f1d9f88905-20261205T162123Z.json",
+    "comparisons": [
+      {
+        "index": 0,
+        "operation": "accounts.list_accounts",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 1,
+        "operation": "accounts.list_accounts",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 2,
+        "operation": "accounts.get_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 3,
+        "operation": "accounts.get_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 4,
+        "operation": "accounts.get_account_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 5,
+        "operation": "accounts.get_account_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 6,
+        "operation": "accounts.get_book_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 7,
+        "operation": "accounts.get_book_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 8,
+        "operation": "accounts.get_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 9,
+        "operation": "reporting.trial_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 10,
+        "operation": "reporting.trial_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 11,
+        "operation": "reporting.trial_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 12,
+        "operation": "reporting.general_ledger",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 13,
+        "operation": "reporting.general_ledger",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 14,
+        "operation": "reporting.general_ledger",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 15,
+        "operation": "reporting.list_journal_entries",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 16,
+        "operation": "reporting.list_journal_entries",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 17,
+        "operation": "reporting.list_journal_entries",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 18,
+        "operation": "reporting.list_journal_entries",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 19,
+        "operation": "reporting.journal_entry_detail",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 20,
+        "operation": "journal.entry_reference",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 21,
+        "operation": "journal.next_sequence_number",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 22,
+        "operation": "journal.validate_entry",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 23,
+        "operation": "periods.is_locked",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 24,
+        "operation": "books.list",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 25,
+        "operation": "books.reconcile",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 26,
+        "operation": "audit.verify_integrity",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 27,
+        "operation": "audit.verify_chain",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 28,
+        "operation": "reporting.export_csv",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 29,
+        "operation": "reporting.export_csv",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 30,
+        "operation": "accounts.get_balance",
+        "verdict": "match",
+        "detail": "error_code=not_found",
+        "axum_status": 404,
+        "abi_status": 404
+      },
+      {
+        "index": 31,
+        "operation": "reporting.journal_entry_detail",
+        "verdict": "match",
+        "detail": "error_code=not_found",
+        "axum_status": 404,
+        "abi_status": 404
+      },
+      {
+        "index": 32,
+        "operation": "journal.entry_reference",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 33,
+        "operation": "accounts.get_book_balance",
+        "verdict": "match",
+        "detail": null,
+        "axum_status": 200,
+        "abi_status": 200
+      },
+      {
+        "index": 34,
+        "operation": "reporting.general_ledger",
+        "verdict": "match",
+        "detail": "error_code=not_found",
+        "axum_status": 404,
+        "abi_status": 404
+      },
+      {
+        "index": 35,
+        "operation": "journal.validate_entry",
+        "verdict": "match",
+        "detail": "error_code=validation_failed",
+        "axum_status": 400,
+        "abi_status": 400
+      },
+      {
+        "index": 36,
+        "operation": "reporting.trial_balance",
+        "verdict": "match",
+        "detail": "error_code=validation_failed",
+        "axum_status": 400,
+        "abi_status": 400
+      },
+      {
+        "index": 37,
+        "operation": "accounts.get_balance",
+        "verdict": "match",
+        "detail": "error_code=validation_failed",
+        "axum_status": 400,
+        "abi_status": 400
+      },
+      {
+        "index": 38,
+        "operation": "parity.unknown_operation",
+        "verdict": "match",
+        "detail": "error_code=not_found",
+        "axum_status": 404,
+        "abi_status": 404
+      },
+      {
+        "index": 39,
+        "operation": "journal.record_entry",
+        "verdict": "match",
+        "detail": "error_code=serialization_error",
+        "axum_status": 400,
+        "abi_status": 400
+      }
+    ]
+  },
+  "conclusion": "The axum door and the C ABI agree on 39/40 operations against the live seeded database. The single divergence is audit.verify_chain: axum reports N entries and the ABI reports N+1 because the axum door's own successful access-log append is committed before the ABI call. With the audit sink configured identically on both doors (access_log=false + NoopAuditSink), the same 40-operation script returns 40/40. The required production run does not pass as-is; this is not faked as a PASS."
+}

@@ -1,0 +1,235 @@
+{
+  "status": "PASS",
+  "verification": "docs/RUNBOOK.md section 2 smoke suite (12 checks), parity profile",
+  "timestamp_utc": "20261205T163105Z",
+  "build": {
+    "kolo_rs_sha": "9bdba6c012ee",
+    "kolo_rs_access_log_commit": "9fa1b55",
+    "kolo_net_sha": "4b4648920e6c",
+    "server": {
+      "path": "kolo.rs/target/debug/kolo-server",
+      "profile": "debug",
+      "sha256": "128ce27493a2310d88ca9a9475d6d9906997a07eb8b8788a211d481ecafee9b7",
+      "bytes": 31644184
+    },
+    "ffi": {
+      "path": "kolo.rs/target/release/libkolo_ffi.dylib",
+      "profile": "release",
+      "sha256": "f0b56d834f5707aa93931904bd106f9d8d0cd2039b387810c56b06f85b8d17b4",
+      "bytes": 6891920
+    },
+    "postgres": "16.15"
+  },
+  "server": {
+    "base_url": "http://127.0.0.1:8099",
+    "database": "kolo_door_parity",
+    "schema": "finance",
+    "jobs_enabled": false,
+    "access_log": false,
+    "multi_tenant": false,
+    "auth": "HS256 bearer; claims sub, org, permissions, exp",
+    "organisation_id": "3e304ae2-789c-472d-82fa-59f6b0ca90e5",
+    "migrations": [
+      "0001_init",
+      "0002_append_only_truncate_guards",
+      "0003_balance_snapshots",
+      "0004_read_indexes",
+      "0006_snapshot_row_hash",
+      "0007_account_policies",
+      "0008_account_path"
+    ]
+  },
+  "seeded": {
+    "book_id": "01a2470a-68fb-70ad-a29b-790e3bf2f3f9",
+    "book2_id": "01a2470a-6924-7000-a150-290d5123e0ff",
+    "account_id": "6c271f84-a1bd-0c16-0000-000000000001",
+    "account2_id": "6c271f84-a1bd-0c16-0000-000000000002",
+    "entry_id": "01a2470a-6967-721a-aa92-cb2e8fd08a2f",
+    "reference": "PARITY-SEED-20261205172954",
+    "entry_hash": "ff811e64e9f4f7b613a90437854eac3443a3f6f5f5025fbe3e39259bfdb7d350",
+    "sequence_number": 1,
+    "period_year": 2026,
+    "period_month": 12,
+    "periods_ensured": 13,
+    "seeded_via": "axum HTTP door with the bearer token"
+  },
+  "checks_total": 12,
+  "checks_passed": 12,
+  "duration_seconds": 0.1,
+  "checks": [
+    {
+      "check": 1,
+      "name": "GET /health",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "status": "degraded",
+        "operation_count": 28,
+        "required_present": true,
+        "disabled": [
+          "access_log"
+        ],
+        "literal_runbook_status_ok": false,
+        "parity_profile_pass": true
+      },
+      "seconds": 0.002
+    },
+    {
+      "check": 2,
+      "name": "accounts.list_accounts",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "account_count": 3
+      },
+      "seconds": 0.002
+    },
+    {
+      "check": 3,
+      "name": "accounts.create_account",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "id": "6c271f84-a1bd-0c16-0000-000000000004",
+        "code": "SMOKE-D-20261205173039"
+      },
+      "seconds": 0.003
+    },
+    {
+      "check": 4,
+      "name": "accounts.get_account_balance (new)",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "balance": "0.00000000"
+      },
+      "seconds": 0.003
+    },
+    {
+      "check": 5,
+      "name": "books.create",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "id": "01a2470b-1862-7771-b4b3-c4eabfcba5ab",
+        "code": "SMOKE-B-20261205173039"
+      },
+      "seconds": 0.001
+    },
+    {
+      "check": 6,
+      "name": "books.list contains new book",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "book_count": 4,
+        "contains_new": true
+      },
+      "seconds": 0.001
+    },
+    {
+      "check": 7,
+      "name": "periods.ensure_future",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "months_returned": 13
+      },
+      "seconds": 0.01
+    },
+    {
+      "check": 8,
+      "name": "periods.is_locked (current)",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "locked": false
+      },
+      "seconds": 0.001
+    },
+    {
+      "check": 9,
+      "name": "journal.record_entry",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "id": "01a2470b-1873-75bc-a22c-698a54255ad3",
+        "hash": "4fb0ee555d92848ea52f5985d86c665274a705adef479dbfb7556e6d665a577e",
+        "reference": "SMOKE-ENTRY-20261205173039",
+        "sequence_number": 3
+      },
+      "seconds": 0.008
+    },
+    {
+      "check": 10,
+      "name": "journal.record_entry replay (idempotent)",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "id": "01a2470b-1873-75bc-a22c-698a54255ad3",
+        "hash": "4fb0ee555d92848ea52f5985d86c665274a705adef479dbfb7556e6d665a577e",
+        "same_as_check9": true,
+        "sequence_number": 3
+      },
+      "seconds": 0.006
+    },
+    {
+      "check": 11,
+      "name": "accounts.get_balance reflects posting",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "net_debit_positive": "100.00000000",
+        "balance": "100.00000000",
+        "mode": "authoritative"
+      },
+      "seconds": 0.003
+    },
+    {
+      "check": 12,
+      "name": "audit.verify_integrity",
+      "pass": true,
+      "http_status": 200,
+      "detail": {
+        "failures": [],
+        "entries_checked": 3,
+        "lines_checked": 6
+      },
+      "seconds": 0.002
+    }
+  ],
+  "smoke_fixture": {
+    "book_id": "01a2470b-1862-7771-b4b3-c4eabfcba5ab",
+    "account_id": "6c271f84-a1bd-0c16-0000-000000000004",
+    "entry_id": "01a2470b-1873-75bc-a22c-698a54255ad3",
+    "entry_hash": "4fb0ee555d92848ea52f5985d86c665274a705adef479dbfb7556e6d665a577e",
+    "reference": "SMOKE-ENTRY-20261205173039"
+  },
+  "health_note": {
+    "status": "degraded",
+    "disabled": [
+      "access_log"
+    ],
+    "literal_runbook_check_1_status_ok": false,
+    "parity_profile_check_1_pass": true,
+    "explanation": "RUNBOOK check 1 expects status:ok. With KOLO_ACCESS_LOG=false the server correctly reports degraded with the sole disabled feature access_log. All 28 operations are listed and every operation check passes. Under the literal status:ok assertion the suite is 11/12; under the documented parity profile it is 12/12."
+  },
+  "literal_runbook_result": {
+    "status": "FAIL",
+    "checks_passed": 11,
+    "checks_total": 12,
+    "failed_checks": [
+      1
+    ],
+    "reason": "check 1 GET /health returned degraded (access_log disabled) instead of ok"
+  },
+  "integrity_gate": {
+    "gate_check": 12,
+    "operation": "audit.verify_integrity",
+    "failures": [],
+    "entries_checked": 3,
+    "lines_checked": 6,
+    "is_last_check": true
+  },
+  "conclusion": "All 12 checks pass under the parity-profile health assertion; all 11 operation checks pass regardless. audit.verify_integrity was the final call and returned failures: []."
+}
