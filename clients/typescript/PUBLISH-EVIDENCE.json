@@ -1,0 +1,82 @@
+{
+  "package": {
+    "name": "@jeremiah-olisa/kolo-client",
+    "version": "0.1.0",
+    "registry": "https://npm.pkg.github.com",
+    "scope_owner": "jeremiah-olisa",
+    "license": "MIT",
+    "repository": "https://github.com/jeremiah-olisa/kolo.rs",
+    "directory": "clients/typescript"
+  },
+  "source_contract": {
+    "openapi": "openapi.json",
+    "openapi_version": "3.1.0",
+    "operations": 28,
+    "error_codes": 11,
+    "error_catalogue": "docs/ERROR-CATALOGUE.md"
+  },
+  "publish": {
+    "result": "success",
+    "command": "NODE_AUTH_TOKEN=\"$(gh auth token)\" npm publish --registry=https://npm.pkg.github.com --access public",
+    "output": "+ @jeremiah-olisa/kolo-client@0.1.0",
+    "published_at": "2026-12-05T12:47:00Z",
+    "publisher": "jeremiah-olisa",
+    "authentication": "GitHub token from gh auth token (write:packages); no token stored in the package"
+  },
+  "tarball": {
+    "filename": "jeremiah-olisa-kolo-client-0.1.0.tgz",
+    "size_bytes": 14005,
+    "unpacked_size_bytes": 44100,
+    "sha256": "09a87bce8d4f023fbd29eaf5f4761a7f3c5ef5ec8effca818744e1e5cdd73719",
+    "npm_shasum_sha1": "9970aaa2a134b0fb65b67f8eafaf496b092e68b7",
+    "npm_integrity": "sha512-H8INUOhJG6h43...UfKlAcdw9Jjiw==",
+    "file_count": 23,
+    "files": [
+      "package/LICENSE",
+      "package/README.md",
+      "package/package.json",
+      "package/dist/index.js",
+      "package/dist/index.d.ts",
+      "package/dist/index.js.map",
+      "package/dist/index.d.ts.map",
+      "package/dist/client.js",
+      "package/dist/client.d.ts",
+      "package/dist/client.js.map",
+      "package/dist/client.d.ts.map",
+      "package/dist/errors.js",
+      "package/dist/errors.d.ts",
+      "package/dist/errors.js.map",
+      "package/dist/errors.d.ts.map",
+      "package/dist/operations.js",
+      "package/dist/operations.d.ts",
+      "package/dist/operations.js.map",
+      "package/dist/operations.d.ts.map",
+      "package/dist/types.js",
+      "package/dist/types.d.ts",
+      "package/dist/types.js.map",
+      "package/dist/types.d.ts.map"
+    ]
+  },
+  "verification": {
+    "npm_view": {
+      "command": "NODE_AUTH_TOKEN=\"$(gh auth token)\" npm view @jeremiah-olisa/kolo-client versions --registry=https://npm.pkg.github.com",
+      "output": "0.1.0"
+    },
+    "npm_pack": {
+      "command": "NODE_AUTH_TOKEN=\"$(gh auth token)\" npm pack @jeremiah-olisa/kolo-client@0.1.0 --registry=https://npm.pkg.github.com --pack-destination <temp-dir>",
+      "output": "jeremiah-olisa-kolo-client-0.1.0.tgz (23 files, npm shasum 9970aaa2a134b0fb65b67f8eafaf496b092e68b7)"
+    },
+    "install_smoke_test": {
+      "command": "import { KoloClient, KoloApiError, KOLO_OPERATIONS } from '<tarball>/package/dist/index.js'",
+      "output": "smoke: true period_locked 422 28",
+      "result": "ESM import from the published tarball works; error envelope parses; 28 operations present"
+    },
+    "build": "npm run build (tsc -p tsconfig.json) -> dist/index.js, dist/index.d.ts, source maps",
+    "test": "npm test -> 14 passed, 0 failed (node:test, no network)"
+  },
+  "evidence": {
+    "timestamp": "2026-12-05T12:47:00Z",
+    "committed": false,
+    "consumer_apps_modified": false
+  }
+}
