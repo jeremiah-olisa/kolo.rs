@@ -56,6 +56,7 @@ fn test_env(hmac_key: Option<String>, hmac_key_ring: Option<String>) -> crate::e
         hmac_key_ring,
         hmac_key_id: Some("k1".to_owned()),
         jobs_enabled: true,
+        access_log: true,
     }
 }
 

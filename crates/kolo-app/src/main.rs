@@ -15,7 +15,7 @@ use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kolo_core::ports::StaticAuthz;
+use kolo_core::ports::{AuditSink, NoopAuditSink, StaticAuthz};
 use kolo_core::{LedgerConfig, LedgerId, Principal};
 use kolo_jobs::{oneshot, run_worker, PostgresJobQueue};
 use kolo_server::{build_context, router_with_auth, AuthConfig};
@@ -73,7 +73,13 @@ fn build_ledger(
     let authz = static_authz(auth.is_some(), &env.permissions);
     let hash_keys = load_hash_key(env)?;
     let (_, audit_key) = hash_keys.resolve(None)?;
-    let audit_sink = Arc::new(PostgresAuditSink::new(store.clone(), audit_key));
+    // Access logging is a feature flag. The no-op sink keeps the native and
+    // HTTP doors behaviourally identical when it is off (parity profile).
+    let audit_sink: Arc<dyn AuditSink> = if env.access_log {
+        Arc::new(PostgresAuditSink::new(store.clone(), audit_key))
+    } else {
+        Arc::new(NoopAuditSink)
+    };
     let context = build_context(
         config,
         principal,

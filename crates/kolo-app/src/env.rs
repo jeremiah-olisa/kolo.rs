@@ -3,11 +3,12 @@
 use kolo_core::{LedgerConfig, LedgerId};
 
 use crate::constants::{
-    DEFAULT_APPROVER_PERMISSION, DEFAULT_BIND, DEFAULT_SCHEMA, KOLO_ALLOW_SYSTEM_ACCOUNT_POSTING,
-    KOLO_APPROVER_PERMISSION, KOLO_AUTH_JWT_SECRET, KOLO_BIND, KOLO_DATABASE_URL, KOLO_HMAC_KEY,
-    KOLO_HMAC_KEY_ID, KOLO_HMAC_KEY_RING, KOLO_INCLUDE_ERROR_DETAILS, KOLO_JOBS_ENABLED,
-    KOLO_MULTI_TENANT, KOLO_ORGANISATION_ID, KOLO_PERMISSIONS, KOLO_REQUIRE_DISTINCT_APPROVER,
-    KOLO_SCHEMA, WARN_MULTI_TENANT_WITHOUT_ORGANISATION,
+    DEFAULT_APPROVER_PERMISSION, DEFAULT_BIND, DEFAULT_SCHEMA, KOLO_ACCESS_LOG,
+    KOLO_ALLOW_SYSTEM_ACCOUNT_POSTING, KOLO_APPROVER_PERMISSION, KOLO_AUTH_JWT_SECRET, KOLO_BIND,
+    KOLO_DATABASE_URL, KOLO_HMAC_KEY, KOLO_HMAC_KEY_ID, KOLO_HMAC_KEY_RING,
+    KOLO_INCLUDE_ERROR_DETAILS, KOLO_JOBS_ENABLED, KOLO_MULTI_TENANT, KOLO_ORGANISATION_ID,
+    KOLO_PERMISSIONS, KOLO_REQUIRE_DISTINCT_APPROVER, KOLO_SCHEMA,
+    WARN_MULTI_TENANT_WITHOUT_ORGANISATION,
 };
 
 /// Every process variable the composition root consumes, parsed once.
@@ -27,6 +28,7 @@ pub struct Env {
     pub hmac_key_ring: Option<String>,
     pub hmac_key_id: Option<String>,
     pub jobs_enabled: bool,
+    pub access_log: bool,
 }
 
 impl Env {
@@ -52,6 +54,7 @@ impl Env {
             hmac_key_ring: env_or_none(KOLO_HMAC_KEY_RING),
             hmac_key_id: env_or_none(KOLO_HMAC_KEY_ID),
             jobs_enabled: parse_bool_env(KOLO_JOBS_ENABLED, true)?,
+            access_log: parse_bool_env(KOLO_ACCESS_LOG, true)?,
         };
         env.validate()?;
         Ok(env)
@@ -59,7 +62,7 @@ impl Env {
 
     /// Build the validated ledger configuration from the parsed values.
     pub fn ledger_config(&self) -> LedgerConfig {
-        LedgerConfig {
+        let mut config = LedgerConfig {
             schema: self.schema.clone(),
             multi_tenant: self.multi_tenant,
             allow_system_account_posting: self.allow_system_account_posting,
@@ -67,7 +70,9 @@ impl Env {
             require_distinct_approver: self.require_distinct_approver,
             approver_permission: self.approver_permission.clone(),
             ..LedgerConfig::default()
-        }
+        };
+        config.features.access_log = self.access_log;
+        config
     }
 
     fn validate(&self) -> Result<(), std::io::Error> {

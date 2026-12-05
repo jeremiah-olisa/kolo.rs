@@ -31,6 +31,10 @@ pub const KOLO_HMAC_KEY_ID: &str = "KOLO_HMAC_KEY_ID";
 /// Enables the background job worker.
 pub const KOLO_JOBS_ENABLED: &str = "KOLO_JOBS_ENABLED";
 
+/// Runtime switch for the access audit log (default on). Disabling it is a
+/// documented parity/testing profile; invariants are unaffected.
+pub const KOLO_ACCESS_LOG: &str = "KOLO_ACCESS_LOG";
+
 /// Default ledger schema.
 pub const DEFAULT_SCHEMA: &str = "finance";
 /// Default listen address.
