@@ -15,12 +15,7 @@ async fn t_seq_001_002_40_concurrent_writers_3_books_contiguous_and_verified() {
         return;
     };
 
-    let cfg = PostgresConfig {
-        max_connections: 64,
-        acquire_timeout_ms: 15_000,
-        retry_deadline_ms: 25_000,
-        ..PostgresConfig::default()
-    };
+    let cfg = support::stress_config();
     let store = support::connect_with_timeout(&url, cfg).await;
     let fixture = support::TenantFixture::seed(store.pool()).await;
     let book2 = fixture.add_book(store.pool(), "BOOK2").await;
@@ -62,12 +57,7 @@ async fn t_seq_003_two_tenants_20_writers_each_do_not_serialize_sequences() {
         return;
     };
 
-    let cfg = PostgresConfig {
-        max_connections: 64,
-        acquire_timeout_ms: 15_000,
-        retry_deadline_ms: 25_000,
-        ..PostgresConfig::default()
-    };
+    let cfg = support::stress_config();
     let store = support::connect_with_timeout(&url, cfg).await;
     let f_a = support::TenantFixture::seed(store.pool()).await;
     let f_b = support::TenantFixture::seed(store.pool()).await;
@@ -100,12 +90,7 @@ async fn t_seq_004_one_tenant_40_writers_single_book_contiguous() {
         return;
     };
 
-    let cfg = PostgresConfig {
-        max_connections: 64,
-        acquire_timeout_ms: 15_000,
-        retry_deadline_ms: 25_000,
-        ..PostgresConfig::default()
-    };
+    let cfg = support::stress_config();
     let store = support::connect_with_timeout(&url, cfg).await;
     let fixture = support::TenantFixture::seed(store.pool()).await;
 
@@ -131,9 +116,7 @@ async fn t_race_003_ensure_period_8_concurrent_produces_one_row() {
         return;
     };
 
-    let store = PostgresStore::connect(&url, "finance")
-        .await
-        .expect("connect");
+    let store = support::connect_with_timeout(&url, support::stress_config()).await;
     let fixture = support::TenantFixture::seed(store.pool()).await;
 
     let outcomes = support::barrier_run(8, |_| {
@@ -352,12 +335,7 @@ async fn t_seq_005_aborted_transactions_leave_no_sequence_gap() {
         return;
     };
 
-    let cfg = PostgresConfig {
-        max_connections: 64,
-        acquire_timeout_ms: 15_000,
-        retry_deadline_ms: 25_000,
-        ..PostgresConfig::default()
-    };
+    let cfg = support::stress_config();
     let store = support::connect_with_timeout(&url, cfg).await;
     let fixture = support::TenantFixture::seed(store.pool()).await;
 

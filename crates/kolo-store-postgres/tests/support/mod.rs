@@ -325,6 +325,22 @@ pub fn run_psql_file(db_url: &str, path: &str) -> (bool, String, String) {
     )
 }
 
+/// Config for concurrency stress tests: they assert ordering and contiguity,
+/// not request latency. The production timeouts (2 s lock, 5 s statement) are
+/// correct for a service but turn host scheduling delay into a false timeout
+/// when 40 writers contend in a test process.
+pub fn stress_config() -> PostgresConfig {
+    PostgresConfig {
+        max_connections: 64,
+        acquire_timeout_ms: 120_000,
+        statement_timeout_ms: 600_000,
+        lock_timeout_ms: 600_000,
+        idle_in_transaction_timeout_ms: 300_000,
+        retry_deadline_ms: 600_000,
+        ..PostgresConfig::default()
+    }
+}
+
 pub async fn connect_with_timeout(url: &str, cfg: PostgresConfig) -> PostgresStore {
     PostgresStore::connect_with_config(url, "finance", cfg)
         .await
