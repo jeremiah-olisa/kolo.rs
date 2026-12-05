@@ -1,0 +1,136 @@
+{
+  "schema": "kolo.rust-package-evidence/v1",
+  "generated_at_utc": "2026-12-05T13:18:52Z",
+  "repository": "https://github.com/jeremiah-olisa/kolo.rs",
+  "commit": "79fbfed75f6dc2e2aa0df694ca7746b218d37a73",
+  "release": {
+    "tag": "rust-v0.1.0",
+    "tag_object": "annotated, created on 79fbfed75f6dc2e2aa0df694ca7746b218d37a73",
+    "url": "https://github.com/jeremiah-olisa/kolo.rs/releases/tag/rust-v0.1.0",
+    "verified_via": "gh release view rust-v0.1.0 --repo jeremiah-olisa/kolo.rs --json assets",
+    "assets_uploaded": 6,
+    "assets_state": "uploaded"
+  },
+  "registry": {
+    "crates_io_token_present": false,
+    "token_sources_checked": [
+      "~/.cargo/credentials.toml (absent)",
+      "~/.cargo/credentials (absent)",
+      "CARGO_REGISTRY_TOKEN (unset)",
+      "cargo login state (no credentials file)"
+    ],
+    "crates_io_names_checked": {
+      "kolo-core": "available",
+      "kolo-jobs": "available",
+      "kolo-service": "available",
+      "kolo-store-postgres": "available",
+      "kolo-server": "available",
+      "kolo-ffi": "available",
+      "method": "GET https://crates.io/api/v1/crates/<name> -> HTTP 404 for all six"
+    },
+    "published": false
+  },
+  "crates": [
+    {
+      "name": "kolo-core",
+      "version": "0.1.0",
+      "path_deps_versioned": [],
+      "package": "ok",
+      "package_verified": true,
+      "packaged_files": 117,
+      "sha256": "04440c6182eda7a72dafc2870099a41dbf1dfc14e3e7d20f1519f6e23f514e5c",
+      "size_bytes": 58644,
+      "publish_dry_run": "ok (aborted only at upload: 'aborting upload due to dry run')",
+      "blockers": ["no crates.io token"]
+    },
+    {
+      "name": "kolo-jobs",
+      "version": "0.1.0",
+      "path_deps_versioned": ["kolo-core"],
+      "package": "ok",
+      "package_verified": true,
+      "packaged_files": 25,
+      "sha256": "c8872253f366ebcdf729be48ae52df29485411339192c3277810b00718a363ee",
+      "size_bytes": 34393,
+      "publish_dry_run": "blocked: 'no matching package named kolo-core found; location searched: crates.io index' (predecessor not yet published)",
+      "blockers": ["no crates.io token", "kolo-core not published yet (publish order)"]
+    },
+    {
+      "name": "kolo-service",
+      "version": "0.1.0",
+      "path_deps_versioned": ["kolo-core"],
+      "package": "ok",
+      "package_verified": true,
+      "packaged_files": 209,
+      "sha256": "c0f21900cbed98705a9b188e222402a59322eadb411802b19aecf6eb94ca3fe4",
+      "size_bytes": 69018,
+      "publish_dry_run": "blocked: 'no matching package named kolo-core found; location searched: crates.io index' (predecessor not yet published)",
+      "blockers": ["no crates.io token", "kolo-core not published yet (publish order)"]
+    },
+    {
+      "name": "kolo-store-postgres",
+      "version": "0.1.0",
+      "path_deps_versioned": ["kolo-core"],
+      "package": "ok",
+      "package_verified": true,
+      "packaged_files": 55,
+      "sha256": "34934f491c94a5929aec243cb775877a4287b39a24f01006be5852d4be249455",
+      "size_bytes": 125928,
+      "notes": "ships migrations/*.sql inside the crate (8 migrations, 55 files)",
+      "publish_dry_run": "blocked: 'no matching package named kolo-core found; location searched: crates.io index' (predecessor not yet published)",
+      "blockers": ["no crates.io token", "kolo-core not published yet (publish order)"]
+    },
+    {
+      "name": "kolo-server",
+      "version": "0.1.0",
+      "path_deps_versioned": ["kolo-core", "kolo-service"],
+      "package": "ok",
+      "package_verified": true,
+      "packaged_files": 29,
+      "sha256": "2e542416f4084dfd33088c260cfa0a86bdb40dfbe37bfe36c3407fe850466bbd",
+      "size_bytes": 22228,
+      "publish_dry_run": "blocked: 'no matching package named kolo-core found; location searched: crates.io index' (predecessor not yet published)",
+      "blockers": ["no crates.io token", "kolo-core/kolo-service not published yet (publish order)"]
+    },
+    {
+      "name": "kolo-ffi",
+      "version": "0.1.0",
+      "path_deps_versioned": ["kolo-core", "kolo-service", "kolo-server", "kolo-store-postgres"],
+      "package": "ok",
+      "package_verified": true,
+      "packaged_files": 19,
+      "sha256": "f6387aa06b1ec67277570dd8c49ae3659ed3fd4e0e6a823bb8c242e836ba84b1",
+      "size_bytes": 31516,
+      "publish_dry_run": "blocked: 'no matching package named kolo-core found; location searched: crates.io index' (predecessor not yet published)",
+      "blockers": ["no crates.io token", "kolo-core/kolo-service/kolo-server/kolo-store-postgres not published yet (publish order)"]
+    }
+  ],
+  "not_published_by_design": ["kolo-app", "kolo-archtests", "kolo-conformance", "kolo-differential"],
+  "manifest_changes": {
+    "workspace_Cargo.toml": "[workspace.package] gained repository = \"https://github.com/jeremiah-olisa/kolo.rs\"; publish = false retained so non-library crates stay unpublishable",
+    "library_crates": [
+      "publish.workspace = true -> publish = true",
+      "added repository.workspace = true",
+      "added readme = \"README.md\"",
+      "added per-crate description",
+      "added version = \"0.1.0\" to every intra-workspace path dependency"
+    ],
+    "source_files_moved": false,
+    "application_code_modified": false
+  },
+  "verification": {
+    "package_verify": "each .crate tarball was extracted and compiled by cargo's verify step against a throwaway vendored source tree (used only because crates.io does not yet host the predecessors); all six finished successfully",
+    "manifest_normalization_check": "packaged Cargo.toml for kolo-ffi contains '[dependencies.kolo-core] version = \"0.1.0\"' with the path stripped",
+    "git_dependency_install": {
+      "consumer_manifest": "kolo-core/-jobs/-service/-store-postgres/-server/-ffi = { git = \"https://github.com/jeremiah-olisa/kolo.rs\", tag = \"rust-v0.1.0\" }",
+      "result": "cargo check finished successfully (18m31s cold build, warnings only: unused dependencies in the empty consumer)",
+      "verified_at_utc": "2026-12-05T13:18:00Z"
+    }
+  },
+  "blockers": [
+    "No crates.io registry token in this environment, so no crate was uploaded to crates.io.",
+    "cargo publish --dry-run for dependents cannot pass until predecessors exist in the crates.io index; this is publish ordering, not a manifest defect.",
+    "Tag points at commit 79fbfed, which predates the manifest publish-metadata edits (edits were intentionally left uncommitted per instructions); git dependencies do not require those edits, and the .crate assets contain the publish-ready manifests."
+  ],
+  "unblocking_crates_io": "Provide a crates.io API token via CARGO_REGISTRY_TOKEN (or `cargo login`), then run, in order: cargo publish -p kolo-core; cargo publish -p kolo-jobs; cargo publish -p kolo-service; cargo publish -p kolo-store-postgres; cargo publish -p kolo-server; cargo publish -p kolo-ffi. The publish-metadata manifest edits are currently uncommitted in the working tree and must be committed first."
+}

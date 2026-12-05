@@ -3,7 +3,10 @@ name = "kolo-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+description = "Domain and contract layer of the Kolo double-entry ledger: money, timestamps, records, hashing, reads and audit arithmetic."
+publish = true
 
 [dependencies]
 async-trait.workspace = true

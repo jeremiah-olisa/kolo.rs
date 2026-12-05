@@ -3,7 +3,10 @@ name = "kolo-server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+readme = "README.md"
+description = "axum 0.8 HTTP transport for the Kolo ledger: health and operation routes with optional HS256 auth."
+publish = true
 
 [dependencies]
 async-trait.workspace = true
@@ -11,8 +14,8 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 jsonwebtoken.workspace = true
-kolo-core = { path = "../kolo-core" }
-kolo-service = { path = "../kolo-service" }
+kolo-core = { path = "../kolo-core", version = "0.1.0" }
+kolo-service = { path = "../kolo-service", version = "0.1.0" }
 axum.workspace = true
 
 [dev-dependencies]

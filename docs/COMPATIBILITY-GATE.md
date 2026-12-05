@@ -625,10 +625,9 @@ that resolves all 21 interfaces and asserts the concrete Rust types behind
 
 Single-command gate: **93 passed, 0 failed**. Live HTTP interop against a
 seeded ledger (`RustS13`, `RustS16`, `RustS25`, `RustS27-S28`): **31 passed, 0
-failed**. The offline C# suite is **493 passed, 0 failed**; the 21 Rust classes
-that need a live door are the ones the 31-test run covers. Rust workspace with
-a live Postgres: the full `cargo test --workspace` suite; the current count is
-printed by the `database` CI job and by `just check`.
+failed**. The offline C# suite is **527 passed, 21 skipped, 0 failed**; the 21 skipped
+classes are exactly the live-door suite the 31-test run covers. Rust workspace
+with a live Postgres: **447 passed, 0 failed, 6 ignored** at `92c9d56`.
 
 ## Differential replay (Day 5)
 
