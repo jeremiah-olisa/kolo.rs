@@ -233,6 +233,22 @@ explain_dir = os.path.join(evidence, "explain")
 plans = sorted(glob.glob(os.path.join(explain_dir, "*.json")))
 out["artifacts"]["explain"] = {"plans": len(plans)}
 
+# Carry the most recent strict-perf measurement as a pointer, never as a
+# disguised pass: the file and its build SHA are both recorded.
+perf_reference = None
+for path in reversed(sorted(glob.glob(os.path.join(evidence, "release-*.json")))):
+    prior = read_json(path) or {}
+    if any(g.get("id") == "G9" and g.get("status") == "pass"
+           for g in prior.get("gates", [])):
+        perf_reference = {
+            "file": os.path.basename(path),
+            "build_sha": prior.get("build_sha"),
+            "measurement": next(g.get("output_tail") for g in prior["gates"]
+                                if g.get("id") == "G9" and g.get("status") == "pass"),
+        }
+        break
+out["artifacts"]["perf_reference"] = perf_reference
+
 schema_file = newest("schema-parity-*.json")
 schema = read_json(schema_file) or {}
 out["artifacts"]["schema_parity"] = {
@@ -415,6 +431,9 @@ print()
 print("operations:", a["checks"]["operations"]["registered"], "/ 27 +", a["checks"]["operations"]["health"] and "/health" or "no /health")
 print("explain plans:", a["artifacts"]["explain"]["plans"])
 print("schema parity:", (a["artifacts"].get("schema_parity") or {}).get("status") or "no artifact")
+perf = a["artifacts"].get("perf_reference") or {}
+if perf:
+    print("perf reference:", perf.get("file"), "at", (perf.get("build_sha") or "")[:12])
 if a["skipped_required"]:
     print("skipped required:", ", ".join(a["skipped_required"]))
 if a["strict_failures"]:
