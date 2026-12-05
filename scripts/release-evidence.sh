@@ -229,6 +229,15 @@ out["artifacts"]["reports"] = {
     "result": (reports or {}).get("result") or (reports or {}).get("status"),
 }
 
+million_file = newest("explain-million-*.json")
+million = read_json(million_file) or {}
+out["artifacts"]["explain_million"] = {
+    "file": os.path.basename(million_file) if million_file else None,
+    "passed": million.get("passed"),
+    "rows_seeded": million.get("rows_seeded"),
+    "findings": million.get("findings"),
+}
+
 explain_dir = os.path.join(evidence, "explain")
 plans = sorted(glob.glob(os.path.join(explain_dir, "*.json")))
 out["artifacts"]["explain"] = {"plans": len(plans)}
@@ -400,6 +409,15 @@ gates = list(by_id.values())
 if collected["artifacts"]["explain"]["plans"] < 11:
     problems.append("fewer than 11 explain-plan artifacts")
 
+million = collected["artifacts"].get("explain_million") or {}
+if million.get("file"):
+    by_id["G_EXP"] = {"id": "G_EXP",
+                      "status": "pass" if million.get("passed") else "fail",
+                      "seconds": 0, "command": "explain_plans t_exp_001 (ingested artifact)",
+                      "output_tail": f"{million.get('rows_seeded')} rows, findings={million.get('findings')}"}
+    if not million.get("passed"):
+        problems.append("million-row explain artifact did not pass")
+
 schema = collected["artifacts"].get("schema_parity") or {}
 if schema.get("file"):
     by_id["G_SCHEMA"] = {"id": "G_SCHEMA",
@@ -465,7 +483,8 @@ for g in a["gates"]:
     print(f"{g['id']:<10} {g['status']:<10} {g['seconds']:>6}  {g['command'][:80]}")
 print()
 print("operations:", a["checks"]["operations"]["registered"], "/ 28 +", a["checks"]["operations"]["health"] and "/health" or "no /health")
-print("explain plans:", a["artifacts"]["explain"]["plans"])
+print("explain plans:", a["artifacts"]["explain"]["plans"],
+      "| million:", (a["artifacts"].get("explain_million") or {}).get("passed") or "no artifact")
 print("schema parity:", (a["artifacts"].get("schema_parity") or {}).get("status") or "no artifact")
 print("fuzz:", (a["artifacts"].get("fuzz") or {}).get("status") or "no artifact",
       "| asan:", (a["artifacts"].get("asan") or {}).get("asan") or "no artifact",
