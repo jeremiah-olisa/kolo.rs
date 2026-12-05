@@ -105,14 +105,21 @@ docker compose exec -T postgres psql -U "$APP_ROLE" -d "$DB" -c \
 docker compose exec -T postgres psql -U postgres -d "$DB" -c \
   "SELECT count(*) FROM pg_stat_activity WHERE usename = '$APP_ROLE' AND state = 'active';"
 
-# Exit (T-0): restore write access, then start the writer.
-docker compose exec -T postgres psql -U postgres -d "$DB" -c \
+# Exit (T-0): reset in a READ-WRITE session, then start the writer.
+# If the role you connect as is the one you just made read-only (the reference
+# topology uses postgres for both), a plain session is read-only and ALTER ROLE
+# is refused. PGOPTIONS overrides the role default for this one connection only.
+docker compose exec -T \
+  -e PGOPTIONS='-c default_transaction_read_only=off' \
+  postgres psql -U postgres -d "$DB" -c \
   "ALTER ROLE \"$APP_ROLE\" RESET default_transaction_read_only;"
 docker compose up -d "$COMPOSE_SERVICE"
 ```
 
 If jobs run as a separate process in your deployment, stop that process too and
 confirm it with `pg_stat_activity`; the reference topology runs them in-process.
+The first smoke-test write after T-0 proves the role is writable again; if it is
+still read-only, re-run the reset with the `PGOPTIONS` line above.
 
 The `INSERT` probe is expected to fail; record that failure as the proof that
 maintenance mode is on. Start fresh connections after the role change (the
@@ -139,17 +146,25 @@ or ledger row.
 
 ```bash
 export KOLO_PG16=kolo-pg16
+# TARGET_DB must be the database the service writes to: the same DB from §2.
+# The reference compose database is `kolo`; the differential harness uses
+# `kolo_rust`. Passing the wrong name restores a database nobody reads.
+export TARGET_DB="${TARGET_DB:-kolo}"
 export PG_ADMIN='postgres://postgres:postgres@127.0.0.1:5432/postgres'
-export PG_TARGET='postgres://postgres:postgres@127.0.0.1:5432/kolo_rust'
+export PG_TARGET="postgres://postgres:postgres@127.0.0.1:5432/${TARGET_DB}"
 export DUMP='/secure/backups/pre-cutover-<timestamp>.sql'
+
+case "$TARGET_DB" in
+  postgres|template0|template1) echo "refusing system database $TARGET_DB" >&2; exit 1 ;;
+esac
 
 docker exec "$KOLO_PG16" psql "$PG_ADMIN" -v ON_ERROR_STOP=1 -c \
   "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-   WHERE datname = 'kolo_rust' AND pid <> pg_backend_pid();"
+   WHERE datname = '${TARGET_DB}' AND pid <> pg_backend_pid();"
 docker exec "$KOLO_PG16" psql "$PG_ADMIN" -v ON_ERROR_STOP=1 -c \
-  'DROP DATABASE IF EXISTS kolo_rust WITH (FORCE);'
+  "DROP DATABASE IF EXISTS \"${TARGET_DB}\" WITH (FORCE);"
 docker exec "$KOLO_PG16" psql "$PG_ADMIN" -v ON_ERROR_STOP=1 -c \
-  'CREATE DATABASE kolo_rust;'
+  "CREATE DATABASE \"${TARGET_DB}\";"
 
 docker exec -i "$KOLO_PG16" psql "$PG_TARGET" \
   -v ON_ERROR_STOP=1 --single-transaction < "$DUMP"
