@@ -2,3 +2,8 @@ target
 .git
 graphify-out
 docs/evidence
+
+**/target
+**/node_modules
+clients/node
+clients/typescript

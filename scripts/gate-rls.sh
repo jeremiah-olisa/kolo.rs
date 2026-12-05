@@ -55,10 +55,15 @@ if [ "$(psql_scalar "$KOLO_TEST_ADMIN_URL" "SELECT 1 FROM pg_database WHERE datn
   psql_scalar "$KOLO_TEST_ADMIN_URL" "CREATE DATABASE \"$RLS_DB_NAME\"" >/dev/null
 fi
 if [ "$(psql_scalar "$KOLO_RLS_DATABASE_URL" "SELECT 1 FROM pg_tables WHERE schemaname='finance' LIMIT 1")" != "1" ]; then
-  for migration in 0001_init 0002_append_only_truncate_guards 0003_balance_snapshots 0004_read_indexes 0006_snapshot_row_hash 0007_account_policies 0008_account_path; do
+  for migration in 0001_init 0002_append_only_truncate_guards 0003_balance_snapshots 0004_read_indexes; do
     run_psql_file "$KOLO_RLS_DATABASE_URL" "crates/kolo-store-postgres/migrations/${migration}.sql" 1
   done
 fi
+# Additive migrations are idempotent and must be applied even to a database
+# created by an earlier gate run; skipping them leaves new columns missing.
+for migration in 0006_snapshot_row_hash 0007_account_policies 0008_account_path; do
+  run_psql_file "$KOLO_RLS_DATABASE_URL" "crates/kolo-store-postgres/migrations/${migration}.sql" 1
+done
 
 echo "=== [1/6] Running migration_roundtrip (--ignored) ==="
 KOLO_TEST_ADMIN_URL="$KOLO_TEST_ADMIN_URL" \
