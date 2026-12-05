@@ -1,0 +1,52 @@
+{
+  "evidence": "non-author-dry-run",
+  "timestamp_utc": "2026-12-05T06:33:14Z",
+  "status": "PASS (agent review; does not satisfy AC5.6)",
+  "build_sha": "90a3d1566d1a6bb926129ec20d543bc10f269c68",
+  "build_dirty": false,
+  "mode": "clean",
+  "executor": {
+    "name": "Independent agent reviewer",
+    "email": "agent-reviewer@kolo.invalid",
+    "role": "documentation reviewer",
+    "kind": "agent",
+    "attested_non_author": true
+  },
+  "author_guard": {
+    "authors_rejected": [
+      "jeremiaholisa453@gmail.com"
+    ],
+    "passed": true
+  },
+  "verified_by": "non-author-dry-run.sh",
+  "restore": {
+    "file": "restore-20261205T063301Z.json",
+    "status": "PASS",
+    "mode": "clean",
+    "elapsed_seconds": 9,
+    "tables_matched": 7,
+    "violations_total": 0,
+    "dump_sha256": "4e3657013002140093585a1f5c1773ee7a72036e77c8fc969cd2095f9ba7c1c9"
+  },
+  "rollback": {
+    "file": "rollback-20261205T063310Z.json",
+    "status": "PASS",
+    "elapsed_seconds": 2,
+    "within_budget": true,
+    "violations_total": 0,
+    "journal_chain_breaks": 0,
+    "baseline_journal_chain_breaks": 0,
+    "audit_chain_breaks": 0,
+    "baseline_audit_chain_breaks": 0
+  },
+  "checklist": {
+    "docs/RUNBOOK-DRY-RUN.md#3 restore drill": "PASS",
+    "docs/RUNBOOK-DRY-RUN.md#4 rollback rehearsal": "PASS",
+    "timings within 900 s": true,
+    "no new integrity violations": true
+  },
+  "signature": {
+    "status": "unsigned",
+    "reason": "no signing key supplied"
+  }
+}
