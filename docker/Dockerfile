@@ -2,9 +2,10 @@
 #
 # kolo-server runtime image.
 #
-# `rust-toolchain.toml` pins the `stable` channel, so the builder tracks the
-# same channel (`rust:bookworm`, the stable Debian bookworm image) instead of a
-# hard-coded version.
+# The builder uses the toolchain already installed in `rust:bookworm`. Do not
+# copy `rust-toolchain.toml` into the image: a channel file makes rustup sync
+# `static.rust-lang.org` on every build, which fails offline and in restricted
+# networks for no benefit.
 #
 # The runtime base is distroless: no shell, no package manager, no libc
 # development files. Only the release binary is copied out of the builder, so
@@ -16,7 +17,7 @@ WORKDIR /src
 
 # Copy the workspace manifests and sources. `.dockerignore` keeps `target`,
 # `.git`, `graphify-out` and `docs/evidence` out of the build context.
-COPY Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml clippy.toml ./
+COPY Cargo.toml Cargo.lock rustfmt.toml clippy.toml ./
 COPY crates ./crates
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
