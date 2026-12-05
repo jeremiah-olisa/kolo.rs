@@ -817,6 +817,7 @@ dependencies = [
  "kolo-server",
  "kolo-service",
  "kolo-store-postgres",
+ "log",
  "reqwest",
  "serde_json",
  "sqlx",
@@ -878,12 +879,14 @@ name = "kolo-ffi"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "jsonwebtoken",
  "kolo-core",
  "kolo-server",
  "kolo-service",
  "kolo-store-postgres",
  "serde_json",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
@@ -932,6 +935,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "kolo-core",
+ "log",
  "serde",
  "serde_json",
  "sqlx",

@@ -216,3 +216,28 @@ fn known_answer_hmac_vector_matches_independent_python_hmac() {
     );
     assert_eq!(compute_v3(EXPECTED_PREIMAGE, b"kolo-v3-test-key").len(), 32);
 }
+
+#[test]
+fn t_s06_b06_reversal_reference_fits_and_is_deterministic() {
+    let long_ascii = "R".repeat(255);
+    let reference = reversal_reference(&long_ascii);
+    assert!(reference.len() <= 255);
+    assert!(reference.starts_with("reverse-"));
+    assert_ne!(reference, format!("reverse-{long_ascii}"));
+    assert_eq!(reference, reversal_reference(&long_ascii));
+
+    // A multi-byte reference longer than the remaining room must truncate on a
+    // character boundary instead of panicking while slicing UTF-8.
+    let long_unicode = "é".repeat(255);
+    let reference = reversal_reference(&long_unicode);
+    assert!(reference.chars().count() <= 255);
+    assert!(reference.starts_with("reverse-"));
+    assert_eq!(reference, reversal_reference(&long_unicode));
+
+    // Digest of the whole original breaks shared-prefix ties.
+    let prefix = "A".repeat(240);
+    assert_ne!(
+        reversal_reference(&format!("{prefix}one")),
+        reversal_reference(&format!("{prefix}two"))
+    );
+}

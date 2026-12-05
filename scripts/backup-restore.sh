@@ -488,7 +488,7 @@ if [ "$MODE" = "clean" ]; then
   psql_run "$ADMIN_URL" "DROP DATABASE IF EXISTS \"${CLEAN_SOURCE_DB}\" WITH (FORCE);"
   psql_run "$ADMIN_URL" "CREATE DATABASE \"${CLEAN_SOURCE_DB}\";"
   shopt -s nullglob
-  migrations=("$MIGRATIONS_DIR"/000[1-4]_*.sql)
+  migrations=("$MIGRATIONS_DIR"/000[1-4]_*.sql "$MIGRATIONS_DIR"/0006_*.sql)
   shopt -u nullglob
   if [ "${#migrations[@]}" -eq 0 ]; then
     fail "no 0001..0004 migrations found in ${MIGRATIONS_DIR}"

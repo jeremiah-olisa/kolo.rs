@@ -35,7 +35,7 @@ impl JournalStore for PostgresStore {
                     if let Some(existing) = self.resolve_reference_conflict(&request).await? {
                         return Ok(existing);
                     }
-                    last_error = Some(error);
+                    return Err(error);
                 }
                 Err(error) if is_retryable(&error) => {
                     last_error = Some(error);
@@ -152,7 +152,8 @@ impl PostgresStore {
         ensure_accounts_exist(request, &accounts)?;
 
         let balances = accumulate_balances(request, &accounts)?;
-        let after_by_account = project_balances(request, &balances, &book_accounts)?;
+        let (after_by_account, guard_annotations) =
+            project_balances(request, &balances, &book_accounts)?;
         let lines = build_entry_lines(request, &balances, &after_by_account)?;
 
         let entry_id = new_ledger_id();
@@ -174,7 +175,7 @@ impl PostgresStore {
             approved_by_user_id: request.approved_by_user_id.clone(),
             approved_at: request.approved_at.map(truncate_microseconds),
             reversed_entry_id: request.reversed_entry_id,
-            reversal_reason: request.reversal_reason.clone(),
+            reversal_reason: annotated_reversal_reason(request, &guard_annotations),
             correlation_id: request.correlation_id.clone(),
             request_ip: request.request_ip.clone(),
             user_agent: request.user_agent.clone(),
@@ -268,7 +269,18 @@ impl PostgresStore {
         tx: &mut Transaction<'_, Postgres>,
         organisation_id: Option<LedgerId>,
     ) -> Result<(i64, String), KoloError> {
-        let predicate = tenant_predicate("e.\"OrganisationId\"", organisation_id, "$1");
+        // C# `EntrySequenceResolver.GetChainTailAsync` applies no organisation
+        // filter when the resolved organisation is null: the legacy chain spans
+        // every entry, including tenant-attributed rows written later. Applying
+        // `OrganisationId IS NULL` here would ignore a higher tenant sequence and
+        // hand out a already-used number.
+        let (predicate, bind_org) = match organisation_id {
+            Some(_) => (
+                tenant_predicate("e.\"OrganisationId\"", organisation_id, "$1"),
+                true,
+            ),
+            None => ("TRUE".to_owned(), false),
+        };
         let sql = format!(
             "SELECT e.\"SequenceNumber\", e.\"Hash\" \
              FROM {schema}.\"JournalEntries\" e \
@@ -277,8 +289,10 @@ impl PostgresStore {
             schema = self.schema
         );
         let mut query = sqlx::query_as::<_, (i64, String)>(sql.as_str());
-        if let Some(id) = organisation_id {
-            query = query.bind(id.to_string());
+        if bind_org {
+            if let Some(id) = organisation_id {
+                query = query.bind(id.to_string());
+            }
         }
         let tail = query
             .fetch_optional(&mut **tx)
@@ -304,13 +318,17 @@ impl PostgresStore {
                     a.\"AllowNegativeBalance\", a.\"AllowContraNormalPosting\", a.\"MinimumBalance\"::text, \
                     a.\"Code\", a.\"IsSystem\" \
              FROM {schema}.\"Accounts\" a \
-             LEFT JOIN {schema}.\"JournalLines\" l ON l.\"AccountId\" = a.\"Id\" \
-             LEFT JOIN {schema}.\"JournalEntries\" e \
-                    ON e.\"Id\" = l.\"JournalEntryId\" \
-                   AND e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+             LEFT JOIN ( \
+                 SELECT l.\"AccountId\", l.\"EntryType\", l.\"Amount\" \
+                 FROM {schema}.\"JournalLines\" l \
+                 JOIN {schema}.\"JournalEntries\" e ON e.\"Id\" = l.\"JournalEntryId\" \
+                 WHERE e.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
                    AND ($3::uuid IS NULL OR e.\"BookId\" = $3::uuid) \
+             ) l ON l.\"AccountId\" = a.\"Id\" \
              WHERE a.\"Id\" = ANY($2::uuid[]) \
-               AND (a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid OR a.\"IsSystem\") \
+               AND ($1::uuid IS NULL \
+                    OR a.\"OrganisationId\" IS NOT DISTINCT FROM $1::uuid \
+                    OR a.\"IsSystem\") \
              GROUP BY a.\"Id\", a.\"Type\", a.\"AllowNegativeBalance\", \
                       a.\"AllowContraNormalPosting\", a.\"MinimumBalance\", a.\"Code\", a.\"IsSystem\"",
             schema = self.schema
@@ -612,12 +630,14 @@ fn accumulate_balances(
 }
 
 /// Project each touched account forward and run the posting guards.
+#[allow(clippy::type_complexity)]
 fn project_balances(
     request: &NewJournalEntry,
     balances: &HashMap<LedgerId, (AccountState, Money, Money)>,
     book_accounts: &HashMap<LedgerId, AccountState>,
-) -> Result<HashMap<LedgerId, (Money, Money)>, KoloError> {
+) -> Result<(HashMap<LedgerId, (Money, Money)>, Vec<String>), KoloError> {
     let mut after_by_account = HashMap::new();
+    let mut annotations: Vec<(LedgerId, String)> = Vec::new();
     for (account_id, (state, before, signed_net)) in balances {
         let net_change = natural_balance(state.account_type, *signed_net)?;
         let after = before
@@ -633,17 +653,25 @@ fn project_balances(
             .balance
             .checked_add(net_change)?
             .round_to(Money::DEFAULT_SCALE)?;
-        assert_posting_guards(
+        if let Some(annotation) = assert_posting_guards(
             request,
             *account_id,
             state,
             guard_state,
             net_change,
             guard_after,
-        )?;
+        )? {
+            annotations.push((*account_id, annotation));
+        }
         after_by_account.insert(*account_id, (before, after));
     }
-    Ok(after_by_account)
+    // C# orders annotations by account id: the text is hashed into the
+    // reversal reason, so the same posting must always produce the same bytes.
+    annotations.sort_by(|left, right| left.0.compare_dotnet(&right.0));
+    Ok((
+        after_by_account,
+        annotations.into_iter().map(|(_, text)| text).collect(),
+    ))
 }
 
 /// C# `BalanceGuard` parity: contra-normal, negative and floor checks.
@@ -654,16 +682,12 @@ fn assert_posting_guards(
     guard_state: &AccountState,
     net_change: Money,
     guard_after: Money,
-) -> Result<(), KoloError> {
-    // C# `BalanceGuard.CheckContraNormal` refuses a contra-normal posting
-    // only for a shared system account; an ordinary account is warned
-    // about (no logger here) and accepted. Closing revenue/expense
-    // entries depend on that distinction.
-    if !request.is_reversal
-        && net_change.units() < 0
-        && !state.allow_contra_normal_posting
-        && state.is_system
-    {
+) -> Result<Option<String>, KoloError> {
+    // C# `BalanceGuard.CheckContraNormal`: a shared system account is never
+    // moved against its normal direction, on the forward or the reversal path.
+    // A per-account opt-in is the only exemption; closing revenue/expense
+    // entries still depend on ordinary accounts being warned, not refused.
+    if net_change.units() < 0 && !state.allow_contra_normal_posting && state.is_system {
         return Err(KoloError::Validation(format!(
             "account {account_id} does not permit contra-normal posting"
         )));
@@ -672,6 +696,26 @@ fn assert_posting_guards(
         && !guard_state.allow_negative_balance
         && !guard_state.allow_contra_normal_posting
     {
+        // C# `BalanceGuard.CheckNonNegative`: the forward posting is strict;
+        // the reversal path defaults to warn-and-annotate (0.2.0 behaviour) and
+        // only becomes strict when the host sets
+        // `ReversalEnforcesNonNegativeBalance`.
+        if request.is_reversal && !request.enforce_non_negative_reversal {
+            log::warn!(
+                "Posting would drive account {account_id} ({:?}) negative: before={}, change={}, \
+                 after={}. Allowing it because the balance guard is in warn-and-annotate mode; \
+                 the resulting balance is recorded on the entry.",
+                state.account_type,
+                format_guard_balance(guard_state.balance),
+                format_guard_balance(net_change),
+                format_guard_balance(guard_after),
+            );
+            return Ok(Some(format!(
+                "account {account_id} ({:?}) would be {}",
+                state.account_type,
+                format_guard_balance(guard_after)
+            )));
+        }
         return Err(KoloError::Validation(format!(
             "posting would make account {account_id} negative in book {}",
             request.book_id
@@ -690,7 +734,31 @@ fn assert_posting_guards(
             )));
         }
     }
-    Ok(())
+    Ok(None)
+}
+
+/// Append the C# `reversal-guard` annotation to the caller's reason, capped at
+/// `MaxReversalReasonLength` (500) by characters so a multi-byte reason cannot
+/// split mid-code-point.
+fn annotated_reversal_reason(request: &NewJournalEntry, annotations: &[String]) -> Option<String> {
+    if annotations.is_empty() {
+        return request.reversal_reason.clone();
+    }
+    let reason = request.reversal_reason.as_deref().unwrap_or_default();
+    let annotated = format!("{reason} [reversal-guard: {}]", annotations.join("; "));
+    Some(annotated.chars().take(500).collect())
+}
+
+/// C# `decimal.ToString("0.########")`: at most eight fractional digits with
+/// trailing zeros removed. Used only in guard messages, never in the preimage.
+fn format_guard_balance(value: Money) -> String {
+    let text = value.format_f8();
+    let trimmed = text.trim_end_matches('0').trim_end_matches('.');
+    if trimmed.is_empty() || trimmed == "-" {
+        "0".to_owned()
+    } else {
+        trimmed.to_owned()
+    }
 }
 
 fn build_entry_lines(
@@ -866,11 +934,15 @@ fn canonical_entry_lines(
 }
 
 fn is_retryable(error: &KoloError) -> bool {
-    matches!(error, KoloError::Conflict(message) if message != "reference conflict" && message != "reference already used with a different payload")
+    matches!(error, KoloError::Conflict(message)
+        if message != "reference conflict"
+            && message != "reference already used with a different payload"
+            && message != "reversal conflict")
 }
 
 fn is_reference_conflict(error: &KoloError) -> bool {
-    matches!(error, KoloError::Conflict(message) if message == "reference conflict")
+    matches!(error, KoloError::Conflict(message)
+        if message == "reference conflict" || message == "reversal conflict")
 }
 
 impl PostgresStore {
@@ -906,6 +978,12 @@ fn map_write_error(error: sqlx::Error) -> KoloError {
         match database.code().as_deref() {
             Some("23505") => {
                 let constraint = database.constraint().unwrap_or_default();
+                if constraint.contains("ux_journal_reversal_once") {
+                    // One reversal per original: retrying can never succeed, so
+                    // surface it as a terminal conflict instead of burning the
+                    // sequence retry budget (C# does not retry this violation).
+                    return KoloError::Conflict("reversal conflict".to_owned());
+                }
                 if constraint.contains("Reference") {
                     return KoloError::Conflict("reference conflict".to_owned());
                 }

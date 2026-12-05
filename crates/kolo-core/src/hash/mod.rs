@@ -13,7 +13,10 @@
 use std::collections::BTreeMap;
 
 use hmac::{Hmac, Mac};
+
+mod snapshot_row;
 use sha2::Sha256;
+pub use snapshot_row::snapshot_row_hash;
 
 use crate::domain::{ids::LedgerId, money::Money, time::fmt_bool};
 use crate::records::compare_money_value;
@@ -47,10 +50,13 @@ pub fn reversal_reference(original_reference: &str) -> String {
     let digest = &hex[..8];
     let prefix = "reverse-";
     let room = 255 - prefix.len() - digest.len() - 1;
-    let kept = if original_reference.len() <= room {
-        original_reference
+    // Count and truncate by Unicode scalar values, never by bytes: slicing a
+    // multi-byte code point would panic, and a byte count would trim more
+    // characters than C# does. ASCII output is byte-for-byte unchanged.
+    let kept: String = if original_reference.chars().count() <= room {
+        original_reference.to_owned()
     } else {
-        &original_reference[..room]
+        original_reference.chars().take(room).collect()
     };
     if kept.is_empty() {
         format!("{prefix}{digest}")

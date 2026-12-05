@@ -56,10 +56,11 @@ name. Each operation carries `x-kolo-operation` and `x-kolo-kind`
 
 ## Operations
 
-All 27 operations require `bearerAuth`. Kind is derived from the action verb in
+All 28 operations require `bearerAuth`. Kind is derived from the action verb in
 the operation name (write verbs: `create`, `update_`, `record_`, `reverse_`,
 `validate_`, `ensure`, `lock`, `unlock`, `close_`, `verify_`, `export_`;
-everything else is a read).
+everything else is a read). `audit.verify_snapshots` is read-only in behaviour
+even though the `verify_` prefix classifies it as a write verb.
 
 | Operation | Tag | Kind | Auth |
 |---|---|---|---|
@@ -71,6 +72,7 @@ everything else is a read).
 | `accounts.update_account` | accounts | write | bearerAuth |
 | `audit.verify_chain` | audit | write | bearerAuth |
 | `audit.verify_integrity` | audit | write | bearerAuth |
+| `audit.verify_snapshots` | audit | write | bearerAuth |
 | `books.create` | books | write | bearerAuth |
 | `books.list` | books | read | bearerAuth |
 | `books.reconcile` | books | read | bearerAuth |
@@ -91,7 +93,7 @@ everything else is a read).
 | `reporting.list_journal_entries` | reporting | read | bearerAuth |
 | `reporting.trial_balance` | reporting | read | bearerAuth |
 
-Counts: 27 operations — 14 write, 13 read.
+Counts: 28 operations — 15 write, 13 read.
 
 ## Error envelope
 

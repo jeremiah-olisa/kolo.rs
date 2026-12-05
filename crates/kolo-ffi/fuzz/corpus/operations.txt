@@ -1,0 +1,29 @@
+# The 27 registered operation names. Keep in sync with
+# `crates/kolo-service/src/modules/*/features/*/handler.rs` (`const NAME`).
+accounts.create_account
+accounts.get_balance
+accounts.get_account_balance
+accounts.get_book_balance
+accounts.update_account
+accounts.list_accounts
+books.create
+books.list
+books.reconcile
+journal.record_entry
+journal.reverse_entry
+journal.next_sequence_number
+journal.entry_reference
+journal.validate_entry
+periods.ensure
+periods.ensure_future
+periods.lock
+periods.unlock
+periods.is_locked
+closing.close_period
+reporting.list_journal_entries
+reporting.journal_entry_detail
+reporting.general_ledger
+reporting.trial_balance
+reporting.export_csv
+audit.verify_chain
+audit.verify_integrity

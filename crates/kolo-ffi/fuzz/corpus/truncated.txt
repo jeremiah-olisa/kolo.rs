@@ -1,0 +1,12 @@
+# Payloads cut mid-token, as a caller with a short buffer would send them.
+{"bookId":"b","ref
+{"lines":[{"accountId":"a","amount":"1.
+[{"a":1},
+{"year":2026,"month":
+"journal.record_entry
+{"a":"unterminated
+{"a":tru
+{"a":nul
+{"a":1.
+{"a":"\\u12
+{"bookId":"00000000-0000-0000-0000-000000000000","reference":"R-

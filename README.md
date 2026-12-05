@@ -436,7 +436,7 @@ HTTP door and the FFI door against these crates; see
 | [`docs/HASH-STATUS.md`](docs/HASH-STATUS.md) | Oracle corpus results and what they prove |
 | [`docs/JOBS-AND-V2.md`](docs/JOBS-AND-V2.md) | Outbox topology, lifecycle, v1/v2 boundary, snapshot reads |
 | [`docs/FEATURE_MAP.md`](docs/FEATURE_MAP.md) | Every C# feature mapped to its Rust operation and status |
-| [`docs/API-REFERENCE.md`](docs/API-REFERENCE.md) | The 27 operations, auth, request/response shapes and error envelope |
+| [`docs/API-REFERENCE.md`](docs/API-REFERENCE.md) | The 28 operations, auth, request/response shapes and error envelope |
 | [`docs/ERROR-CATALOGUE.md`](docs/ERROR-CATALOGUE.md) | Every error code, HTTP status, meaning and retryability |
 | [`docs/MIGRATION-GUIDE.md`](docs/MIGRATION-GUIDE.md) | Fresh-database and preserve-dev-data paths, with the never-rehash rule |
 | [`docs/DATABASE.md`](docs/DATABASE.md) | Pool sizing, timeouts, PgBouncer transaction pooling and RLS compatibility |
@@ -469,7 +469,7 @@ anything the graph does not index. Prefer a slice
 
 ## Current status and known gaps
 
-- All 27 operations are implemented, including account lifecycle, journal
+- All 28 operations are implemented, including account lifecycle, journal
   record/reverse/validate, reporting, periods, closing, audit and v2 helpers.
 - The v3 hash matches the C# oracle on the full 10,240-case corpus (100.000%)
   and on the 200-case golden fixture.

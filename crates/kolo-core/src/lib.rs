@@ -20,7 +20,8 @@ pub use audit::{AuditFailure, AuditFailureKind, AuditReport};
 pub use config::{LedgerConfig, LedgerFeatures};
 pub use constants::{
     DEFAULT_APPROVER_PERMISSION, DEFAULT_SCHEMA, MAX_PAGE_SIZE, REALM_ACCOUNT_MANAGE,
-    REALM_JOURNAL_POST, REALM_JOURNAL_READ, REALM_PERIOD_MANAGE, REALM_REPORT_READ,
+    REALM_ACCOUNT_READ, REALM_AUDIT_VIEW, REALM_BOOK_READ, REALM_JOURNAL_POST, REALM_JOURNAL_READ,
+    REALM_JOURNAL_REVERSE, REALM_PERIOD_MANAGE, REALM_REPORT_READ,
 };
 pub use domain::{ids::LedgerId, money::Money, time::Timestamp};
 pub use error::KoloError;

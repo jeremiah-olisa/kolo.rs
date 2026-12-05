@@ -27,3 +27,42 @@ fn independent_id_sources_never_collide() {
         }
     }
 }
+
+#[test]
+fn principal_authz_checks_the_token_permissions() {
+    use crate::records::Principal;
+    use crate::LedgerId;
+
+    let authz = PrincipalAuthz;
+    let restricted = Principal::new(LedgerId::ZERO, None).with_permissions(["finance.report.read"]);
+    let denied = authz
+        .require(&restricted, "finance.journal.post")
+        .expect_err("a missing permission must deny");
+    assert_eq!(denied.code(), "permission_denied");
+    assert!(authz.require(&restricted, "finance.report.read").is_ok());
+
+    let empty = Principal::new(LedgerId::ZERO, None);
+    assert!(
+        authz.require(&empty, "finance.report.read").is_err(),
+        "an empty permission set must deny, unlike allow_all"
+    );
+
+    let wildcard = Principal::new(LedgerId::ZERO, None).with_permissions([WILDCARD_PERMISSION]);
+    assert!(authz.require(&wildcard, "finance.journal.post").is_ok());
+}
+
+#[test]
+fn t_s07a_b07_map_hash_key_provider_rejects_unknown_key_id() {
+    let mut keys = std::collections::BTreeMap::new();
+    keys.insert("k1".to_owned(), vec![7u8; 32]);
+    let provider = MapHashKeyProvider::new(keys, Some("k1".to_owned()));
+
+    let (id, key) = provider.resolve(None).expect("default key resolves");
+    assert_eq!(id.as_deref(), Some("k1"));
+    assert_eq!(key.len(), 32);
+
+    let error = provider
+        .resolve(Some("k9"))
+        .expect_err("an unknown id must never fall back to the current key");
+    assert!(error.to_string().contains("k9"), "{error}");
+}

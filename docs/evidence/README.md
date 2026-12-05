@@ -9,6 +9,7 @@ by hand. Do not edit an evidence file: re-run the script instead.
 | `restore-<UTC>.json` | `bash scripts/backup-restore.sh` | The finance schema can be dumped, restored into an isolated database, and verified as faithful to the source: row counts, per-table content, canonical dump digest, and integrity metrics all match. |
 | `rollback-<UTC>.json` | `bash scripts/rollback-rehearsal.sh` | A post-dump write is undone by restoring the pre-cutover dump, integrity still holds, and the whole rollback fits the 15-minute budget. |
 | `dry-run-<UTC>.json` (+ `.sig`) | `bash scripts/non-author-dry-run.sh` | A non-author executed the restore and rollback sections of `docs/RUNBOOK-DRY-RUN.md`, both passed, and the result is signed with that person's key. This is the AC5.6 record. |
+| `fuzz-<sha12>-<UTC>.json` (+ `.log`), `asan-<sha12>-<UTC>.json` (+ `.log`) | `bash scripts/ffi-fuzz.sh`, `bash scripts/asan-ffi.sh` | The C ABI survives at least 10,000 deterministic malformed inputs with zero panics or aborts (AC8.10), and the ASan or RSS/handle fallback record states exactly whether ASan ran (AC8.11). |
 
 `<UTC>` is `YYYYMMDDTHHMMSSZ` (for example `20261204T091653Z`). One file per
 run; never overwrite a previous run.
@@ -44,7 +45,7 @@ What the script does:
 8. Writes this file and prints `PASS`/`FAIL`.
 
 There is also a **clean mode** fixture (`KOLO_SOURCE_URL=""`): it rebuilds a
-throwaway source from migrations `0001`–`0004` plus `scripts/seed-demo.sql`.
+throwaway source from migrations `0001`–`0004` and `0006` plus `scripts/seed-demo.sql`.
 That fixture uses synthetic demo hashes and is a pipeline check only; it is
 **not** evidence that a production HMAC key ring matches real data. The
 production evidence must be source mode against a real database.

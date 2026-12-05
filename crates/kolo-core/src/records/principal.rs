@@ -29,7 +29,34 @@ impl Principal {
         self
     }
 
+    /// Exact grant, or a grant implied by a permission the caller already holds.
+    ///
+    /// The implication is deliberately one-way, mirroring the C#
+    /// `ReadAuthorizationExtensions` sets: a principal that could act on the
+    /// ledger keeps the read access that action depends on, but a read-only
+    /// grant never implies a write or a read in another domain.
     pub fn has_permission(&self, permission: &str) -> bool {
-        self.permissions.contains(permission)
+        if self.permissions.contains(permission) {
+            return true;
+        }
+        let implies = |sources: &[&str]| {
+            sources
+                .iter()
+                .any(|source| self.permissions.contains(*source))
+        };
+        match permission {
+            crate::constants::REALM_JOURNAL_READ => implies(&[
+                crate::constants::REALM_JOURNAL_POST,
+                crate::constants::REALM_JOURNAL_REVERSE,
+                crate::constants::REALM_AUDIT_VIEW,
+            ]),
+            crate::constants::REALM_ACCOUNT_READ | crate::constants::REALM_BOOK_READ => implies(&[
+                crate::constants::REALM_ACCOUNT_MANAGE,
+                crate::constants::REALM_JOURNAL_POST,
+                crate::constants::REALM_JOURNAL_REVERSE,
+                crate::constants::REALM_AUDIT_VIEW,
+            ]),
+            _ => false,
+        }
     }
 }

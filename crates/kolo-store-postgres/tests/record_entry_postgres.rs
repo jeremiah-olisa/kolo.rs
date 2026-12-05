@@ -279,6 +279,7 @@ fn posting(
         reversed_entry_id: None,
         reversal_reason: None,
         allow_system_accounts: false,
+        enforce_non_negative_reversal: false,
         lines: vec![
             NewJournalLine {
                 account_id: id(cash),

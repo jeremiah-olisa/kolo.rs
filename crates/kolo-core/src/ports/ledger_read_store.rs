@@ -2,7 +2,7 @@ use crate::domain::{ids::LedgerId, time::Timestamp};
 use crate::reads::{
     AccountRow, BalanceQuery, BalanceReading, BalanceSnapshot, GeneralLedgerRow,
     JournalEntryReferenceInfo, JournalPage, JournalPageRequest, ReconciliationReport,
-    TrialBalanceRow,
+    SnapshotScanRequest, SnapshotVerificationReport, TrialBalanceRow,
 };
 use crate::records::JournalEntryV3;
 use crate::KoloError;
@@ -26,6 +26,20 @@ pub trait LedgerReadStore: Send + Sync {
     /// Upsert an immutable prefix. Snapshots are derived data: callers may
     /// discard a drifted row, never rewrite ledger history.
     async fn upsert_balance_snapshot(&self, snapshot: BalanceSnapshot) -> Result<(), KoloError>;
+
+    /// Compare stored snapshot prefixes with a full authoritative recompute.
+    ///
+    /// Read-only: the provider reports drift and never repairs it. Providers
+    /// that do not keep snapshots reject the request rather than pretending a
+    /// clean scan.
+    async fn verify_snapshots(
+        &self,
+        _request: SnapshotScanRequest,
+    ) -> Result<SnapshotVerificationReport, KoloError> {
+        Err(KoloError::Config(
+            "snapshot verification is not supported by this store".to_owned(),
+        ))
+    }
 
     /// Load one entry with its lines.
     async fn get_journal_entry(

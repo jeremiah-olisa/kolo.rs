@@ -10,6 +10,11 @@ use kolo_core::ports::{HashKeyProvider, MapHashKeyProvider, StaticHashKeyProvide
 use crate::constants::{KOLO_HMAC_KEY, KOLO_HMAC_KEY_RING};
 use crate::env::Env;
 
+/// Minimum accepted HMAC key length in bytes. Mirrors the C#
+/// `LedgerOptions.HmacKeyMinimumLength` default of 32: a shorter key weakens
+/// the signature on every hash the ledger records.
+const MIN_HMAC_KEY_LEN: usize = 32;
+
 /// Resolve the configured key ring or static key into a key authority.
 pub fn load_hash_key(env: &Env) -> Result<Arc<dyn HashKeyProvider>, Box<dyn Error>> {
     if let Some(encoded_ring) = env.hmac_key_ring.as_deref() {
@@ -22,10 +27,11 @@ pub fn load_hash_key(env: &Env) -> Result<Arc<dyn HashKeyProvider>, Box<dyn Erro
 
     let encoded = static_key(env)?;
     let key = decode_key(KOLO_HMAC_KEY, encoded.trim())?;
-    if key.len() < 16 {
-        return Err(
-            invalid_input(format!("{KOLO_HMAC_KEY} must decode to at least 16 bytes")).into(),
-        );
+    if key.len() < MIN_HMAC_KEY_LEN {
+        return Err(invalid_input(format!(
+            "{KOLO_HMAC_KEY} must decode to at least {MIN_HMAC_KEY_LEN} bytes"
+        ))
+        .into());
     }
     Ok(Arc::new(StaticHashKeyProvider::new(
         env.hmac_key_id.clone(),
@@ -43,9 +49,9 @@ fn decode_key_ring(encoded_ring: &str) -> Result<BTreeMap<String, Vec<u8>>, std:
     let mut keys = BTreeMap::new();
     for (id, encoded) in ring {
         let key = decode_key(&format!("{KOLO_HMAC_KEY_RING}[{id}]"), encoded.trim())?;
-        if key.len() < 16 {
+        if key.len() < MIN_HMAC_KEY_LEN {
             return Err(invalid_input(format!(
-                "{KOLO_HMAC_KEY_RING}[{id}] must decode to at least 16 bytes"
+                "{KOLO_HMAC_KEY_RING}[{id}] must decode to at least {MIN_HMAC_KEY_LEN} bytes"
             )));
         }
         keys.insert(id, key);

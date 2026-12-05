@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
 use kolo_core::ports::{NewJournalEntry, NewJournalLine};
-use kolo_core::records::{JournalEntryV3, REALM_JOURNAL_POST};
+use kolo_core::records::{JournalEntryV3, REALM_JOURNAL_REVERSE};
 use kolo_core::{KoloError, LedgerId};
 
 use super::command::ReverseEntryCommand;
@@ -13,15 +13,16 @@ impl Action for ReverseEntryCommand {
     const NAME: &'static str = "journal.reverse_entry";
 
     async fn execute(self, ctx: &ActionContext) -> Result<Self::Output, KoloError> {
-        ctx.require(REALM_JOURNAL_POST)?;
+        ctx.require(REALM_JOURNAL_REVERSE)?;
         validate_reason(&self.reason)?;
         let reason = self.reason.trim();
         let entry_id = LedgerId::parse_dotnet_str(&self.entry_id)
             .map_err(|_| KoloError::Validation("invalid entry_id".to_owned()))?;
 
+        let organisation_id = write_organisation(ctx);
         let original = ctx
             .read_store()?
-            .get_journal_entry(ctx.tenant_id(), entry_id)
+            .get_journal_entry(organisation_id, entry_id)
             .await?
             .ok_or_else(|| KoloError::NotFound(format!("Journal entry {entry_id} not found.")))
             .map_err(|error| ctx.redact(error, "Journal entry not found."))?;
@@ -35,7 +36,7 @@ impl Action for ReverseEntryCommand {
         let created_at = ctx.clock.now();
         let reference = kolo_core::hash::reversal_reference(&original.reference);
         let request = NewJournalEntry {
-            organisation_id: ctx.tenant_id(),
+            organisation_id,
             book_id: original.book_id,
             reference,
             description: format!("Reversal of {}", original.reference),
@@ -57,6 +58,7 @@ impl Action for ReverseEntryCommand {
             // A reversal corrects a posting that was already accepted, so the
             // system-account policy must not block the correction path.
             allow_system_accounts: true,
+            enforce_non_negative_reversal: ctx.config.reversal_enforces_non_negative_balance,
             lines: original
                 .lines
                 .iter()
@@ -89,5 +91,14 @@ impl Action for ReverseEntryCommand {
             })?;
         ctx.record_audit(Self::NAME, "success").await?;
         Ok(entry)
+    }
+}
+
+/// The chain a reversal belongs to; see `record_entry::write_organisation`.
+fn write_organisation(ctx: &ActionContext) -> Option<LedgerId> {
+    if ctx.config.use_tenant_scoped_ledger {
+        ctx.tenant_id()
+    } else {
+        None
     }
 }

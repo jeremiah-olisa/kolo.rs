@@ -118,3 +118,65 @@ fn internal_variants_are_generic_at_the_transport_boundary() {
         assert_eq!(redacted.code(), code);
     }
 }
+
+#[test]
+fn public_message_matches_the_transport_contract_for_every_variant() {
+    let serialization = serde_json::from_str::<serde_json::Value>("{").expect_err("invalid JSON");
+    let cases = [
+        (
+            KoloError::Validation("detail".to_owned()),
+            "validation_failed",
+            "detail",
+        ),
+        (
+            KoloError::PermissionDenied("finance.journal.post".to_owned()),
+            "permission_denied",
+            "finance.journal.post",
+        ),
+        (
+            KoloError::Config("secret config".to_owned()),
+            "configuration_invalid",
+            "configuration invalid",
+        ),
+        (
+            KoloError::NotFound("missing".to_owned()),
+            "not_found",
+            "missing",
+        ),
+        (
+            KoloError::Conflict("duplicate".to_owned()),
+            "conflict",
+            "duplicate",
+        ),
+        (
+            KoloError::PeriodLocked("2026-01".to_owned()),
+            "period_locked",
+            "2026-01",
+        ),
+        (
+            KoloError::Integrity("hash secret".to_owned()),
+            "integrity_violation",
+            "ledger integrity check failed",
+        ),
+        (
+            KoloError::Store("select * from secrets".to_owned()),
+            "store_error",
+            "storage operation failed",
+        ),
+        (
+            KoloError::Timeout("statement_timeout secret".to_owned()),
+            "timeout",
+            "storage operation timed out",
+        ),
+        (
+            KoloError::Serialization(serialization),
+            "serialization_error",
+            "request or response serialization failed",
+        ),
+    ];
+
+    for (error, code, message) in cases {
+        assert_eq!(error.code(), code);
+        assert_eq!(error.public_message(), message);
+    }
+}

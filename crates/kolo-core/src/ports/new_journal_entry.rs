@@ -30,4 +30,8 @@ pub struct NewJournalEntry {
     /// Mirrors C# `LedgerOptions.AllowPostingToSystemAccounts`. When false the
     /// store refuses a request whose lines touch a shared system account.
     pub allow_system_accounts: bool,
+    /// Mirrors C# `LedgerOptions.ReversalEnforcesNonNegativeBalance`. When the
+    /// request is a reversal and this is false (the C# default), a projected
+    /// negative balance is annotated onto `reversal_reason` instead of refused.
+    pub enforce_non_negative_reversal: bool,
 }

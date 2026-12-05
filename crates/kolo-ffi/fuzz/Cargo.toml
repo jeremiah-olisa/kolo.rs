@@ -1,0 +1,33 @@
+# Standalone deterministic ABI harness for `kolo-ffi`.
+#
+# It is deliberately NOT a member of the kolo.rs workspace: it must be
+# buildable with no nightly toolchain and no network. The empty `[workspace]`
+# table below stops Cargo from treating this directory as part of the parent
+# workspace.
+[workspace]
+
+[package]
+name = "kolo-ffi-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Deterministic malformed-input harness for the kolo C ABI"
+
+[[bin]]
+name = "ffi-fuzz"
+path = "src/main.rs"
+
+[dependencies]
+kolo-ffi = { path = ".." }
+# The direct decoder probes deserialize the *exact* request types each
+# registered action uses. This exercises the 27 decoders without needing a
+# live Postgres ledger.
+kolo-service = { path = "../../kolo-service" }
+serde = "1"
+serde_json = "1"
+
+# Keep unwinding enabled: the production cdylib uses the default strategy, and
+# a panic that reaches an `extern "C"` boundary must abort rather than being
+# silently caught by the harness.
+[profile.release]
+debug = 1

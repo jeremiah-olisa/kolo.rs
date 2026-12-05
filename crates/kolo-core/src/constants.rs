@@ -12,8 +12,20 @@ pub const DEFAULT_SCHEMA: &str = "finance";
 /// Permission a caller must hold to post a journal entry.
 pub const REALM_JOURNAL_POST: &str = "finance.journal.post";
 
+/// Permission a caller must hold to reverse a journal entry.
+pub const REALM_JOURNAL_REVERSE: &str = "finance.journal.reverse";
+
 /// Permission a caller must hold to read journal entries.
 pub const REALM_JOURNAL_READ: &str = "finance.journal.read";
+
+/// Permission a caller must hold to read the chart of accounts and balances.
+pub const REALM_ACCOUNT_READ: &str = "finance.account.read";
+
+/// Permission a caller must hold to read books and reconciliation reports.
+pub const REALM_BOOK_READ: &str = "finance.book.read";
+
+/// Permission a caller must hold to verify integrity and view audit trails.
+pub const REALM_AUDIT_VIEW: &str = "finance.audit.view";
 
 /// Permission a caller must hold to manage accounts.
 pub const REALM_ACCOUNT_MANAGE: &str = "finance.account.manage";

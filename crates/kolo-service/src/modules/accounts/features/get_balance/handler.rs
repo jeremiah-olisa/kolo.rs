@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
 use kolo_core::reads::{BalanceMode, BalanceQuery, BalanceReading};
-use kolo_core::records::{REALM_ACCOUNT_MANAGE, REALM_REPORT_READ};
+use kolo_core::records::{REALM_ACCOUNT_READ, REALM_REPORT_READ};
 use kolo_core::{KoloError, LedgerId};
 
 use super::command::GetBalanceCommand;
@@ -16,7 +16,7 @@ impl Action for GetBalanceCommand {
     async fn execute(self, ctx: &ActionContext) -> Result<Self::Output, KoloError> {
         // A balance is report data; account managers may also read it.
         if ctx.require(REALM_REPORT_READ).is_err() {
-            ctx.require(REALM_ACCOUNT_MANAGE)?;
+            ctx.require(REALM_ACCOUNT_READ)?;
         }
 
         let account_id = LedgerId::parse_dotnet_str(&self.account_id)

@@ -1,0 +1,65 @@
+# kolo C ABI ASan / RSS gate
+# command: bash scripts/asan-ffi.sh
+# build_sha: fbfd4f2c0458
+# dirty_files: 67
+# host: aarch64-apple-darwin
+# started_utc: 2026-12-05T09:01:36Z
+# cargo_fuzz: not_available
+
+## toolchains
+stable-aarch64-apple-darwin (active, default)
+
+## ASan: NOT_RUN
+# reason: nightly toolchain with -Zsanitizer=address is unavailable: rustup toolchain list => stable-aarch64-apple-darwin (active, default)
+## fallback: normal build + 10,000-call RSS/handle loop
+    Finished `release` profile [optimized + debuginfo] target(s) in 6.14s
+ffi-rss: init[invalid_dsn] -> 3
+ffi-rss: init[invalid_key_base64] -> 2
+ffi-rss: init[short_key] -> 2
+ffi-rss: init[invalid_organisation] -> 1
+ffi-rss: init[null_database_url] -> 1
+ffi-rss: init[null_key] -> 2
+{
+  "build_sha": "fbfd4f2c0458",
+  "calls": 10000,
+  "cargo_fuzz": "not_available",
+  "command": "bash scripts/asan-ffi.sh",
+  "duration_ms": 1408,
+  "fds": {
+    "baseline": 6,
+    "final": 6,
+    "stable": true
+  },
+  "kolo_free_null_calls": 1,
+  "mode": "no-ledger-boundary",
+  "panics": 0,
+  "rss_kb": {
+    "baseline": 7184,
+    "batches": [
+      7216,
+      7216,
+      7216,
+      7232,
+      7232,
+      7232,
+      7232,
+      7248,
+      7248,
+      7248
+    ],
+    "final": 7248,
+    "growth_final": 64,
+    "growth_peak": 64,
+    "monotonic_increases": 0,
+    "peak": 7248
+  },
+  "schema": "kolo-ffi-rss/1",
+  "status": "PASS",
+  "thresholds_kb": {
+    "max_final_delta": 8192,
+    "max_growth": 16384,
+    "max_monotonic_increases": 8
+  },
+  "timestamp_utc": "20261205T090145Z",
+  "warmup_calls": 1000
+}

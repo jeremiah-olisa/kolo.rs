@@ -1,0 +1,197 @@
+{
+  "evidence": "day7-javascript-decision",
+  "schema_version": 1,
+  "timestamp_utc": "20261205T084540Z",
+  "build_sha": "fbfd4f2c04583264c2d712d0667353ef2dd8bc2d",
+  "build_sha12": "fbfd4f2c0458",
+  "decision": {
+    "id": "D1",
+    "question": "Is the JavaScript/Bun door wanted?",
+    "default": "dropped",
+    "trigger": "D2",
+    "rule": "Reinstate only when all four D2 conditions hold."
+  },
+  "consumer_search": [
+    {
+      "id": "package_json",
+      "description": "Find every package.json outside build output and dependency trees.",
+      "command": "find . -name package.json -not -path './target/*' -not -path './.git/*' -not -path './node_modules/*' -not -path './.venv/*' -print",
+      "exit_code": 0,
+      "match_count": 0,
+      "matches": [],
+      "truncated": false,
+      "stderr": ""
+    },
+    {
+      "id": "package_json_kolo_reference",
+      "description": "Look for a package.json that names kolo, @kolo/, or kolo-node.",
+      "command": "grep -rn --include=package.json -E '\"kolo\"|kolo-node|@kolo/' . --exclude-dir=target --exclude-dir=.git --exclude-dir=node_modules",
+      "exit_code": 1,
+      "match_count": 0,
+      "matches": [],
+      "truncated": false,
+      "stderr": ""
+    },
+    {
+      "id": "crates_node",
+      "description": "Look for a kolo-node (or napi) crate under crates/.",
+      "command": "find crates -maxdepth 1 -type d \\( -iname '*node*' -o -iname '*napi*' \\) -print",
+      "exit_code": 0,
+      "match_count": 0,
+      "matches": [],
+      "truncated": false,
+      "stderr": ""
+    },
+    {
+      "id": "crates_directory",
+      "description": "List the workspace crates for the artifact record.",
+      "command": "ls -1 crates",
+      "exit_code": 0,
+      "match_count": 10,
+      "matches": [
+        "kolo-app",
+        "kolo-archtests",
+        "kolo-conformance",
+        "kolo-core",
+        "kolo-differential",
+        "kolo-ffi",
+        "kolo-jobs",
+        "kolo-server",
+        "kolo-service",
+        "kolo-store-postgres"
+      ],
+      "truncated": false,
+      "stderr": ""
+    },
+    {
+      "id": "napi_references",
+      "description": "Look for napi-rs / napi-build / @napi-rs references in manifests or code.",
+      "command": "grep -rn -E 'napi-rs|napi-build|@napi-rs|\\bnapi_\\b' --include='Cargo.toml' --include='Cargo.lock' --include='*.rs' --include='*.json' . --exclude-dir=target --exclude-dir=.git --exclude-dir=node_modules",
+      "exit_code": 1,
+      "match_count": 0,
+      "matches": [],
+      "truncated": false,
+      "stderr": ""
+    },
+    {
+      "id": "js_consumer_imports",
+      "description": "Look for JS/TS code that imports the binding.",
+      "command": "grep -rn -E \"from ['\\\"]kolo['\\\"]|require\\\\(['\\\"]kolo['\\\"]\\\\)|@kolo/|kolo-node\" --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.cjs' . --exclude-dir=target --exclude-dir=.git --exclude-dir=node_modules",
+      "exit_code": 1,
+      "match_count": 0,
+      "matches": [],
+      "truncated": false,
+      "stderr": ""
+    },
+    {
+      "id": "bun_artifacts",
+      "description": "Look for a Bun lockfile or configuration.",
+      "command": "find . \\( -name 'bun.lockb' -o -name 'bun.lock' -o -name 'bunfig.toml' \\) -not -path './target/*' -not -path './.git/*' -print",
+      "exit_code": 0,
+      "match_count": 0,
+      "matches": [],
+      "truncated": false,
+      "stderr": ""
+    },
+    {
+      "id": "typescript_files",
+      "description": "List TypeScript/JavaScript source files that could host a consumer.",
+      "command": "find . \\( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \\) -not -path './target/*' -not -path './.git/*' -not -path './node_modules/*' -print",
+      "exit_code": 0,
+      "match_count": 0,
+      "matches": [],
+      "truncated": false,
+      "stderr": ""
+    },
+    {
+      "id": "owner",
+      "description": "Look for a CODEOWNERS entry nominating a JS/Bun owner.",
+      "command": "grep -rn -E 'kolo-node|javascript|typescript|bun' CODEOWNERS .github/CODEOWNERS 2>/dev/null",
+      "exit_code": 2,
+      "match_count": 0,
+      "matches": [],
+      "truncated": false,
+      "stderr": ""
+    },
+    {
+      "id": "acceptance_test",
+      "description": "Look for a committed Bun/napi acceptance test for the binding.",
+      "command": "find . \\( -iname '*bun*test*' -o -iname '*napi*test*' -o -path '*kolo-node*' \\) -not -path './target/*' -not -path './.git/*' -print",
+      "exit_code": 0,
+      "match_count": 0,
+      "matches": [],
+      "truncated": false,
+      "stderr": ""
+    }
+  ],
+  "search_summary": {
+    "package_json": 0,
+    "package_json_kolo_reference": 0,
+    "crates_node": 0,
+    "napi_references": 0,
+    "js_consumer_imports": 0,
+    "bun_artifacts": 0,
+    "typescript_files": 0,
+    "owner": 0,
+    "acceptance_test": 0,
+    "kolo_node_crate_present": false,
+    "napi_rs_present": false,
+    "bun_artifacts_present": false
+  },
+  "trigger": {
+    "D2_a_named_consumer": {
+      "label": "a named consumer repository or path",
+      "satisfied": false,
+      "evidence": {
+        "package_json_count": 0,
+        "package_json_kolo_reference_count": 0,
+        "searches": [
+          "package_json",
+          "package_json_kolo_reference"
+        ]
+      }
+    },
+    "D2_b_committed_integration_target": {
+      "label": "a committed integration target that imports the binding",
+      "satisfied": false,
+      "evidence": {
+        "js_consumer_import_count": 0,
+        "package_json_kolo_reference_count": 0,
+        "searches": [
+          "js_consumer_imports",
+          "package_json_kolo_reference"
+        ]
+      }
+    },
+    "D2_c_named_owner": {
+      "label": "a named owner",
+      "satisfied": false,
+      "evidence": {
+        "codeowners_match_count": 0,
+        "searches": [
+          "owner"
+        ]
+      }
+    },
+    "D2_d_acceptance_test_listed": {
+      "label": "the consumer's acceptance test listed in the plan",
+      "satisfied": false,
+      "evidence": {
+        "acceptance_test_match_count": 0,
+        "searches": [
+          "acceptance_test"
+        ]
+      }
+    }
+  },
+  "trigger_all_satisfied": false,
+  "outcome": "dropped",
+  "scope_consequence": {
+    "javascript_door": "not_built",
+    "FR-D7-02": "not_applicable",
+    "FR-D7-03": "not_applicable",
+    "reason": "D2 (a)-(d) are all false. The JavaScript door is dropped and the conditional napi-rs binding and Bun integration test are not built."
+  },
+  "day8_scope_unaffected": true,
+  "guard": "T-D7-002 fails if crates/kolo-node, a napi-rs dependency, or a package.json importing kolo appears without a matching entry here."
+}

@@ -1,0 +1,123 @@
+{
+  "aborts": 0,
+  "build_sha": "fbfd4f2c0458",
+  "call_as_cases": 600,
+  "cargo_fuzz": "not_available",
+  "cases": 12000,
+  "cases_executed": 12000,
+  "cases_generated": 12000,
+  "categories": {
+    "array": 729,
+    "byte_flip": 756,
+    "corpus_malformed_json": 47,
+    "corpus_truncated": 11,
+    "deep_nesting": 756,
+    "duplicate_key": 756,
+    "embedded_nul": 758,
+    "empty": 729,
+    "hostile_keys": 729,
+    "huge_length": 4,
+    "huge_number": 756,
+    "huge_string": 729,
+    "invalid_utf8": 758,
+    "missing_close": 729,
+    "null_pointer": 3,
+    "random_bytes": 756,
+    "random_mutation": 24,
+    "scalar": 729,
+    "trailing_junk": 729,
+    "truncation": 756,
+    "wrong_type": 756
+  },
+  "command": "bash scripts/ffi-fuzz.sh",
+  "deadline_hit": false,
+  "decode_cases_deferred": 12000,
+  "decode_path_reached_via_ffi": false,
+  "decoder_panics": 0,
+  "decoder_probes": {
+    "accepted": 932,
+    "non_utf8": 1878,
+    "panics": 0,
+    "rejected": 8321,
+    "total": 11996,
+    "unknown_operation": 865
+  },
+  "duration": 5143,
+  "duration_ms": 5143,
+  "findings": [],
+  "generation_probe_panics": 0,
+  "init": {
+    "bad_config_calls": 6,
+    "live": false,
+    "return_codes": [
+      {
+        "case": "invalid_dsn",
+        "code": 3
+      },
+      {
+        "case": "invalid_key_base64",
+        "code": 2
+      },
+      {
+        "case": "short_key",
+        "code": 2
+      },
+      {
+        "case": "invalid_organisation",
+        "code": 1
+      },
+      {
+        "case": "null_database_url",
+        "code": 1
+      },
+      {
+        "case": "null_key",
+        "code": 2
+      }
+    ]
+  },
+  "invalid_utf8_operation_cases": 1,
+  "kolo_free_null_calls": 2,
+  "ledger_skipped": 0,
+  "mode": "deterministic-no-db",
+  "null_results": 0,
+  "oom": 0,
+  "operation_case_counts": {
+    "accounts.create_account": 421,
+    "accounts.get_account_balance": 408,
+    "accounts.get_balance": 404,
+    "accounts.get_book_balance": 413,
+    "accounts.list_accounts": 411,
+    "accounts.update_account": 405,
+    "audit.verify_chain": 408,
+    "audit.verify_integrity": 404,
+    "books.create": 406,
+    "books.list": 405,
+    "books.reconcile": 408,
+    "closing.close_period": 408,
+    "journal.entry_reference": 414,
+    "journal.next_sequence_number": 400,
+    "journal.record_entry": 404,
+    "journal.reverse_entry": 410,
+    "journal.validate_entry": 411,
+    "periods.ensure": 404,
+    "periods.ensure_future": 411,
+    "periods.is_locked": 413,
+    "periods.lock": 397,
+    "periods.unlock": 415,
+    "reporting.export_csv": 392,
+    "reporting.general_ledger": 411,
+    "reporting.journal_entry_detail": 406,
+    "reporting.list_journal_entries": 405,
+    "reporting.trial_balance": 392
+  },
+  "operations_covered": 27,
+  "operations_missing": [],
+  "panics": 0,
+  "schema": "kolo-ffi-fuzz/1",
+  "seed": "0x9e3779b97f4a7c15",
+  "skip_reason": "kolo_init needs a reachable Postgres; without one kolo_call returns configuration_invalid before JSON decode. The 27 decoders are exercised by decoder_probes.",
+  "status": "PASS",
+  "timestamp_utc": "20261205T090135Z",
+  "unknown_operation_cases": 1010
+}

@@ -101,3 +101,9 @@ pub(crate) const AUDIT_GENESIS_HASH: &str = "GENESIS";
 
 /// Preimage version prefix for the `FinanceAuditEntries` access chain.
 pub(crate) const AUDIT_CHAIN_VERSION: &str = "audit-v2";
+
+/// Stored snapshot prefixes a `verify_snapshots` scan examines by default.
+pub(crate) const DEFAULT_SNAPSHOT_SAMPLE_SIZE: usize = 100;
+
+/// Hard ceiling on snapshot prefixes one scan may examine.
+pub(crate) const MAX_SNAPSHOT_SAMPLE_SIZE: usize = 1_000;

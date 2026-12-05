@@ -14,6 +14,7 @@ kolo-core = { path = "../kolo-core" }
 sqlx.workspace = true
 uuid.workspace = true
 tokio = { workspace = true, features = ["time", "sync"] }
+log = "0.4"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

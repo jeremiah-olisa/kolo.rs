@@ -2,7 +2,7 @@ use super::command::GetBookBalanceQuery;
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
 use kolo_core::reads::{BalanceMode, BalanceQuery};
-use kolo_core::records::{REALM_ACCOUNT_MANAGE, REALM_REPORT_READ};
+use kolo_core::records::{REALM_ACCOUNT_READ, REALM_REPORT_READ};
 use kolo_core::{KoloError, LedgerId};
 
 pub use super::response::GetBookBalanceResponse;
@@ -13,7 +13,7 @@ impl Action for GetBookBalanceQuery {
     const NAME: &'static str = "accounts.get_book_balance";
     async fn execute(self, ctx: &ActionContext) -> Result<Self::Output, KoloError> {
         if ctx.require(REALM_REPORT_READ).is_err() {
-            ctx.require(REALM_ACCOUNT_MANAGE)?;
+            ctx.require(REALM_ACCOUNT_READ)?;
         }
         let account_id = LedgerId::parse_dotnet_str(&self.account_id)
             .map_err(|_| KoloError::Validation("invalid account_id".into()))?;

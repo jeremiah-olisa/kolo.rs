@@ -1,42 +1,37 @@
+//! Operation dispatch for `kolo_call` and `kolo_call_as`.
+
 use std::ffi::c_char;
 
 use kolo_core::KoloError;
 use serde_json::Value;
 
+use crate::errors;
+use crate::runtime_probe;
 use crate::state::{State, STATE};
-use crate::strings::{leak, read_string};
+use crate::strings::read_string;
+use crate::test_hooks;
 
-/// Forward one `call(op, json)` as the ledger's fixed principal.
+/// Forward one `call(op, json)` as the ledger's wildcard init principal.
 ///
 /// # Safety
 /// `operation` and `request_json` must be null or valid NUL-terminated UTF-8
 /// strings.
 pub(crate) unsafe fn call(operation: *const c_char, request_json: *const c_char) -> *mut c_char {
-    let (operation, request_json) = match (unsafe { read_string(operation) }, unsafe {
-        read_string(request_json)
-    }) {
-        (Ok(operation), Ok(request_json)) => (operation, request_json),
-        _ => return leak("{\"code\":\"validation_failed\",\"message\":\"invalid C string\"}"),
+    if runtime_probe::has_current_runtime() {
+        return errors::runtime_conflict();
+    }
+    let pair = unsafe { read_pair(operation, request_json) };
+    let (operation, request_json) = match pair {
+        Ok(pair) => pair,
+        Err(error) => return errors::kolo(&error),
     };
+    if let Some(body) = test_hooks::dispatch(&operation, &request_json) {
+        return body;
+    }
     let Some(state) = STATE.get() else {
-        return leak("{\"code\":\"configuration_invalid\",\"message\":\"not initialised\"}");
+        return errors::not_initialised();
     };
-    invoke(state, &operation, &request_json)
-}
-
-fn invoke(state: &State, operation: &str, request_json: &str) -> *mut c_char {
-    let request: Value = match serde_json::from_str(request_json) {
-        Ok(request) => request,
-        Err(error) => return leak(&validation_failure(&error)),
-    };
-    let value = match state
-        .runtime
-        .block_on(state.ledger.call(operation, request))
-    {
-        Ok(value) => value,
-        Err(error) => error_value(&error),
-    };
-    leak(&value.to_string())
+    dispatch(state, &operation, &request_json)
 }
 
 /// Forward one `call(op, json)` as the principal in a verified HS256 token.
@@ -49,59 +44,72 @@ pub(crate) unsafe fn call_as(
     operation: *const c_char,
     request_json: *const c_char,
 ) -> *mut c_char {
-    let (token, secret, operation, request_json) = match (
-        unsafe { read_string(token) },
-        unsafe { read_string(auth_secret) },
-        unsafe { read_string(operation) },
-        unsafe { read_string(request_json) },
-    ) {
-        (Ok(token), Ok(secret), Ok(operation), Ok(request_json)) => {
-            (token, secret, operation, request_json)
-        }
-        _ => return leak("{\"code\":\"unauthorized\",\"message\":\"invalid C string\"}"),
+    if runtime_probe::has_current_runtime() {
+        return errors::runtime_conflict();
+    }
+    let Some((token, secret)) = (unsafe { read_auth(token, auth_secret) }) else {
+        return errors::unauthorized("invalid C string");
+    };
+    let Ok((operation, request_json)) = (unsafe { read_pair(operation, request_json) }) else {
+        return errors::unauthorized("invalid C string");
     };
     let Some(state) = STATE.get() else {
-        return leak("{\"code\":\"configuration_invalid\",\"message\":\"not initialised\"}");
+        return errors::not_initialised();
     };
     let auth = kolo_server::AuthConfig::hs256(secret.as_bytes());
     let Some(principal) = auth.principal_from_token(&token) else {
-        return leak("{\"code\":\"unauthorized\",\"message\":\"invalid bearer token\"}");
+        return errors::unauthorized("invalid bearer token");
     };
-    invoke_as(state, principal, &operation, &request_json)
+    dispatch_as(state, principal, &operation, &request_json)
 }
 
-fn invoke_as(
+unsafe fn read_pair(
+    operation: *const c_char,
+    request_json: *const c_char,
+) -> Result<(String, String), KoloError> {
+    Ok((unsafe { read_string(operation) }?, unsafe {
+        read_string(request_json)
+    }?))
+}
+
+unsafe fn read_auth(token: *const c_char, auth_secret: *const c_char) -> Option<(String, String)> {
+    Some((
+        unsafe { read_string(token) }.ok()?,
+        unsafe { read_string(auth_secret) }.ok()?,
+    ))
+}
+
+fn dispatch(state: &State, operation: &str, request_json: &str) -> *mut c_char {
+    let request = match parse_request(request_json) {
+        Ok(request) => request,
+        Err(error) => return errors::kolo(&error),
+    };
+    match state
+        .runtime
+        .block_on(state.ledger.call(operation, request))
+    {
+        Ok(value) => errors::value(&value),
+        Err(error) => errors::kolo(&error),
+    }
+}
+
+fn dispatch_as(
     state: &State,
     principal: kolo_core::Principal,
     operation: &str,
     request_json: &str,
 ) -> *mut c_char {
-    let request: Value = match serde_json::from_str(request_json) {
+    let request = match parse_request(request_json) {
         Ok(request) => request,
-        Err(error) => return leak(&validation_failure(&error)),
+        Err(error) => return errors::kolo(&error),
     };
-    let value = match state.runtime.block_on(
-        state
-            .ledger
-            .with_principal(principal)
-            .call(operation, request),
-    ) {
-        Ok(value) => value,
-        Err(error) => error_value(&error),
-    };
-    leak(&value.to_string())
+    let ledger = state.ledger.with_principal(principal);
+    match state.runtime.block_on(ledger.call(operation, request)) {
+        Ok(value) => errors::value(&value),
+        Err(error) => errors::kolo(&error),
+    }
 }
 
-fn validation_failure(error: &serde_json::Error) -> String {
-    format!(
-        "{{\"code\":\"validation_failed\",\"message\":{}}}",
-        serde_json::to_string(&error.to_string()).unwrap_or_default()
-    )
-}
-
-fn error_value(error: &KoloError) -> Value {
-    serde_json::json!({
-        "code": error.code(),
-        "message": error.to_string(),
-    })
+fn parse_request(request_json: &str) -> Result<Value, KoloError> {
+    serde_json::from_str(request_json).map_err(KoloError::Serialization)
 }

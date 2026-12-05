@@ -74,7 +74,8 @@ jobs:
           for migration in crates/kolo-store-postgres/migrations/0001_init.sql \
             crates/kolo-store-postgres/migrations/0002_append_only_truncate_guards.sql \
             crates/kolo-store-postgres/migrations/0003_balance_snapshots.sql \
-            crates/kolo-store-postgres/migrations/0004_read_indexes.sql; do
+            crates/kolo-store-postgres/migrations/0004_read_indexes.sql \
+            crates/kolo-store-postgres/migrations/0006_snapshot_row_hash.sql; do
             psql "postgres://postgres:postgres@127.0.0.1:5439/postgres" \
               -v ON_ERROR_STOP=1 -q -f "$migration"
           done
@@ -92,6 +93,58 @@ jobs:
           KOLO_TEST_ADMIN_URL: postgres://postgres:postgres@127.0.0.1:5439/postgres
           KOLO_RLS_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5439/kolo_rls_test
         run: ./scripts/gate-rls.sh
+
+  ffi:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5439:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: apply migrations
+        run: |
+          for migration in crates/kolo-store-postgres/migrations/000*.sql; do
+            psql "postgres://postgres:postgres@127.0.0.1:5439/postgres" \
+              -v ON_ERROR_STOP=1 -q -f "$migration"
+          done
+      - name: C ABI tests
+        env:
+          KOLO_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5439/postgres
+        run: |
+          cargo test -p kolo-ffi
+          cargo test -p kolo-ffi --features panic-test
+      - name: header drift
+        run: |
+          cargo install cbindgen --version 0.29.4 --locked
+          ./scripts/check-ffi-header.sh
+
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: deterministic FFI fuzz
+        run: ./scripts/ffi-fuzz.sh
+
+  sanitizer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - name: ASan + leak run
+        run: ./scripts/asan-ffi.sh
 
   docker:
     runs-on: ubuntu-latest

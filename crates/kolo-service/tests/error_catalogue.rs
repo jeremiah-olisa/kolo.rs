@@ -1,7 +1,7 @@
 //! Error catalogue, redaction, and operation registry tests.
 //!
 //! Covers:
-//! - T-OPS-001: Exact count (27) and names of registered operations in `default_ledger`.
+//! - T-OPS-001: Exact count (28) and names of registered operations in `default_ledger`.
 //! - T-ERR-001..007: Every `KoloError` variant maps to its stable `.code()`.
 //! - T-ERR-008..009: Malformed JSON / UUID / decimal / date inputs return `Validation` or `Serialization`, never panic.
 //! - T-ERR-010: Unknown operation returns `NotFound`.
@@ -47,10 +47,10 @@ fn test_ledger() -> Ledger {
 }
 
 #[test]
-fn t_ops_001_all_27_operations_are_registered() {
+fn t_ops_001_all_28_operations_are_registered() {
     let ledger = test_ledger();
     let ops = ledger.operations();
-    assert_eq!(ops.len(), 27, "expected exactly 27 operations, got {ops:?}");
+    assert_eq!(ops.len(), 28, "expected exactly 28 operations, got {ops:?}");
 
     let expected: BTreeSet<&'static str> = [
         "accounts.create_account",
@@ -61,6 +61,7 @@ fn t_ops_001_all_27_operations_are_registered() {
         "accounts.update_account",
         "audit.verify_chain",
         "audit.verify_integrity",
+        "audit.verify_snapshots",
         "books.create",
         "books.list",
         "books.reconcile",

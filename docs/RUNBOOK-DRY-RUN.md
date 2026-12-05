@@ -71,7 +71,7 @@ Open `docs/RUNBOOK.md` §1 and verify each precondition can actually be checked:
 
 Run the clean-source drill. The empty `KOLO_SOURCE_URL` is what selects clean
 mode; without it the script drills the default source database instead. Clean
-mode rebuilds `kolo_restore_source` from migrations `0001..0004` plus the demo
+mode rebuilds `kolo_restore_source` from migrations `0001..0004` and `0006` plus the demo
 seed, proves the source has zero violations, then dumps and restores it. Clean
 mode proves this checklist is executable (the procedure gate); it is **not**
 production restore evidence, because its demo hashes are synthetic. For

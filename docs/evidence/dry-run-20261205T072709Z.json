@@ -1,0 +1,56 @@
+{
+  "evidence": "non-author-dry-run",
+  "timestamp_utc": "2026-12-05T07:28:10Z",
+  "status": "PASS",
+  "build_sha": "9a85d4d97d88466fb4730a1f0f3da48cf30f0e21",
+  "build_dirty": false,
+  "mode": "clean",
+  "executor": {
+    "name": "JEREMIAH OLISA",
+    "email": "jeremiaholisa453+non@gmail.com",
+    "role": "SRE",
+    "kind": "human",
+    "attested_non_author": true
+  },
+  "author_guard": {
+    "authors_rejected": [
+      "jeremiaholisa453@gmail.com"
+    ],
+    "passed": true
+  },
+  "verified_by": "non-author-dry-run.sh",
+  "restore": {
+    "file": "restore-20261205T072710Z.json",
+    "status": "PASS",
+    "mode": "clean",
+    "elapsed_seconds": 41,
+    "tables_matched": 7,
+    "violations_total": 0,
+    "dump_sha256": "c76fe4905e55a47e8301406ad2838ab956a31e9eaec4be31bae4519bb802e69d"
+  },
+  "rollback": {
+    "file": "rollback-20261205T072751Z.json",
+    "status": "PASS",
+    "elapsed_seconds": 9,
+    "within_budget": true,
+    "violations_total": 0,
+    "journal_chain_breaks": 0,
+    "baseline_journal_chain_breaks": 0,
+    "audit_chain_breaks": 0,
+    "baseline_audit_chain_breaks": 0
+  },
+  "checklist": {
+    "docs/RUNBOOK-DRY-RUN.md#3 restore drill": "PASS",
+    "docs/RUNBOOK-DRY-RUN.md#4 rollback rehearsal": "PASS",
+    "timings within 900 s": true,
+    "no new integrity violations": true
+  },
+  "signature": {
+    "status": "signed",
+    "algorithm": "ssh",
+    "key": "/Users/jerrydepredator/.ssh/kolo_dryrun_ed25519",
+    "fingerprint": "SHA256:YYTSxU9bAt2vdNYYNvAUgTP5XySCLF1Rmf+iXJvTgbA",
+    "file": "dry-run-20261205T072709Z.json.sig",
+    "verified": null
+  }
+}

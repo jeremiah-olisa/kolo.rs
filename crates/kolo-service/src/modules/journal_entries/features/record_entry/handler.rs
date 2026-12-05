@@ -3,6 +3,7 @@ use kolo_core::action::{Action, ActionContext};
 use kolo_core::ports::{NewJournalEntry, NewJournalLine};
 use kolo_core::records::{JournalEntryV3, REALM_JOURNAL_POST};
 use kolo_core::KoloError;
+use kolo_core::LedgerId;
 
 use super::command::RecordEntryCommand;
 use super::validator::validate;
@@ -27,8 +28,9 @@ impl Action for RecordEntryCommand {
             created_at,
         )?;
 
+        let organisation_id = write_organisation(ctx);
         let request = NewJournalEntry {
-            organisation_id: ctx.tenant_id(),
+            organisation_id,
             book_id: validated.book_id,
             reference: self.reference.trim().to_owned(),
             description: self.description,
@@ -48,6 +50,7 @@ impl Action for RecordEntryCommand {
             reversed_entry_id: None,
             reversal_reason: None,
             allow_system_accounts: ctx.config.allow_system_account_posting,
+            enforce_non_negative_reversal: false,
             lines: validated
                 .lines
                 .into_iter()
@@ -121,4 +124,14 @@ fn approval_attribution(
         Some(approver.to_owned()),
         Some(approved_at.unwrap_or(created_at)),
     ))
+}
+
+/// The chain a write belongs to. Tenant scoping is on by default; the legacy
+/// switch writes to the global null-organisation band.
+fn write_organisation(ctx: &ActionContext) -> Option<LedgerId> {
+    if ctx.config.use_tenant_scoped_ledger {
+        ctx.tenant_id()
+    } else {
+        None
+    }
 }

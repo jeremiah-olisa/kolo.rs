@@ -229,6 +229,156 @@ impl PostgresStore {
         }
         Ok(())
     }
+
+    /// Load the mutable policy fields needed to admit or refuse an update.
+    ///
+    /// Returns `(type, allow_contra, minimum_balance, code)`.
+    async fn load_account_policy(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        account_id: LedgerId,
+        organisation_id: Option<LedgerId>,
+    ) -> Result<(AccountType, bool, Option<Money>, String), KoloError> {
+        let row: Option<(String, bool, Option<String>, String)> = sqlx::query_as(&format!(
+            r#"SELECT a."Type", a."AllowContraNormalPosting", a."MinimumBalance"::text, a."Code"
+               FROM {schema}."Accounts" a
+               WHERE a."Id" = $1::uuid
+                 AND a."OrganisationId" IS NOT DISTINCT FROM $2::uuid"#,
+            schema = self.schema
+        ))
+        .bind(account_id.to_string())
+        .bind(organisation_id.map(|id| id.to_string()))
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(|error| self.map_store_error("update_account", error))?;
+        let Some((account_type, allow_contra, minimum_balance, code)) = row else {
+            return Err(KoloError::NotFound(format!(
+                "Account {account_id} not found."
+            )));
+        };
+        let account_type = account_type_from_text(&account_type)
+            .ok_or_else(|| KoloError::Store("unknown account type".to_owned()))?;
+        let minimum_balance = minimum_balance
+            .map(|value| Money::parse(&value))
+            .transpose()?;
+        Ok((account_type, allow_contra, minimum_balance, code))
+    }
+
+    /// C# `EnsureContraNormalPostingIsMutableAsync`: disabling the opt-in is
+    /// refused while any contra-side line exists, because a later full reversal
+    /// of that line would throw and leave the correction impossible.
+    async fn assert_contra_normal_change_allowed(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        account_id: LedgerId,
+        account_type: AccountType,
+        current: bool,
+        code: &str,
+        requested: bool,
+    ) -> Result<(), KoloError> {
+        if requested == current || requested {
+            return Ok(());
+        }
+        let contra_entry = match account_type {
+            AccountType::Asset | AccountType::Expense => "Credit",
+            AccountType::Liability | AccountType::Equity | AccountType::Revenue => "Debit",
+        };
+        let exists: bool = sqlx::query_scalar(&format!(
+            r#"SELECT EXISTS (
+                   SELECT 1 FROM {schema}."JournalLines" l
+                   WHERE l."AccountId" = $1::uuid AND l."EntryType" = $2
+               )"#,
+            schema = self.schema
+        ))
+        .bind(account_id.to_string())
+        .bind(contra_entry)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(|error| self.map_store_error("update_account", error))?;
+        if exists {
+            return Err(KoloError::Validation(format!(
+                "Account '{code}' has contra-normal journal postings; \
+                 AllowContraNormalPosting cannot be disabled."
+            )));
+        }
+        Ok(())
+    }
+
+    /// Current natural balance across the tenant's postings (C# `GetBalanceAsync`).
+    async fn current_natural_balance(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        account_id: LedgerId,
+        organisation_id: Option<LedgerId>,
+        account_type: AccountType,
+    ) -> Result<Money, KoloError> {
+        let (debits, credits): (String, String) = sqlx::query_as(&format!(
+            r#"SELECT
+                   COALESCE(SUM(CASE WHEN l."EntryType" = 'Debit' THEN l."Amount" ELSE 0 END), 0)::numeric(20,8)::text,
+                   COALESCE(SUM(CASE WHEN l."EntryType" = 'Credit' THEN l."Amount" ELSE 0 END), 0)::numeric(20,8)::text
+               FROM {schema}."JournalLines" l
+               JOIN {schema}."JournalEntries" e ON e."Id" = l."JournalEntryId"
+               WHERE l."AccountId" = $1::uuid
+                 AND e."OrganisationId" IS NOT DISTINCT FROM $2::uuid"#,
+            schema = self.schema
+        ))
+        .bind(account_id.to_string())
+        .bind(organisation_id.map(|id| id.to_string()))
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(|error| self.map_store_error("update_account", error))?;
+        let debits = Money::parse(&debits)?;
+        let credits = Money::parse(&credits)?;
+        match account_type {
+            AccountType::Asset | AccountType::Expense => debits.checked_sub(credits),
+            AccountType::Liability | AccountType::Equity | AccountType::Revenue => {
+                credits.checked_sub(debits)
+            }
+        }
+    }
+
+    /// C# floor rules: enabling the opt-in activates the stored floor, and a
+    /// new floor may not sit above the account's current balance.
+    #[allow(clippy::too_many_arguments)]
+    async fn assert_floor_change_allowed(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        account_id: LedgerId,
+        organisation_id: Option<LedgerId>,
+        account_type: AccountType,
+        current_opt_in: bool,
+        stored_floor: Option<Money>,
+        requested_opt_in: Option<bool>,
+        requested_floor: Option<Money>,
+        clear_floor: bool,
+    ) -> Result<(), KoloError> {
+        let enabling = requested_opt_in == Some(true) && !current_opt_in;
+        let new_floor = if clear_floor {
+            None
+        } else {
+            requested_floor.or(stored_floor)
+        };
+        let activates_floor = new_floor.is_some() && requested_opt_in.unwrap_or(current_opt_in);
+        if !enabling && !(requested_floor.is_some() && activates_floor) {
+            return Ok(());
+        }
+        let balance = self
+            .current_natural_balance(tx, account_id, organisation_id, account_type)
+            .await?;
+        if let Some(floor) = new_floor {
+            // Compare normalised values: `Money` derives `Ord` on raw units, so
+            // `-100.00000000 < -500` is wrong when the scales differ.
+            if balance.checked_sub(floor)?.units() < 0 {
+                return Err(KoloError::Validation(format!(
+                    "Account {account_id} current balance {} is below the minimum balance {}; \
+                     lower or clear the floor first.",
+                    balance.format_f8(),
+                    floor.format_f8()
+                )));
+            }
+        }
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -278,6 +428,37 @@ impl KoloStore for PostgresStore {
                 account_id,
                 organisation_id,
                 requested,
+            )
+            .await?;
+        }
+        if allow_contra_normal_posting.is_some()
+            || minimum_balance.is_some()
+            || clear_minimum_balance
+        {
+            let (account_type, current_opt_in, stored_floor, code) = self
+                .load_account_policy(&mut tx, account_id, organisation_id)
+                .await?;
+            if let Some(requested) = allow_contra_normal_posting {
+                self.assert_contra_normal_change_allowed(
+                    &mut tx,
+                    account_id,
+                    account_type,
+                    current_opt_in,
+                    &code,
+                    requested,
+                )
+                .await?;
+            }
+            self.assert_floor_change_allowed(
+                &mut tx,
+                account_id,
+                organisation_id,
+                account_type,
+                current_opt_in,
+                stored_floor,
+                allow_contra_normal_posting,
+                minimum_balance,
+                clear_minimum_balance,
             )
             .await?;
         }

@@ -1,0 +1,68 @@
+{
+  "schema": "kolo-ffi-asan/1",
+  "status": "NOT_RUN",
+  "asan": "not_run",
+  "reason": "nightly toolchain with -Zsanitizer=address is unavailable: rustup toolchain list => stable-aarch64-apple-darwin (active, default)",
+  "build_sha": "fbfd4f2c0458",
+  "build_dirty": true,
+  "build_dirty_files": 67,
+  "timestamp_utc": "20261205T090135Z",
+  "command": "bash scripts/asan-ffi.sh",
+  "host": "aarch64-apple-darwin",
+  "cargo_fuzz": "not_available",
+  "asan_exit_code": 0,
+  "asan_findings": 0,
+  "asan_scope": "Rust harness through the same extern C symbols; the C# P/Invoke harness is not run by this script",
+  "fallback": "rss_handle_growth",
+  "fallback_status": "PASS",
+  "fallback_exit_code": 0,
+  "fallback_result": {
+    "build_sha": "fbfd4f2c0458",
+    "calls": 10000,
+    "cargo_fuzz": "not_available",
+    "command": "bash scripts/asan-ffi.sh",
+    "duration_ms": 1408,
+    "fds": {
+      "baseline": 6,
+      "final": 6,
+      "stable": true
+    },
+    "kolo_free_null_calls": 1,
+    "mode": "no-ledger-boundary",
+    "panics": 0,
+    "rss_kb": {
+      "baseline": 7184,
+      "batches": [
+        7216,
+        7216,
+        7216,
+        7232,
+        7232,
+        7232,
+        7232,
+        7248,
+        7248,
+        7248
+      ],
+      "final": 7248,
+      "growth_final": 64,
+      "growth_peak": 64,
+      "monotonic_increases": 0,
+      "peak": 7248
+    },
+    "schema": "kolo-ffi-rss/1",
+    "status": "PASS",
+    "thresholds_kb": {
+      "max_final_delta": 8192,
+      "max_growth": 16384,
+      "max_monotonic_increases": 8
+    },
+    "timestamp_utc": "20261205T090145Z",
+    "warmup_calls": 1000
+  },
+  "log": "asan-fbfd4f2c0458-20261205T090135Z.log",
+  "findings": [
+    "ASan did not run; no sanitizer claim is made.",
+    "Fallback RSS/handle status: PASS"
+  ]
+}

@@ -66,6 +66,13 @@ async fn snapshot_and_authoritative_balances_agree() {
     assert_eq!(authoritative.net_debit_positive.format_f8(), "15.00000000");
     assert_eq!(authoritative.delta_lines, 2);
 
+    // Build the snapshot through the real path so it carries a RowHash; a
+    // hand-inserted row without one is (correctly) unservable.
+    store
+        .build_balance_snapshot(organisation, id(&fixture.book), cash, 1)
+        .await
+        .expect("seed snapshot at sequence 1");
+
     let snapshot = store
         .read_balance(BalanceQuery {
             organisation_id: organisation,
@@ -180,8 +187,6 @@ FROM finance."JournalEntries" e WHERE e."OrganisationId"='{tenant}'::uuid AND e.
 INSERT INTO finance."JournalLines" ("Id","JournalEntryId","AccountId","Amount","EntryType","Currency","Description","CreatedByUserId","BalanceBefore","BalanceAfter")
 SELECT gen_random_uuid(), e."Id", '{payable}'::uuid, 5.00000000, 'Credit', 'NGN', null, 'u1', 10.00000000, 15.00000000
 FROM finance."JournalEntries" e WHERE e."OrganisationId"='{tenant}'::uuid AND e."SequenceNumber"=2;
-INSERT INTO finance."BalanceSnapshots" ("OrganisationId","BookId","AccountId","ThroughSequenceNumber","NetDebitPositive","ChainHash")
-VALUES ('{tenant}','{book}','{cash}',1,10.00000000,repeat('a',64));
 "#,
         tenant = fixture.tenant,
         book = fixture.book,

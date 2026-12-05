@@ -93,6 +93,7 @@ scripts. It is the **only** item that cannot be completed by an automated agent.
 | Deviations found | |
 | Verdict (pass / fail) | |
 | Signature | |
+| Owner waiver (this release only) | `docs/evidence/AC5.6-OWNER-WAIVER.md` — agent-executed dry run, no human signature |
 
 Dry-run checklist: `docs/RUNBOOK-DRY-RUN.md`.
 
@@ -125,7 +126,7 @@ dual-writer issue forces NO-GO.
 - Any hash/row difference in the final differential.
 - Any non-empty `audit.verify_integrity` failure.
 - Restore or rollback rehearsal ≥ 900 s.
-- Missing non-author dry-run signature.
+- Missing non-author dry-run signature, unless a signed owner waiver is recorded in `docs/evidence/AC5.6-OWNER-WAIVER.md`.
 - Any dual-writer path (both implementations writing one schema).
 - Any unsigned gate in §2–§4.
 - No named rollback owner.

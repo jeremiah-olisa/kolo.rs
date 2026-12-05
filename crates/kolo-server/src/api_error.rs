@@ -53,25 +53,5 @@ pub(crate) fn error_status(error: &KoloError) -> StatusCode {
 }
 
 pub(crate) fn error_body(error: &KoloError) -> Value {
-    json!({
-        "code": error.code(),
-        "message": public_error_message(error),
-    })
-}
-
-/// Client-facing message. Internal failures keep their stable code but do not
-/// echo database text, configuration details or hash material to callers.
-fn public_error_message(error: &KoloError) -> String {
-    match error {
-        KoloError::Validation(message)
-        | KoloError::PermissionDenied(message)
-        | KoloError::NotFound(message)
-        | KoloError::Conflict(message)
-        | KoloError::PeriodLocked(message) => message.clone(),
-        KoloError::Config(_) => "configuration invalid".to_owned(),
-        KoloError::Integrity(_) => "ledger integrity check failed".to_owned(),
-        KoloError::Store(_) => "storage operation failed".to_owned(),
-        KoloError::Timeout(_) => "storage operation timed out".to_owned(),
-        KoloError::Serialization(_) => "request or response serialization failed".to_owned(),
-    }
+    kolo_core::error::public_body(error)
 }

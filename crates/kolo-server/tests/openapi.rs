@@ -48,7 +48,7 @@ fn t_openapi_001_document_is_valid_and_covers_the_registry() {
         .keys()
         .filter(|path| path.starts_with("/ops/"))
         .count();
-    assert_eq!(ops_paths, 27);
+    assert_eq!(ops_paths, 28);
     assert_eq!(ops_paths, operations.len());
 }
 

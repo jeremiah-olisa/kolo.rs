@@ -249,6 +249,42 @@ for path in reversed(sorted(glob.glob(os.path.join(evidence, "release-*.json")))
         break
 out["artifacts"]["perf_reference"] = perf_reference
 
+fuzz_file = newest("fuzz-*.json")
+fuzz = read_json(fuzz_file) or {}
+out["artifacts"]["fuzz"] = {
+    "file": os.path.basename(fuzz_file) if fuzz_file else None,
+    "status": fuzz.get("status"),
+    "cases": fuzz.get("cases"),
+    "panics": fuzz.get("panics"),
+    "aborts": fuzz.get("aborts"),
+}
+
+asan_file = newest("asan-*.json")
+asan = read_json(asan_file) or {}
+out["artifacts"]["asan"] = {
+    "file": os.path.basename(asan_file) if asan_file else None,
+    "status": asan.get("status"),
+    "asan": asan.get("asan"),
+    "reason": asan.get("reason"),
+}
+
+parity_file = newest("parity-*.json")
+parity = read_json(parity_file) or {}
+out["artifacts"]["parity"] = {
+    "file": os.path.basename(parity_file) if parity_file else None,
+    "verdict": parity.get("verdict"),
+    "totals": parity.get("totals"),
+    "gaps": len(parity.get("gaps") or []),
+}
+
+day7_file = newest("day7-decision-*.json")
+day7 = read_json(day7_file) or {}
+out["artifacts"]["day7"] = {
+    "file": os.path.basename(day7_file) if day7_file else None,
+    "outcome": day7.get("outcome"),
+    "trigger_all_satisfied": day7.get("trigger_all_satisfied"),
+}
+
 schema_file = newest("schema-parity-*.json")
 schema = read_json(schema_file) or {}
 out["artifacts"]["schema_parity"] = {
@@ -346,12 +382,12 @@ strict_failures = [f"{g['id']} {g['status']}" for g in gates
                    if g["status"] in ("fail", "no_artifact")]
 
 ops = collected["checks"].get("operations") or {}
-ops_ok = ops.get("registered") == 27 and ops.get("health")
+ops_ok = ops.get("registered") == 28 and ops.get("health")
 by_id["G10"] = {"id": "G10", "status": "pass" if ops_ok else "fail", "seconds": 0,
                 "command": "openapi.json operation registry (the GET /health contract)",
                 "output_tail": f"{ops.get('registered')} operations + health={ops.get('health')}"}
 if not ops_ok:
-    problems.append("openapi does not register 27 operations plus /health")
+    problems.append("openapi does not register 28 operations plus /health")
 
 cat = collected["checks"]["error_catalogue"]
 cat_ok = not cat["missing_from_source"] and not cat["undocumented"]
@@ -428,9 +464,12 @@ print(f"{'gate':<10} {'status':<10} {'s':>6}  command")
 for g in a["gates"]:
     print(f"{g['id']:<10} {g['status']:<10} {g['seconds']:>6}  {g['command'][:80]}")
 print()
-print("operations:", a["checks"]["operations"]["registered"], "/ 27 +", a["checks"]["operations"]["health"] and "/health" or "no /health")
+print("operations:", a["checks"]["operations"]["registered"], "/ 28 +", a["checks"]["operations"]["health"] and "/health" or "no /health")
 print("explain plans:", a["artifacts"]["explain"]["plans"])
 print("schema parity:", (a["artifacts"].get("schema_parity") or {}).get("status") or "no artifact")
+print("fuzz:", (a["artifacts"].get("fuzz") or {}).get("status") or "no artifact",
+      "| asan:", (a["artifacts"].get("asan") or {}).get("asan") or "no artifact",
+      "| parity:", (a["artifacts"].get("parity") or {}).get("verdict") or "no artifact")
 perf = a["artifacts"].get("perf_reference") or {}
 if perf:
     print("perf reference:", perf.get("file"), "at", (perf.get("build_sha") or "")[:12])

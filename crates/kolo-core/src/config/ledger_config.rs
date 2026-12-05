@@ -23,6 +23,14 @@ pub struct LedgerConfig {
     /// When on, every posting must name an approver that differs from the
     /// actor, and the actor must hold `approver_permission`.
     pub require_distinct_approver: bool,
+    /// Mirrors C# `LedgerOptions.ReversalEnforcesNonNegativeBalance` (default
+    /// `false`). When off, a reversal that would drive an account negative is
+    /// accepted and annotated instead of refused.
+    pub reversal_enforces_non_negative_balance: bool,
+    /// Mirrors C# `LedgerOptions.UseTenantScopedLedger` (default `true`).
+    /// Disabling it is the pre-0.2.1 single-tenant host: entries are written to
+    /// the legacy null-organisation band and share one global hash chain.
+    pub use_tenant_scoped_ledger: bool,
     /// Mirrors C# `LedgerOptions.ApproverPermission`, which defaults to
     /// `finance.journal.post`.
     pub approver_permission: String,
@@ -39,6 +47,8 @@ impl Default for LedgerConfig {
             allow_system_account_posting: false,
             include_error_details: true,
             require_distinct_approver: false,
+            reversal_enforces_non_negative_balance: false,
+            use_tenant_scoped_ledger: true,
             approver_permission: crate::constants::DEFAULT_APPROVER_PERMISSION.to_owned(),
             schema: crate::constants::DEFAULT_SCHEMA.to_owned(),
             max_page_size: 100,
@@ -54,6 +64,11 @@ impl LedgerConfig {
         if self.max_page_size == 0 {
             return Err(crate::KoloError::Config(
                 "max_page_size must be greater than zero".into(),
+            ));
+        }
+        if !self.use_tenant_scoped_ledger && self.multi_tenant {
+            return Err(crate::KoloError::Config(
+                "use_tenant_scoped_ledger=false is incompatible with multi_tenant=true".into(),
             ));
         }
         if self.multi_tenant && !self.features.permission_enforcement && !self.allow_delegated_authz

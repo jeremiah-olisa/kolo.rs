@@ -1,7 +1,7 @@
 //! Authorization matrix, tenant isolation, and segregation-of-duties tests.
 //!
 //! Covers:
-//! - T-AUTHZ-002..010: 9 permission sets x 27 operations matrix with `StaticAuthz::allow(["__token__"])`.
+//! - T-AUTHZ-002..010: 9 permission sets x 28 operations matrix with `StaticAuthz::allow(["__token__"])`.
 //!   Verifies fail-closed `PermissionDenied` before any store call when unauthorized,
 //!   and non-`PermissionDenied` when authorized (including `finance.report.read` read-implies rules).
 //! - T-AUTHZ-030..031: Forged `organisation_id` in JSON body is ignored; `Principal.organisation_id` is enforced.
@@ -20,11 +20,12 @@ use kolo_core::ports::{
 use kolo_core::reads::{
     AccountRow, BalanceQuery, BalanceReading, BalanceSnapshot, BalanceSource, BookRow,
     GeneralLedgerRow, JournalEntryReferenceInfo, JournalPage, JournalPageRequest,
-    ReconciliationReport, TrialBalanceRow,
+    ReconciliationReport, SnapshotScanRequest, SnapshotVerificationReport, TrialBalanceRow,
 };
 use kolo_core::records::{
     Account, AccountType, JournalEntryV3, NewAccount, Principal, REALM_ACCOUNT_MANAGE,
-    REALM_JOURNAL_POST, REALM_JOURNAL_READ, REALM_PERIOD_MANAGE, REALM_REPORT_READ,
+    REALM_AUDIT_VIEW, REALM_JOURNAL_POST, REALM_JOURNAL_READ, REALM_JOURNAL_REVERSE,
+    REALM_PERIOD_MANAGE, REALM_REPORT_READ,
 };
 use kolo_core::{ActionContext, KoloError, LedgerConfig, LedgerId, Money, Timestamp};
 use kolo_service::{default_ledger, Ledger};
@@ -166,6 +167,14 @@ impl LedgerReadStore for TrackingPorts {
     async fn upsert_balance_snapshot(&self, _snapshot: BalanceSnapshot) -> Result<(), KoloError> {
         self.hit();
         Ok(())
+    }
+
+    async fn verify_snapshots(
+        &self,
+        _request: SnapshotScanRequest,
+    ) -> Result<SnapshotVerificationReport, KoloError> {
+        self.hit();
+        Ok(SnapshotVerificationReport::empty())
     }
 
     async fn get_journal_entry(
@@ -393,6 +402,7 @@ fn minimal_payload(op: &str) -> Value {
         "accounts.update_account" => json!({ "accountId": UUID_A, "name": "Cash Updated" }),
         "audit.verify_chain" => json!({}),
         "audit.verify_integrity" => json!({}),
+        "audit.verify_snapshots" => json!({}),
         "books.create" => json!({ "code": "MAIN", "name": "Main Book", "currency": "NGN" }),
         "books.list" => json!({}),
         "books.reconcile" => json!({ "sourceBookId": UUID_A, "targetBookId": UUID_B }),
@@ -423,16 +433,43 @@ fn minimal_payload(op: &str) -> Value {
     }
 }
 
+/// Operations granted by the journal/account/book read implication sets
+/// (C# `ReadAuthorizationExtensions`). A principal that can act on the ledger
+/// keeps the reads that action depends on.
+fn is_read_operation(op: &str) -> bool {
+    matches!(
+        op,
+        "accounts.get_account_balance"
+            | "accounts.get_balance"
+            | "accounts.get_book_balance"
+            | "accounts.list_accounts"
+            | "audit.verify_chain"
+            | "audit.verify_integrity"
+            | "audit.verify_snapshots"
+            | "books.list"
+            | "books.reconcile"
+            | "journal.entry_reference"
+            | "journal.next_sequence_number"
+            | "reporting.export_csv"
+            | "reporting.general_ledger"
+            | "reporting.journal_entry_detail"
+            | "reporting.list_journal_entries"
+            | "reporting.trial_balance"
+    )
+}
+
 fn is_authorized(perm: Option<&str>, op: &str) -> bool {
     match perm {
-        Some(REALM_JOURNAL_POST) => matches!(
-            op,
-            "journal.record_entry" | "journal.reverse_entry" | "journal.validate_entry"
-        ),
+        Some(REALM_JOURNAL_POST) => {
+            matches!(op, "journal.record_entry" | "journal.validate_entry") || is_read_operation(op)
+        }
+        Some(REALM_JOURNAL_REVERSE) => op == "journal.reverse_entry" || is_read_operation(op),
+        Some(REALM_AUDIT_VIEW) => is_read_operation(op),
         Some(REALM_JOURNAL_READ) => matches!(
             op,
             "audit.verify_chain"
                 | "audit.verify_integrity"
+                | "audit.verify_snapshots"
                 | "journal.entry_reference"
                 | "journal.next_sequence_number"
                 | "reporting.export_csv"
@@ -469,6 +506,7 @@ fn is_authorized(perm: Option<&str>, op: &str) -> bool {
                 | "accounts.list_accounts"
                 | "audit.verify_chain"
                 | "audit.verify_integrity"
+                | "audit.verify_snapshots"
                 | "books.list"
                 | "books.reconcile"
                 | "journal.entry_reference"
@@ -481,20 +519,21 @@ fn is_authorized(perm: Option<&str>, op: &str) -> bool {
                 | "reporting.trial_balance"
         ),
         // Unknown/unmapped, empty string, or empty permission set -> fail closed.
-        Some("finance.audit.view") | Some("finance.admin") | Some("") | None => false,
+        Some("finance.admin") | Some("") | None => false,
         Some(other) => panic!("unexpected permission {other}"),
     }
 }
 
 #[tokio::test]
-async fn t_authz_002_to_010_nine_by_twenty_seven_matrix() {
+async fn t_authz_002_to_010_nine_by_twenty_eight_matrix() {
     let permission_sets: Vec<(Option<&'static str>, Vec<&'static str>)> = vec![
         (Some(REALM_JOURNAL_POST), vec![REALM_JOURNAL_POST]),
         (Some(REALM_JOURNAL_READ), vec![REALM_JOURNAL_READ]),
         (Some(REALM_ACCOUNT_MANAGE), vec![REALM_ACCOUNT_MANAGE]),
         (Some(REALM_PERIOD_MANAGE), vec![REALM_PERIOD_MANAGE]),
         (Some(REALM_REPORT_READ), vec![REALM_REPORT_READ]),
-        (Some("finance.audit.view"), vec!["finance.audit.view"]),
+        (Some(REALM_JOURNAL_REVERSE), vec![REALM_JOURNAL_REVERSE]),
+        (Some(REALM_AUDIT_VIEW), vec![REALM_AUDIT_VIEW]),
         (Some("finance.admin"), vec!["finance.admin"]),
         (Some(""), vec![""]),
         (None, vec![]),
@@ -507,7 +546,7 @@ async fn t_authz_002_to_010_nine_by_twenty_seven_matrix() {
         ports.clone(),
     );
     let operations = base_ledger.operations();
-    assert_eq!(operations.len(), 27);
+    assert_eq!(operations.len(), 28);
 
     for (label, perms) in permission_sets {
         let principal =
@@ -553,6 +592,54 @@ async fn t_authz_002_to_010_nine_by_twenty_seven_matrix() {
         !matches!(close_result, Err(KoloError::PermissionDenied(_))),
         "closing.close_period with both permissions must not fail authz: {close_result:?}"
     );
+}
+
+#[tokio::test]
+async fn t_s17_b02_journal_post_principal_can_read() {
+    let ports = Arc::new(TrackingPorts::default());
+    let principal =
+        Principal::new(LedgerId::ZERO, Some(LedgerId::ZERO)).with_permissions([REALM_JOURNAL_POST]);
+    let ledger = build_ledger(LedgerConfig::default(), principal, ports);
+
+    for (op, payload) in [
+        (
+            "reporting.journal_entry_detail",
+            json!({ "entryId": UUID_A }),
+        ),
+        ("journal.entry_reference", json!({ "reference": "REF-1" })),
+        ("accounts.list_accounts", json!({})),
+        ("books.list", json!({})),
+        ("reporting.trial_balance", json!({})),
+    ] {
+        let result = ledger.call(op, payload).await;
+        assert!(
+            !matches!(result, Err(KoloError::PermissionDenied(_))),
+            "journal.post must imply the read used by {op}: {result:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn t_s17_b03_audit_view_principal_can_read() {
+    let ports = Arc::new(TrackingPorts::default());
+    let principal =
+        Principal::new(LedgerId::ZERO, Some(LedgerId::ZERO)).with_permissions([REALM_AUDIT_VIEW]);
+    let ledger = build_ledger(LedgerConfig::default(), principal, ports);
+
+    for (op, payload) in [
+        (
+            "reporting.journal_entry_detail",
+            json!({ "entryId": UUID_A }),
+        ),
+        ("accounts.list_accounts", json!({})),
+        ("books.list", json!({})),
+    ] {
+        let result = ledger.call(op, payload).await;
+        assert!(
+            !matches!(result, Err(KoloError::PermissionDenied(_))),
+            "audit.view must imply the read used by {op}: {result:?}"
+        );
+    }
 }
 
 #[tokio::test]

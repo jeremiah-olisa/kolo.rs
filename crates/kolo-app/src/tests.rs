@@ -38,3 +38,55 @@ fn parses_comma_separated_permissions() {
         ]
     );
 }
+
+fn test_env(hmac_key: Option<String>, hmac_key_ring: Option<String>) -> crate::env::Env {
+    crate::env::Env {
+        database_url: "postgres://localhost/kolo".to_owned(),
+        schema: "finance".to_owned(),
+        bind: "127.0.0.1:0".to_owned(),
+        multi_tenant: false,
+        organisation_id: None,
+        permissions: Vec::new(),
+        auth_jwt_secret: None,
+        allow_system_account_posting: false,
+        include_error_details: true,
+        require_distinct_approver: false,
+        approver_permission: "finance.journal.post".to_owned(),
+        hmac_key,
+        hmac_key_ring,
+        hmac_key_id: Some("k1".to_owned()),
+        jobs_enabled: true,
+    }
+}
+
+fn b64(bytes: &[u8]) -> String {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+#[test]
+fn t_s07a_b07_hmac_key_fails_closed() {
+    use crate::keys::load_hash_key;
+
+    let too_short = test_env(Some(b64(&[7u8; 20])), None);
+    let error = load_hash_key(&too_short).err().expect("20 bytes must fail");
+    assert!(error.to_string().contains("at least 32 bytes"), "{error}");
+
+    let accepted = test_env(Some(b64(&[7u8; 32])), None);
+    load_hash_key(&accepted).expect("32 bytes must load");
+
+    let missing = test_env(None, None);
+    let error = load_hash_key(&missing)
+        .err()
+        .expect("missing key must fail");
+    assert!(error.to_string().contains("KOLO_HMAC_KEY"), "{error}");
+
+    let ring = test_env(None, Some(format!("{{\"k1\":\"{}\"}}", b64(&[9u8; 32]))));
+    load_hash_key(&ring).expect("ring key of 32 bytes must load");
+
+    let short_ring = test_env(None, Some(format!("{{\"k1\":\"{}\"}}", b64(&[9u8; 16]))));
+    assert!(
+        load_hash_key(&short_ring).is_err(),
+        "16-byte ring key must fail"
+    );
+}

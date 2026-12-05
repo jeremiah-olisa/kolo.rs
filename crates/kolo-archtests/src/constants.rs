@@ -139,4 +139,9 @@ pub const RULES: &[Rule] = &[
         summary: "migrations locality",
         run: a19_migrations_locality,
     },
+    Rule {
+        id: "A20",
+        summary: "snapshot write-path isolation",
+        run: a20_snapshot_write_path,
+    },
 ];

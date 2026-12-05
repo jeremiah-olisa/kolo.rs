@@ -20,6 +20,9 @@ pub mod journal_sort_field;
 pub mod natural_balance;
 pub mod reconciliation_difference;
 pub mod reconciliation_report;
+pub mod snapshot_drift_record;
+pub mod snapshot_scan_request;
+pub mod snapshot_verification_report;
 pub mod sort_direction;
 pub mod trial_balance_row;
 
@@ -43,6 +46,9 @@ pub use journal_sort_field::JournalSortField;
 pub use natural_balance::natural_balance;
 pub use reconciliation_difference::ReconciliationDifference;
 pub use reconciliation_report::ReconciliationReport;
+pub use snapshot_drift_record::SnapshotDriftRecord;
+pub use snapshot_scan_request::SnapshotScanRequest;
+pub use snapshot_verification_report::SnapshotVerificationReport;
 pub use sort_direction::SortDirection;
 pub use trial_balance_row::TrialBalanceRow;
 

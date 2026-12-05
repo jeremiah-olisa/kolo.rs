@@ -406,3 +406,47 @@ async fn t_atom_003_period_lock_between_guard_and_insert_never_partial() {
         assert!(store.is_period_locked(fixture.org, 2026, 6).await.unwrap());
     }
 }
+
+#[tokio::test]
+async fn t_s16_b04_reversal_uniqueness_is_not_retried() {
+    let _guard = support::serial().await;
+    let Some(url) = support::test_db_url() else {
+        eprintln!("skipping: KOLO_TEST_DATABASE_URL is not set");
+        return;
+    };
+    let store = PostgresStore::connect(&url, "finance")
+        .await
+        .expect("connect");
+    let fixture = support::TenantFixture::seed(store.pool()).await;
+
+    let original = store
+        .record_entry(fixture.posting("S16-ORIG", "10.00", 5), support::TEST_KEY)
+        .await
+        .expect("original");
+
+    let mut first = fixture.posting("S16-REV-1", "10.00", 6);
+    first.is_reversal = true;
+    first.reversed_entry_id = original.id;
+    first.reversal_reason = Some("posted in error".to_owned());
+    store
+        .record_entry(first.clone(), support::TEST_KEY)
+        .await
+        .expect("first reversal");
+
+    let mut second = first;
+    second.reference = "S16-REV-2".to_owned();
+    let retries_before = store.metrics().retries();
+    let error = store
+        .record_entry(second, support::TEST_KEY)
+        .await
+        .expect_err("a second reversal of the same entry must fail");
+    assert!(
+        matches!(&error, KoloError::Conflict(message) if message == "reversal conflict"),
+        "{error:?}"
+    );
+    assert_eq!(
+        store.metrics().retries(),
+        retries_before,
+        "an impossible reversal must not consume the retry budget"
+    );
+}

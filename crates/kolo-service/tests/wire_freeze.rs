@@ -57,41 +57,69 @@ fn expected_keys(keys: &[&str]) -> BTreeSet<String> {
     keys.iter().map(|k| (*k).to_owned()).collect()
 }
 
+/// The 27-operation baseline frozen before Week 3.
+const FROZEN_BASELINE_27: [&str; 27] = [
+    "accounts.create_account",
+    "accounts.get_account_balance",
+    "accounts.get_balance",
+    "accounts.get_book_balance",
+    "accounts.list_accounts",
+    "accounts.update_account",
+    "audit.verify_chain",
+    "audit.verify_integrity",
+    "books.create",
+    "books.list",
+    "books.reconcile",
+    "closing.close_period",
+    "journal.entry_reference",
+    "journal.next_sequence_number",
+    "journal.record_entry",
+    "journal.reverse_entry",
+    "journal.validate_entry",
+    "periods.ensure",
+    "periods.ensure_future",
+    "periods.is_locked",
+    "periods.lock",
+    "periods.unlock",
+    "reporting.export_csv",
+    "reporting.general_ledger",
+    "reporting.journal_entry_detail",
+    "reporting.list_journal_entries",
+    "reporting.trial_balance",
+];
+
+/// Operations added after the 27-operation baseline. Additive entries are
+/// explicit: a silent operation is a wire-contract change, not a refactor.
+const ADDITIVE_OPERATIONS: &[&str] = &["audit.verify_snapshots"];
+
 #[test]
 fn t_wire_001_operation_names_are_frozen() {
     let ledger = test_ledger();
     let ops = ledger.operations();
-    let expected = vec![
-        "accounts.create_account",
-        "accounts.get_account_balance",
-        "accounts.get_balance",
-        "accounts.get_book_balance",
-        "accounts.list_accounts",
-        "accounts.update_account",
-        "audit.verify_chain",
-        "audit.verify_integrity",
-        "books.create",
-        "books.list",
-        "books.reconcile",
-        "closing.close_period",
-        "journal.entry_reference",
-        "journal.next_sequence_number",
-        "journal.record_entry",
-        "journal.reverse_entry",
-        "journal.validate_entry",
-        "periods.ensure",
-        "periods.ensure_future",
-        "periods.is_locked",
-        "periods.lock",
-        "periods.unlock",
-        "reporting.export_csv",
-        "reporting.general_ledger",
-        "reporting.journal_entry_detail",
-        "reporting.list_journal_entries",
-        "reporting.trial_balance",
-    ];
-    assert_eq!(ops.len(), 27);
+    let mut expected: Vec<&str> = FROZEN_BASELINE_27
+        .iter()
+        .chain(ADDITIVE_OPERATIONS.iter())
+        .copied()
+        .collect();
+    expected.sort_unstable();
+    assert_eq!(ops.len(), 28);
     assert_eq!(ops, expected);
+}
+
+#[test]
+fn t_wire_003_operation_additions_are_an_explicit_additive_record() {
+    let ledger = test_ledger();
+    let ops = ledger.operations();
+    let added: Vec<&str> = ops
+        .iter()
+        .copied()
+        .filter(|operation| !FROZEN_BASELINE_27.contains(operation))
+        .collect();
+    assert_eq!(
+        added, ADDITIVE_OPERATIONS,
+        "every post-baseline operation must be listed as an additive record"
+    );
+    assert_eq!(ops.len(), 27 + ADDITIVE_OPERATIONS.len());
 }
 
 #[test]

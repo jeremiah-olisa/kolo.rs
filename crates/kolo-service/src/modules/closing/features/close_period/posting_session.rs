@@ -55,6 +55,7 @@ impl PostingSession<'_> {
             reversed_entry_id: None,
             reversal_reason: None,
             allow_system_accounts: true,
+            enforce_non_negative_reversal: false,
             lines: lines
                 .into_iter()
                 .map(|(account_id, amount, is_debit)| NewJournalLine {

@@ -417,7 +417,7 @@ and `pub use` only.
 | `keyset_request` | `src/v2/keyset_request.rs` | Attach a cursor and reject `offset`, `page`, `pageSize`, `page_size`, `skip`, `take`. |
 | `REQUIRED_OPERATIONS`, `OP_*` | `src/v2/constants.rs` | Stable v1 operation names the v2 facade expects; no invented v2 names. |
 
-Registered modules and operation names (27 total):
+Registered modules and operation names (28 total):
 
 | Module (Cargo feature) | Operations |
 |---|---|
@@ -426,7 +426,7 @@ Registered modules and operation names (27 total):
 | `reporting` (`reporting`) | `reporting.list_journal_entries`, `reporting.journal_entry_detail`, `reporting.general_ledger`, `reporting.trial_balance`, `reporting.export_csv` |
 | `periods` (`periods`) | `periods.ensure`, `periods.ensure_future`, `periods.lock`, `periods.unlock`, `periods.is_locked` |
 | `books` (`books`) | `books.create`, `books.list`, `books.reconcile` |
-| `audit` (`audit`) | `audit.verify_chain`, `audit.verify_integrity` |
+| `audit` (`audit`) | `audit.verify_chain`, `audit.verify_integrity`, `audit.verify_snapshots` |
 | `closing` (`closing`) | `closing.close_period` |
 
 ## Conventions and invariants

@@ -23,6 +23,7 @@ axum.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+log = { version = "0.4", features = ["std"] }
 uuid.workspace = true
 jsonwebtoken.workspace = true
 sqlx.workspace = true

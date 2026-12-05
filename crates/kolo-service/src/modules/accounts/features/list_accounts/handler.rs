@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use kolo_core::action::{Action, ActionContext};
-use kolo_core::records::{REALM_ACCOUNT_MANAGE, REALM_REPORT_READ};
+use kolo_core::records::{REALM_ACCOUNT_READ, REALM_REPORT_READ};
 use kolo_core::KoloError;
 
 use super::command::ListAccountsQuery;
@@ -14,7 +14,7 @@ impl Action for ListAccountsQuery {
 
     async fn execute(self, ctx: &ActionContext) -> Result<Self::Output, KoloError> {
         if ctx.require(REALM_REPORT_READ).is_err() {
-            ctx.require(REALM_ACCOUNT_MANAGE)?;
+            ctx.require(REALM_ACCOUNT_READ)?;
         }
         if let Some(filter) = self.metadata_filter.as_deref() {
             let parsed: serde_json::Value = serde_json::from_str(filter).map_err(|error| {

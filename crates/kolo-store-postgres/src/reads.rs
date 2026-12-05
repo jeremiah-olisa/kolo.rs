@@ -10,13 +10,15 @@ use kolo_core::reads::{
     balance_from_snapshot, natural_balance, AccountRow, BalanceDelta, BalanceMode, BalanceQuery,
     BalanceReading, BalanceSnapshot, BalanceSource, GeneralLedgerRow, JournalCursor,
     JournalEntryReferenceInfo, JournalFilter, JournalPage, JournalPageRequest, JournalSortField,
-    ReconciliationDifference, ReconciliationReport, SortDirection, TrialBalanceRow,
+    ReconciliationDifference, ReconciliationReport, SnapshotDriftRecord, SnapshotScanRequest,
+    SnapshotVerificationReport, SortDirection, TrialBalanceRow,
 };
 use kolo_core::records::{AccountType, JournalEntryV3, JournalLineV3};
 use kolo_core::{KoloError, LedgerId, Money, Timestamp};
 use sqlx::postgres::{PgRow, Postgres};
 use sqlx::{QueryBuilder, Row};
 
+use crate::constants::{DEFAULT_SNAPSHOT_SAMPLE_SIZE, MAX_SNAPSHOT_SAMPLE_SIZE};
 use crate::store::{account_type_from_text, parse_ledger_id};
 use crate::PostgresStore;
 
@@ -371,8 +373,8 @@ impl LedgerReadStore for PostgresStore {
         let sql = format!(
             "INSERT INTO {schema}.\"BalanceSnapshots\" \
              (\"OrganisationId\", \"BookId\", \"AccountId\", \"ThroughSequenceNumber\", \
-              \"NetDebitPositive\", \"ChainHash\") \
-             VALUES ($1::uuid, $2::uuid, $3::uuid, $4::bigint, $5::numeric, $6) \
+              \"NetDebitPositive\", \"ChainHash\", \"RowHash\") \
+             VALUES ($1::uuid, $2::uuid, $3::uuid, $4::bigint, $5::numeric, $6, $7) \
              ON CONFLICT DO NOTHING",
             schema = self.schema
         );
@@ -386,12 +388,69 @@ impl LedgerReadStore for PostgresStore {
                 .bind(snapshot.account_id.to_string())
                 .bind(snapshot.through_sequence)
                 .bind(snapshot.net_debit_positive.format_f8())
-                .bind(snapshot.chain_hash),
+                .bind(snapshot.chain_hash.clone())
+                .bind(kolo_core::hash::snapshot_row_hash(
+                    snapshot.organisation_id.map(|id| id.to_string()).as_deref(),
+                    &snapshot.book_id.to_string(),
+                    &snapshot.account_id.to_string(),
+                    snapshot.through_sequence,
+                    &snapshot.net_debit_positive.format_f8(),
+                    &snapshot.chain_hash,
+                )),
             execute
         )
         .map_err(|error| KoloError::Store(format!("upsert_balance_snapshot: {error}")))?;
         self.commit_if_rls(tx).await?;
         Ok(())
+    }
+
+    async fn verify_snapshots(
+        &self,
+        request: SnapshotScanRequest,
+    ) -> Result<SnapshotVerificationReport, KoloError> {
+        let sample_size = request
+            .sample_size
+            .unwrap_or(DEFAULT_SNAPSHOT_SAMPLE_SIZE)
+            .clamp(1, MAX_SNAPSHOT_SAMPLE_SIZE);
+        let rows = self.stored_snapshots(&request, sample_size).await?;
+        let mut drift = Vec::new();
+
+        for (book_id, account_id, through_sequence, stored, stored_hash) in &rows {
+            let expected = self
+                .read_balance(BalanceQuery {
+                    organisation_id: request.organisation_id,
+                    book_id: Some(*book_id),
+                    account_id: *account_id,
+                    through_sequence: Some(*through_sequence),
+                    mode: BalanceMode::Authoritative,
+                })
+                .await?
+                .net_debit_positive;
+            let chain_hash_ok = self
+                .snapshot_hash_matches(
+                    request.organisation_id,
+                    *book_id,
+                    *through_sequence,
+                    stored_hash,
+                )
+                .await?;
+            if expected.format_f8() != stored.format_f8() || !chain_hash_ok {
+                drift.push(SnapshotDriftRecord {
+                    book_id: *book_id,
+                    account_id: *account_id,
+                    through_sequence: *through_sequence,
+                    expected,
+                    stored: *stored,
+                    chain_hash_ok,
+                });
+            }
+        }
+
+        Ok(SnapshotVerificationReport {
+            checked: rows.len(),
+            ok: drift.is_empty(),
+            drift,
+        })
     }
 }
 
@@ -405,34 +464,21 @@ impl PostgresStore {
         account_id: LedgerId,
         through_sequence: i64,
     ) -> Result<bool, KoloError> {
-        let Some((snapshot_sequence, snapshot_balance)) = self
+        let Some((snapshot_sequence, snapshot_balance, chain_hash, _row_hash)) = self
             .latest_snapshot(organisation_id, Some(book_id), account_id, through_sequence)
             .await?
         else {
             return Ok(false);
         };
-        let deltas = self
-            .list_deltas(
-                organisation_id,
-                Some(book_id),
-                account_id,
-                snapshot_sequence,
-                through_sequence,
-            )
-            .await?;
-        let (from_snapshot, _, _) =
-            balance_from_snapshot(Some((snapshot_sequence, snapshot_balance)), &deltas)?;
-        let all = self
-            .list_deltas(
-                organisation_id,
-                Some(book_id),
-                account_id,
-                0,
-                through_sequence,
-            )
-            .await?;
-        let (full, _, _) = balance_from_snapshot(None, &all)?;
-        Ok(from_snapshot == full)
+        self.snapshot_matches_full(
+            organisation_id,
+            book_id,
+            account_id,
+            snapshot_sequence,
+            snapshot_balance,
+            &chain_hash,
+        )
+        .await
     }
 
     /// Build and persist a snapshot at `through_sequence` from authoritative
@@ -522,46 +568,177 @@ impl PostgresStore {
     }
 
     /// Resolve the snapshot and delta window for one balance reading.
+    ///
+    /// A stored prefix is used only after it has been checked against the
+    /// chain head and a full recompute. A drifted row is ignored, so snapshot
+    /// mode can never serve tampered data; it falls back to authoritative SQL.
     async fn load_reading_parts(
         &self,
         query: &BalanceQuery,
         through_sequence: i64,
     ) -> Result<(Option<(i64, Money)>, Vec<BalanceDelta>), KoloError> {
         if query.is_snapshot_safe() {
-            let snapshot = self
-                .latest_snapshot(
-                    query.organisation_id,
-                    query.book_id,
-                    query.account_id,
-                    through_sequence,
-                )
-                .await?;
-            let after = snapshot
-                .as_ref()
-                .map(|(sequence, _)| *sequence)
-                .unwrap_or(0);
-            let deltas = self
-                .list_deltas(
-                    query.organisation_id,
-                    query.book_id,
-                    query.account_id,
-                    after,
-                    through_sequence,
-                )
-                .await?;
-            Ok((snapshot, deltas))
-        } else {
-            let deltas = self
-                .list_deltas(
-                    query.organisation_id,
-                    query.book_id,
-                    query.account_id,
-                    0,
-                    through_sequence,
-                )
-                .await?;
-            Ok((None, deltas))
+            if let Some(parts) = self
+                .load_verified_snapshot_parts(query, through_sequence)
+                .await?
+            {
+                return Ok(parts);
+            }
         }
+        let deltas = self
+            .list_deltas(
+                query.organisation_id,
+                query.book_id,
+                query.account_id,
+                0,
+                through_sequence,
+            )
+            .await?;
+        Ok((None, deltas))
+    }
+
+    async fn load_verified_snapshot_parts(
+        &self,
+        query: &BalanceQuery,
+        through_sequence: i64,
+    ) -> Result<Option<(Option<(i64, Money)>, Vec<BalanceDelta>)>, KoloError> {
+        let Some(book_id) = query.book_id else {
+            return Ok(None);
+        };
+        let Some((snapshot_sequence, stored, chain_hash, row_hash)) = self
+            .latest_snapshot(
+                query.organisation_id,
+                Some(book_id),
+                query.account_id,
+                through_sequence,
+            )
+            .await?
+        else {
+            return Ok(None);
+        };
+        // O(1) tamper check: the row hash binds the stored balance to the
+        // chain anchor. A missing or mismatched hash is unservable; the caller
+        // falls back to authoritative SQL. The full recompute lives in
+        // `audit.verify_snapshots`, never on the read path.
+        let expected_hash = kolo_core::hash::snapshot_row_hash(
+            query.organisation_id.map(|id| id.to_string()).as_deref(),
+            &book_id.to_string(),
+            &query.account_id.to_string(),
+            snapshot_sequence,
+            &stored.format_f8(),
+            &chain_hash,
+        );
+        if row_hash.as_deref() != Some(expected_hash.as_str()) {
+            return Ok(None);
+        }
+        let deltas = self
+            .list_deltas(
+                query.organisation_id,
+                Some(book_id),
+                query.account_id,
+                snapshot_sequence,
+                through_sequence,
+            )
+            .await?;
+        Ok(Some((Some((snapshot_sequence, stored)), deltas)))
+    }
+
+    /// True when a snapshot's stored balance and chain anchor both match the
+    /// authoritative rows at its sequence. Read-only; never repairs.
+    async fn snapshot_matches_full(
+        &self,
+        organisation_id: Option<LedgerId>,
+        book_id: LedgerId,
+        account_id: LedgerId,
+        through_sequence: i64,
+        stored: Money,
+        stored_chain_hash: &str,
+    ) -> Result<bool, KoloError> {
+        if !self
+            .snapshot_hash_matches(
+                organisation_id,
+                book_id,
+                through_sequence,
+                stored_chain_hash,
+            )
+            .await?
+        {
+            return Ok(false);
+        }
+        let deltas = self
+            .list_deltas(
+                organisation_id,
+                Some(book_id),
+                account_id,
+                0,
+                through_sequence,
+            )
+            .await?;
+        let (full, _, _) = balance_from_snapshot(None, &deltas)?;
+        Ok(full.format_f8() == stored.format_f8())
+    }
+
+    async fn snapshot_hash_matches(
+        &self,
+        organisation_id: Option<LedgerId>,
+        book_id: LedgerId,
+        through_sequence: i64,
+        stored_chain_hash: &str,
+    ) -> Result<bool, KoloError> {
+        match self
+            .snapshot_chain_hash(organisation_id, book_id, through_sequence)
+            .await
+        {
+            Ok(expected) => Ok(expected == stored_chain_hash),
+            Err(KoloError::NotFound(_)) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Read a bounded page of stored snapshot prefixes for the scan.
+    async fn stored_snapshots(
+        &self,
+        request: &SnapshotScanRequest,
+        limit: usize,
+    ) -> Result<Vec<(LedgerId, LedgerId, i64, Money, String)>, KoloError> {
+        let sql = format!(
+            "SELECT s.\"BookId\"::text, s.\"AccountId\"::text, \
+                    s.\"ThroughSequenceNumber\", s.\"NetDebitPositive\"::text, s.\"ChainHash\" \
+             FROM {schema}.\"BalanceSnapshots\" s \
+             WHERE COALESCE(s.\"OrganisationId\", '00000000-0000-0000-0000-000000000000'::uuid) \
+                   = COALESCE($1::uuid, '00000000-0000-0000-0000-000000000000'::uuid) \
+               AND ($2::uuid IS NULL OR s.\"BookId\" = $2::uuid) \
+               AND ($3::uuid IS NULL OR s.\"AccountId\" = $3::uuid) \
+               AND ($4::bigint IS NULL OR s.\"ThroughSequenceNumber\" <= $4::bigint) \
+             ORDER BY s.\"BookId\", s.\"AccountId\", s.\"ThroughSequenceNumber\" \
+             LIMIT $5::bigint",
+            schema = self.schema
+        );
+        let mut tx = self.tenant_tx_if_rls(request.organisation_id).await?;
+        let rows = crate::rls_exec!(
+            self,
+            tx,
+            sqlx::query(sql.as_str())
+                .bind(request.organisation_id.map(|id| id.to_string()))
+                .bind(request.book_id.map(|id| id.to_string()))
+                .bind(request.account_id.map(|id| id.to_string()))
+                .bind(request.through_sequence)
+                .bind(limit as i64),
+            fetch_all
+        )
+        .map_err(|error| KoloError::Store(format!("verify_snapshots: {error}")))?;
+        self.commit_if_rls(tx).await?;
+        rows.into_iter()
+            .map(|row| {
+                Ok((
+                    parse_ledger_id(row.get::<String, _>(0).as_str())?,
+                    parse_ledger_id(row.get::<String, _>(1).as_str())?,
+                    row.get::<i64, _>(2),
+                    Money::parse(row.get::<String, _>(3).as_str())?,
+                    row.get::<String, _>(4),
+                ))
+            })
+            .collect()
     }
 
     async fn head_sequence(
@@ -624,9 +801,9 @@ impl PostgresStore {
         book_id: Option<LedgerId>,
         account_id: LedgerId,
         through_sequence: i64,
-    ) -> Result<Option<(i64, Money)>, KoloError> {
+    ) -> Result<Option<(i64, Money, String, Option<String>)>, KoloError> {
         let sql = format!(
-            "SELECT s.\"ThroughSequenceNumber\", s.\"NetDebitPositive\"::text \
+            "SELECT s.\"ThroughSequenceNumber\", s.\"NetDebitPositive\"::text, s.\"ChainHash\", s.\"RowHash\" \
              FROM {schema}.\"BalanceSnapshots\" s \
              WHERE COALESCE(s.\"OrganisationId\", '00000000-0000-0000-0000-000000000000'::uuid) \
                    = COALESCE($1::uuid, '00000000-0000-0000-0000-000000000000'::uuid) \
@@ -654,7 +831,14 @@ impl PostgresStore {
         };
         let sequence: i64 = row.get(0);
         let balance: String = row.get(1);
-        Ok(Some((sequence, Money::parse(&balance)?)))
+        let chain_hash: String = row.get(2);
+        let row_hash: Option<String> = row.try_get(3).ok().flatten();
+        Ok(Some((
+            sequence,
+            Money::parse(&balance)?,
+            chain_hash,
+            row_hash,
+        )))
     }
 
     async fn list_deltas(

@@ -1,5 +1,9 @@
 use thiserror::Error;
 
+mod body;
+
+pub use body::public_body;
+
 /// Errors surfaced across the Rust core, transports and bindings.
 ///
 /// Transports must map these variants to stable codes. They must not leak
@@ -51,6 +55,27 @@ impl KoloError {
             // Config, Integrity, Store and Serialization already hide their
             // inner text from callers at the transport boundary.
             other => other,
+        }
+    }
+
+    /// Caller-facing message used by every transport.
+    ///
+    /// Client-facing variants echo their detail. Internal variants
+    /// (`Config`, `Integrity`, `Store`, `Timeout`, `Serialization`) keep their
+    /// stable code but return a redacted message, so database text,
+    /// configuration details and hash material never reach a caller.
+    pub fn public_message(&self) -> String {
+        match self {
+            Self::Validation(message)
+            | Self::PermissionDenied(message)
+            | Self::NotFound(message)
+            | Self::Conflict(message)
+            | Self::PeriodLocked(message) => message.clone(),
+            Self::Config(_) => "configuration invalid".to_owned(),
+            Self::Integrity(_) => "ledger integrity check failed".to_owned(),
+            Self::Store(_) => "storage operation failed".to_owned(),
+            Self::Timeout(_) => "storage operation timed out".to_owned(),
+            Self::Serialization(_) => "request or response serialization failed".to_owned(),
         }
     }
 

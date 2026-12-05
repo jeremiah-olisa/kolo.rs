@@ -50,10 +50,10 @@ fn assert_hits(label: &str, violations: &[String], needle: &str) {
 
 #[test]
 fn registry_contains_every_rule_once() {
-    assert_eq!(RULES.len(), 19, "A1..A19 must all be registered");
+    assert_eq!(RULES.len(), 20, "A1..A20 must all be registered");
     let ids: BTreeSet<&str> = RULES.iter().map(|rule| rule.id).collect();
     assert_eq!(ids.len(), RULES.len(), "duplicate rule id in RULES");
-    for number in 1..=19 {
+    for number in 1..=20 {
         let id = format!("A{number}");
         assert!(ids.contains(id.as_str()), "missing rule {id}");
     }
@@ -829,4 +829,49 @@ fn a19_flags_sql_under_src() {
     fixture.write("crates/kolo-service/src/seed.sql", "select 1;\n");
     let violations = a19_migrations_locality(&fixture.root);
     assert_hits("A19 src sql", &violations, "do not belong under src/");
+}
+
+// -- A20 ---------------------------------------------------------------
+
+#[test]
+fn a20_flags_snapshot_sql_in_a_store_write_module() {
+    let fixture = Fixture::new("a20-store");
+    fixture.write(
+        "crates/kolo-store-postgres/src/journal.rs",
+        "const SQL: &str = \"SELECT * FROM finance.\\\"BalanceSnapshots\\\"\";\n",
+    );
+    let violations = a20_snapshot_write_path(&fixture.root);
+    assert_hits("A20 store write path", &violations, "BalanceSnapshots");
+}
+
+#[test]
+fn a20_flags_snapshot_read_in_a_service_write_action() {
+    let fixture = Fixture::new("a20-service");
+    fixture.write(
+        "crates/kolo-service/src/modules/journal_entries/features/record_entry/handler.rs",
+        "fn read(query: BalanceQuery) { let _ = query; let _ = BalanceMode::Snapshot; }\n",
+    );
+    let violations = a20_snapshot_write_path(&fixture.root);
+    assert_hits(
+        "A20 service write path",
+        &violations,
+        "BalanceMode::Snapshot",
+    );
+}
+
+#[test]
+fn a20_allows_the_read_port_and_read_actions() {
+    let fixture = Fixture::new("a20-ok");
+    fixture.write(
+        "crates/kolo-store-postgres/src/reads.rs",
+        "const SQL: &str = \"SELECT * FROM finance.\\\"BalanceSnapshots\\\"\";\n",
+    );
+    fixture.write(
+        "crates/kolo-service/src/modules/audit/features/verify_snapshots/handler.rs",
+        "fn read() { let _ = BalanceMode::Snapshot; }\n",
+    );
+    assert!(
+        a20_snapshot_write_path(&fixture.root).is_empty(),
+        "the read port and read-prefixed actions are the allowed homes"
+    );
 }

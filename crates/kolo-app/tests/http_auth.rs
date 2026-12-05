@@ -63,7 +63,8 @@ async fn t_e2e_auth_requires_a_token_and_a_permission() {
     assert_eq!(body["code"], "unauthorized");
     eprintln!("T-E2E-AUTH no-token -> 401 {:?}", body["code"]);
 
-    let unprivileged = token(&tenant.tenant, &[REALM_JOURNAL_POST]);
+    // C# S17-B02: journal.post implies reads, so it is NOT unprivileged.
+    let unprivileged = token(&tenant.tenant, &["finance.unrelated"]);
     let response = app
         .clone()
         .oneshot(json_request(
