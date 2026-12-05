@@ -96,14 +96,17 @@ COMPOSE_SERVICE='server'   # the reference topology has one writer
 docker compose stop "$COMPOSE_SERVICE"
 docker compose exec -T postgres psql -U postgres -d "$DB" -c \
   "ALTER ROLE \"$APP_ROLE\" SET default_transaction_read_only = on;"
-# Prove it: this must fail. A role with INSERT privilege reports "cannot execute
-# INSERT in a read-only transaction"; a role without it reports "permission
-# denied". Either failure proves the write was refused.
+# Prove it: in maintenance mode this must fail with
+#   ERROR: cannot execute CREATE TABLE in a read-only transaction
+# In a writable session the same statement succeeds and the temp table vanishes
+# with the session. (Do not probe with an INSERT: a NOT NULL violation would
+# fail in a writable database too, so it would not discriminate.)
 docker compose exec -T postgres psql -U "$APP_ROLE" -d "$DB" -c \
-  "INSERT INTO finance.\"AccountingPeriods\" (\"Id\") VALUES ('00000000-0000-0000-0000-000000000000');"
-# Prove no writer is active.
+  "CREATE TEMP TABLE kolo_maintenance_probe (id int);"
+# Prove no writer is active. Exclude this probe session itself, or the count is
+# always at least 1 when APP_ROLE is also the admin role.
 docker compose exec -T postgres psql -U postgres -d "$DB" -c \
-  "SELECT count(*) FROM pg_stat_activity WHERE usename = '$APP_ROLE' AND state = 'active';"
+  "SELECT count(*) FROM pg_stat_activity WHERE usename = '$APP_ROLE' AND state = 'active' AND pid <> pg_backend_pid();"
 
 # Exit (T-0): reset in a READ-WRITE session, then start the writer.
 # If the role you connect as is the one you just made read-only (the reference
@@ -113,6 +116,9 @@ docker compose exec -T \
   -e PGOPTIONS='-c default_transaction_read_only=off' \
   postgres psql -U postgres -d "$DB" -c \
   "ALTER ROLE \"$APP_ROLE\" RESET default_transaction_read_only;"
+# Prove writes are open again before starting the writer.
+docker compose exec -T postgres psql -U "$APP_ROLE" -d "$DB" -c \
+  "CREATE TEMP TABLE kolo_maintenance_probe (id int);"
 docker compose up -d "$COMPOSE_SERVICE"
 ```
 
@@ -121,9 +127,12 @@ confirm it with `pg_stat_activity`; the reference topology runs them in-process.
 The first smoke-test write after T-0 proves the role is writable again; if it is
 still read-only, re-run the reset with the `PGOPTIONS` line above.
 
-The `INSERT` probe is expected to fail; record that failure as the proof that
-maintenance mode is on. Start fresh connections after the role change (the
-service was stopped, so no pooled connection survives with the old setting).
+The `CREATE TEMP TABLE` probe is expected to fail while maintenance mode is on;
+record that error as the proof. After the reset, the same statement must
+succeed, which proves writes are open before the smoke suite runs. The writer
+count must be `0`; a non-zero value means a connection is still writing. Start
+fresh connections after the role change (the service was stopped, so no pooled
+connection survives with the old setting).
 
 ---
 

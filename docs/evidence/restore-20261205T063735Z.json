@@ -1,0 +1,71 @@
+{
+  "evidence": "backup-restore",
+  "timestamp_utc": "20261205T063735Z",
+  "status": "PASS",
+  "mode": "clean",
+  "source_url": "postgres://postgres:***@127.0.0.1:5439/kolo_restore_source",
+  "source_db": "kolo_restore_source",
+  "restore_db": "kolo_restore_test",
+  "dump_sha256": "52e47484aa359ea7fecb2065dceaddf8c91ce1a6a637de2d2b9311d7cfd732ed",
+  "dump_bytes": 26940,
+  "source_dump_sha256": "798b7a92aacd8eed16be787e39550b945d6c5d3f9e5ea128d3eca3d44ccbcfdb",
+  "restore_dump_sha256": "798b7a92aacd8eed16be787e39550b945d6c5d3f9e5ea128d3eca3d44ccbcfdb",
+  "dump_sha256_match": true,
+  "table_content_sha256_match": true,
+  "restore_finance_tables": 7,
+  "tables": [
+    {"table": "Accounts", "source_rows": 2, "restore_rows": 2, "source_sha256": "d7315516dfb8dd7af317ec8fd6ba2973", "restore_sha256": "d7315516dfb8dd7af317ec8fd6ba2973", "match": true},
+    {"table": "Books", "source_rows": 1, "restore_rows": 1, "source_sha256": "e587d76c418bb6acd33e5ca26732310b", "restore_sha256": "e587d76c418bb6acd33e5ca26732310b", "match": true},
+    {"table": "JournalEntries", "source_rows": 3, "restore_rows": 3, "source_sha256": "15440ccddb4c101b9925de57d549a6f5", "restore_sha256": "15440ccddb4c101b9925de57d549a6f5", "match": true},
+    {"table": "JournalLines", "source_rows": 6, "restore_rows": 6, "source_sha256": "2c2cca22d2f24e04f7b211282d753342", "restore_sha256": "2c2cca22d2f24e04f7b211282d753342", "match": true},
+    {"table": "AccountingPeriods", "source_rows": 0, "restore_rows": 0, "source_sha256": "d41d8cd98f00b204e9800998ecf8427e", "restore_sha256": "d41d8cd98f00b204e9800998ecf8427e", "match": true},
+    {"table": "FinanceAuditEntries", "source_rows": 2, "restore_rows": 2, "source_sha256": "39ae40d8827405ff643f5821d57e4877", "restore_sha256": "39ae40d8827405ff643f5821d57e4877", "match": true},
+    {"table": "BalanceSnapshots", "source_rows": 0, "restore_rows": 0, "source_sha256": "d41d8cd98f00b204e9800998ecf8427e", "restore_sha256": "d41d8cd98f00b204e9800998ecf8427e", "match": true}
+  ],
+  "row_counts_match": true,
+  "integrity": {
+    "journal_chain_breaks": 0,
+    "journal_sequence_gaps": 0,
+    "journal_bad_hash_format": 0,
+    "unbalanced_entries": 0,
+    "orphan_lines": 0,
+    "audit_chain_breaks": 0,
+    "audit_bad_hash_format": 0,
+    "violations_total": 0,
+    "journal_violations_total": 0,
+    "all_metrics_total": 0,
+    "all_metrics_match_source": true,
+    "audit_chain_matches_source": true,
+    "source": {
+      "journal_chain_breaks": 0,
+      "journal_sequence_gaps": 0,
+      "journal_bad_hash_format": 0,
+      "unbalanced_entries": 0,
+      "orphan_lines": 0,
+      "audit_chain_breaks": 0,
+      "audit_bad_hash_format": 0,
+      "violations_total": 0
+    },
+    "restore": {
+      "journal_chain_breaks": 0,
+      "journal_sequence_gaps": 0,
+      "journal_bad_hash_format": 0,
+      "unbalanced_entries": 0,
+      "orphan_lines": 0,
+      "audit_chain_breaks": 0,
+      "audit_bad_hash_format": 0,
+      "violations_total": 0
+    }
+  },
+  "budget_seconds": 900,
+  "within_budget": true,
+  "timings_seconds": {
+    "clean_source": 3,
+    "dump": 0,
+    "restore": 1,
+    "verify": 1,
+    "total": 13
+  },
+  "verified_by": "row-count parity + per-table order-independent content SHA-256 + canonical dump SHA-256 round-trip + source-vs-restore integrity metrics (audit.verify_integrity semantics)",
+  "notes": "In clean mode the source is rebuilt from migrations 0001..0004 and seed-demo.sql. In source mode the source is read-only. The restore target is dropped and recreated on every run. A pre-existing source violation is reported on both sides and is faithful when the restore reproduces it."
+}
