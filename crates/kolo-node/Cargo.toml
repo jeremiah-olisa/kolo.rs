@@ -1,0 +1,28 @@
+[package]
+name = "kolo-node"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Native Node.js binding for the Kolo ledger (napi-rs)."
+publish = false
+
+# Standalone workspace: the main kolo.rs workspace is packaged by a separate
+# stream, so this crate must not be a member of it or touch its manifest.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+async-trait = "0.1"
+base64 = "0.22"
+kolo-core = { path = "../kolo-core" }
+kolo-server = { path = "../kolo-server" }
+kolo-service = { path = "../kolo-service" }
+kolo-store-postgres = { path = "../kolo-store-postgres" }
+napi = { version = "3", features = ["tokio_rt", "serde-json"] }
+napi-derive = "3"
+serde_json = "1"
+
+[build-dependencies]
+napi-build = "2"

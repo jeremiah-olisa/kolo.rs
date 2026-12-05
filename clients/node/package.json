@@ -1,0 +1,44 @@
+{
+  "name": "kolo-ledger",
+  "version": "0.1.0",
+  "description": "Native Node.js binding for the Kolo ledger: async, in-process, zero HTTP.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeremiah-olisa/kolo.rs.git",
+    "directory": "clients/node"
+  },
+  "main": "./dist/index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "require": "./dist/index.js",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "files": [
+    "dist",
+    "index.js",
+    "index.d.ts",
+    "*.node",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "napi": {
+    "binaryName": "kolo-node"
+  },
+  "scripts": {
+    "build": "napi build --platform --release --manifest-path ../../crates/kolo-node/Cargo.toml --output-dir . --no-js --dts index.d.ts",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^3.11.1"
+  }
+}

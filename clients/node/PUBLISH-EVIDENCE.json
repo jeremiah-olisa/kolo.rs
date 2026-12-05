@@ -1,0 +1,183 @@
+{
+  "package": {
+    "name": "kolo-ledger",
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "Native Node.js binding for the Kolo ledger: async, in-process, zero HTTP.",
+    "repository": "https://github.com/jeremiah-olisa/kolo.rs",
+    "directory": "clients/node",
+    "entrypoint": "./dist/index.js",
+    "types": "./index.d.ts",
+    "unscoped_name_reserved_for": "https://registry.npmjs.org"
+  },
+  "native_binding": {
+    "crate": "crates/kolo-node",
+    "workspace": "standalone ([workspace] empty; root Cargo.toml untouched)",
+    "napi_rs": {
+      "napi": "3.16.3",
+      "napi_derive": "3.7.2",
+      "napi_build": "2.7.0",
+      "features": ["tokio_rt", "serde-json"],
+      "crate_type": ["cdylib"]
+    },
+    "platform": "darwin-arm64",
+    "node": "v24.14.1",
+    "artifact": "clients/node/kolo-node.darwin-arm64.node",
+    "artifact_size_bytes": 7239712,
+    "artifact_sha256": "18d84be267c8a00b41388621cd2803ef7a715fe120e2a2083cada73a77ba4896",
+    "build_command": "node node_modules/@napi-rs/cli/dist/cli.js build --platform --release --manifest-path ../../crates/kolo-node/Cargo.toml --output-dir . --no-js --dts index.d.ts",
+    "event_loop": "native async fn on napi-rs Tokio runtime; no block_on on the JS thread"
+  },
+  "tarball": {
+    "filename": "kolo-ledger-0.1.0.tgz",
+    "size_bytes": 2861195,
+    "unpacked_size_bytes": 7252568,
+    "sha256": "09b8fdf2b5deba5501c4dece2b8571362b9c7786ee97091a2a946f8bb17ccc73",
+    "npm_shasum_sha1": "fc3a7923bf8c5d2086b41e3595c63e9931ef216d",
+    "npm_integrity": "sha512-m0DPjiJY1TAI7...aW9cdIM9JBkMw==",
+    "file_count": 9,
+    "files": [
+      "package/LICENSE",
+      "package/README.md",
+      "package/dist/index.d.ts",
+      "package/dist/index.js",
+      "package/dist/index.mjs",
+      "package/index.d.ts",
+      "package/index.js",
+      "package/kolo-node.darwin-arm64.node",
+      "package/package.json"
+    ]
+  },
+  "registries": {
+    "github_packages": {
+      "registry": "https://npm.pkg.github.com",
+      "requested_package": "kolo-ledger",
+      "requested_result": "failed",
+      "requested_error": "E404 Not Found - PUT https://npm.pkg.github.com/kolo-ledger (GitHub Packages requires a scoped package name)",
+      "published_package": "@jeremiah-olisa/kolo-ledger",
+      "published_version": "0.1.0",
+      "command": "NODE_AUTH_TOKEN=\"$(gh auth token)\" npm publish --registry=https://npm.pkg.github.com --access public",
+      "publish_output": "+ @jeremiah-olisa/kolo-ledger@0.1.0",
+      "published_npm_shasum_sha1": "f8f69435eecb03a1d33957c12962d3f7560c43f2",
+      "local_repack_sha256": "6d7a16a21ac2f2b9ac5a715b16abad17dd8d431d671072cc5f3cdea7df08bf03",
+      "verification": {
+        "command": "NODE_AUTH_TOKEN=\"$(gh auth token)\" npm view @jeremiah-olisa/kolo-ledger version dist.tarball --registry=https://npm.pkg.github.com",
+        "version": "0.1.0",
+        "dist_tarball": "https://npm.pkg.github.com/download/@jeremiah-olisa/kolo-ledger/0.1.0/f8f69435eecb03a1d33957c12962d3f7560c43f2"
+      },
+      "note": "The unscoped kolo-ledger name is intentionally kept in package.json for zero-config npmjs installs. GitHub Packages cannot host it without a scope, so the native package is also published as @jeremiah-olisa/kolo-ledger from the same built .node."
+    },
+    "npmjs": {
+      "registry": "https://registry.npmjs.org",
+      "status": "blocked",
+      "reason": "NPM_TOKEN is not set in the environment and `npm whoami` is not authenticated (ENEEDAUTH). Public npm publication cannot be performed without a token.",
+      "package": "kolo-ledger",
+      "version": "0.1.0",
+      "next_command": "NPM_TOKEN=... npm publish --registry=https://registry.npmjs.org --access public"
+    }
+  },
+  "tests": {
+    "command": "node --test test/*.test.js",
+    "runner": "node:test",
+    "database": "postgres://postgres:postgres@127.0.0.1:5439/kolo_test",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "duration_ms": 957.1,
+    "cases": [
+      {
+        "name": "open, post a balanced entry, read the balance and verify integrity",
+        "result": "pass"
+      },
+      {
+        "name": "100 concurrent calls finish and the event-loop tick p99 stays below 20 ms",
+        "result": "pass",
+        "concurrency": 100,
+        "elapsed_ms": 214.9,
+        "tick_samples": 179,
+        "tick_p50_ms": 1.27,
+        "tick_p99_ms": 1.94,
+        "tick_max_ms": 2.01,
+        "threshold_ms": 20,
+        "sampler": "setInterval(..., 1)"
+      },
+      {
+        "name": "a rejected rule returns a typed code and does not crash the process",
+        "result": "pass",
+        "codes": ["validation_failed", "not_found"],
+        "note": "process and ledger remain usable after the rejection"
+      },
+      {
+        "name": "one result matches the HTTP door for the same request",
+        "result": "pass",
+        "operation": "accounts.get_balance",
+        "server": "target/debug/kolo-server spawned with the same schema, organisation, HMAC key and database",
+        "assertion": "deepEqual(in-process result, POST /ops/accounts.get_balance result)"
+      }
+    ]
+  },
+  "verification": {
+    "cargo_build_standalone": {
+      "command": "cd crates/kolo-node && cargo build",
+      "result": "success, 1m34s"
+    },
+    "napi_release_build": {
+      "command": "napi build --platform --release (CLI 3.11.1)",
+      "result": "success, kolo-node.darwin-arm64.node produced"
+    },
+    "npm_pack_contents": {
+      "command": "npm pack && tar -tzf kolo-ledger-0.1.0.tgz",
+      "result": "9 files; kolo-node.darwin-arm64.node present; no node_modules, no target/, no test sources"
+    },
+    "fresh_install_smoke": {
+      "directory": "<temp>/kolo-node-consumer",
+      "command": "npm install <tarball> && node call.js",
+      "output": [
+        "added 1 package in 382ms",
+        "binding version 0.1.0",
+        "health ok operations 28",
+        "typed error true not_found"
+      ],
+      "result": "installs with no Rust toolchain and performs one call"
+    },
+    "github_registry_install_smoke": {
+      "directory": "<temp>/kolo-gh-consumer",
+      "command": "NODE_AUTH_TOKEN=... npm install @jeremiah-olisa/kolo-ledger@0.1.0 --registry=https://npm.pkg.github.com && node call.js",
+      "output": [
+        "added 1 package in 4s",
+        "registry install health ok 28"
+      ],
+      "result": "the artifact served by GitHub Packages loads and answers from Postgres"
+    },
+    "npm_install_devdeps": {
+      "command": "npm install --offline --no-audit --no-fund",
+      "result": "up to date; @napi-rs/cli 3.11.1 available as napi"
+    }
+  },
+  "errors": {
+    "domain_codes": [
+      "validation_failed",
+      "permission_denied",
+      "configuration_invalid",
+      "not_found",
+      "conflict",
+      "period_locked",
+      "integrity_violation",
+      "store_error",
+      "timeout",
+      "serialization_error"
+    ],
+    "binding_codes": ["closed", "KOLO_NATIVE_BINDING_NOT_FOUND"],
+    "mechanism": "native rejection message is kolo:<code>:<message>; the package wrapper sets error.code and restores the message"
+  },
+  "blockers": [
+    "npmjs publication blocked: no NPM_TOKEN and no npm authentication on this host.",
+    "GitHub Packages rejected the unscoped name kolo-ledger with E404; published as @jeremiah-olisa/kolo-ledger instead. The unscoped kolo-ledger name remains ready for npmjs."
+  ],
+  "constraints": {
+    "root_workspace_manifest_modified": false,
+    "consumer_apps_modified": false,
+    "committed": false
+  },
+  "timestamp": "2026-12-05T13:30:54Z"
+}
