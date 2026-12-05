@@ -1,0 +1,173 @@
+name: node-binding
+
+# Builds the `kolo-ledger` napi-rs prebuilds on GitHub-hosted runners and
+# assembles one npm tarball containing every `.node` file.
+#
+# macOS 13 and 14 runner images are retired. The current standard GitHub-hosted
+# labels are:
+#   - macos-15        (arm64, aarch64-apple-darwin)
+#   - macos-15-intel  (x86_64, x86_64-apple-darwin)
+# Linux builds use 22.04 rather than `ubuntu-latest` so the linked glibc floor
+# stays low enough for production servers (24.04/26.04 raise it).
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "node-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: node-binding-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build ${{ matrix.artifact }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            artifact: kolo-node.linux-x64-gnu.node
+          # `ubuntu-24.04-arm` is also a standard label; 22.04-arm keeps the
+          # same glibc floor as the x64 build above.
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            artifact: kolo-node.linux-arm64-gnu.node
+          - os: macos-15
+            target: aarch64-apple-darwin
+            artifact: kolo-node.darwin-arm64.node
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            artifact: kolo-node.darwin-x64.node
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: clients/node/package-lock.json
+
+      - name: Install npm dependencies
+        working-directory: clients/node
+        run: npm ci
+
+      - name: Build native binding
+        working-directory: clients/node
+        run: npm run build -- --target ${{ matrix.target }}
+
+      - name: Stage prebuild with the package filename
+        working-directory: clients/node
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="$(find . -maxdepth 1 -name 'kolo-node.*.node' -print -quit)"
+          if [ -z "${file}" ]; then
+            echo "napi build produced no kolo-node.*.node file" >&2
+            exit 1
+          fi
+          mv "${file}" "${{ matrix.artifact }}"
+
+      - name: Load smoke test
+        working-directory: clients/node
+        run: |
+          node -e "const b = require('./${{ matrix.artifact }}'); if (typeof b.KoloLedger !== 'function') { throw new Error('KoloLedger export missing') }; console.log('loaded', b.version())"
+
+      - name: Upload prebuild
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: clients/node/${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 7
+
+  assemble:
+    name: assemble kolo-ledger tarball
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download all prebuilds
+        uses: actions/download-artifact@v4
+        with:
+          path: clients/node
+          pattern: kolo-node.*.node
+          merge-multiple: true
+
+      - name: Verify the package has every prebuild
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(clients/node/kolo-node.*.node)
+          if [ "${#files[@]}" -ne 4 ]; then
+            echo "expected 4 prebuilds, found ${#files[@]}: ${files[*]}" >&2
+            exit 1
+          fi
+          printf 'assembled prebuilds:\n'
+          printf '  %s\n' "${files[@]}"
+
+      - name: Pack the npm tarball
+        working-directory: clients/node
+        run: npm pack
+
+      - name: Show tarball contents
+        working-directory: clients/node
+        run: |
+          set -euo pipefail
+          tarball="$(find . -maxdepth 1 -name 'kolo-ledger-*.tgz' -print -quit)"
+          tar -tzf "${tarball}"
+
+      - name: Upload npm tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: kolo-ledger-tarball
+          path: clients/node/kolo-ledger-*.tgz
+          if-no-files-found: error
+          retention-days: 14
+
+      # Optional: publish to npmjs only when a tag matches the package version
+      # and a token exists. Missing NPM_TOKEN is a skip, never a failure.
+      - name: Publish to npmjs (tag and NPM_TOKEN only)
+        if: startsWith(github.ref, 'refs/tags/node-v')
+        working-directory: clients/node
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "NPM_TOKEN is not set; skipping npm publish."
+            exit 0
+          fi
+          tag_version="${GITHUB_REF_NAME#node-v}"
+          package_version="$(node -p "require('./package.json').version")"
+          if [ "${tag_version}" != "${package_version}" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match package version ${package_version}" >&2
+            exit 1
+          fi
+          trap 'rm -f .npmrc' EXIT
+          printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > .npmrc
+          npm publish --registry=https://registry.npmjs.org --access public

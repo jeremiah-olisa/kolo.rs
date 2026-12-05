@@ -3,48 +3,30 @@
 /**
  * Loader for the Kolo ledger native binding.
  *
- * Prebuilds ship inside this package as
- * `kolo-node.<platform>-<arch>.node`, so installing never needs a Rust
- * toolchain. Only the platforms listed in `SUPPORTED` are built today.
+ * Prebuilds ship inside this package as `kolo-node.<platform>-<arch>.node`,
+ * so installing never needs a Rust toolchain. The map below is the complete
+ * set produced by `.github/workflows/node-binding.yml`; every entry is packed
+ * into the same tarball.
  */
 
 const { existsSync } = require('node:fs');
 const { join } = require('node:path');
 
-const SUPPORTED = [
-  'darwin-arm64',
-  'darwin-x64',
-  'linux-x64-gnu',
-  'linux-arm64-gnu',
-];
+const BINDINGS = {
+  'darwin-arm64': 'kolo-node.darwin-arm64.node',
+  'darwin-x64': 'kolo-node.darwin-x64.node',
+  'linux-x64': 'kolo-node.linux-x64-gnu.node',
+  'linux-arm64': 'kolo-node.linux-arm64-gnu.node',
+};
 
-const { platform, arch } = process;
-const libc = platform === 'linux' && process.report?.getReport?.().header?.glibcVersionRuntime
-  ? 'gnu'
-  : undefined;
+const key = `${process.platform}-${process.arch}`;
+const supported = Object.keys(BINDINGS).join(', ');
+const filename = BINDINGS[key];
 
-function candidates() {
-  const base = `${platform}-${arch}`;
-  const list = [base];
-  if (platform === 'linux' && libc) list.push(`${base}-${libc}`);
-  if (platform === 'linux') list.push(`${base}-musl`);
-  return list;
-}
-
-function load() {
-  const tried = [];
-  for (const candidate of candidates()) {
-    const file = join(__dirname, `kolo-node.${candidate}.node`);
-    tried.push(file);
-    if (existsSync(file)) {
-      return require(file);
-    }
-  }
-  const supported = SUPPORTED.join(', ');
+if (!filename) {
   const error = new Error(
-    `kolo-ledger: no native binding for ${platform}-${arch}. ` +
+    `kolo-ledger: no native binding for ${key}. ` +
       `Supported platforms: ${supported}. ` +
-      `Tried: ${tried.join(', ')}. ` +
       'Rebuild from source with `npm run build`, or use the HTTP client ' +
       '(clients/typescript) from a non-Node language or an unsupported host.',
   );
@@ -52,4 +34,15 @@ function load() {
   throw error;
 }
 
-module.exports = load();
+const file = join(__dirname, filename);
+if (!existsSync(file)) {
+  const error = new Error(
+    `kolo-ledger: ${filename} is missing for ${key}. ` +
+      `This package should contain: ${Object.values(BINDINGS).join(', ')}. ` +
+      'Reinstall the package, or rebuild from source with `npm run build`.',
+  );
+  error.code = 'KOLO_NATIVE_BINDING_NOT_FOUND';
+  throw error;
+}
+
+module.exports = require(file);
