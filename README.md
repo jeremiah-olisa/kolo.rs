@@ -27,6 +27,35 @@ code outside `kolo-core::hash` is allowed to compute a ledger hash.**
 - [Navigating the code](#navigating-the-code)
 - [Current status and known gaps](#current-status-and-known-gaps)
 
+## Packages
+
+| Runtime | Package | Status |
+|---|---|---|
+| Rust | `kolo-core`, `kolo-jobs`, `kolo-service`, `kolo-store-postgres`, `kolo-server`, `kolo-ffi` | git tag `rust-v0.1.0`; crates.io upload pending a valid token |
+| C# / .NET | `Kolo.Rust.Client` `0.4.0-preview.2` | GitHub Packages, both `osx-arm64` and `linux-x64` natives inside |
+| Node / Bun | `@jeremiah-olisa/kolo-ledger` `0.1.0` (native napi-rs) and `@jeremiah-olisa/kolo-client` `0.1.0` (HTTP) | GitHub Packages; public npm pending an npm token |
+| Any other language | HTTP `/ops/{operation}` | `openapi.json` (28 operations) |
+
+```toml
+# Rust, until crates.io publishing is enabled
+kolo-core = { git = "https://github.com/jeremiah-olisa/kolo.rs", tag = "rust-v0.1.0" }
+```
+
+```bash
+# C# (GitHub Packages; authenticate the feed once)
+dotnet nuget add source https://nuget.pkg.github.com/jeremiah-olisa/index.json \
+  -n github --username <you> --password <PAT-with-read:packages> --store-password-in-clear-text
+dotnet add package Kolo.Rust.Client --version 0.4.0-preview.2 --source github
+```
+
+```bash
+# Node/Bun (GitHub Packages; .npmrc with @jeremiah-olisa:registry=...)
+npm install @jeremiah-olisa/kolo-ledger
+```
+
+Public npmjs.com and crates.io are the same artifacts waiting only for registry
+tokens; the GitHub Packages entries need a one-time authenticated feed.
+
 ---
 
 ## Quick start
