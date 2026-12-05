@@ -182,8 +182,10 @@ evidence = os.path.join(root, "docs", "evidence")
 out = {"build_sha": sha, "build_dirty": dirty == "true", "artifacts": {}, "checks": {}}
 
 def newest(pattern):
-    files = sorted(glob.glob(os.path.join(evidence, pattern)))
-    return files[-1] if files else None
+    # Artifact names carry a build SHA before the timestamp, so lexical order
+    # is wrong across commits; mtime is the only reliable "latest" selector.
+    files = glob.glob(os.path.join(evidence, pattern))
+    return max(files, key=os.path.getmtime) if files else None
 
 def read_json(path):
     if not path:
@@ -245,7 +247,8 @@ out["artifacts"]["explain"] = {"plans": len(plans)}
 # Carry the most recent strict-perf measurement as a pointer, never as a
 # disguised pass: the file and its build SHA are both recorded.
 perf_reference = None
-for path in reversed(sorted(glob.glob(os.path.join(evidence, "release-*.json")))):
+for path in sorted(glob.glob(os.path.join(evidence, "release-*.json")),
+                   key=os.path.getmtime, reverse=True):
     prior = read_json(path) or {}
     if any(g.get("id") == "G9" and g.get("status") == "pass"
            for g in prior.get("gates", [])):
