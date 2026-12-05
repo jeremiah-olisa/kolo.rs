@@ -77,7 +77,7 @@ printf '%s' "$first_output" | grep -q "==> applying 0006_snapshot_row_hash" || f
 printf '%s' "$first_output" | grep -q "==> applying 0007_account_policies" || fail "0007_account_policies was not applied"
 printf '%s' "$first_output" | grep -q "already applied 0001_init" && fail "first run skipped 0001_init"
 printf '%s' "$first_output" | grep -q "0005_rls" || fail "RLS files were not skipped loudly"
-pass "first migration run applied 0001..0004 and skipped RLS"
+pass "first migration run applied 0001..0004, 0006..0008 and skipped RLS"
 
 echo "=== [5/7] Applying migrations (second run must be a no-op) ==="
 second_output="$(run_migrate)"
@@ -86,7 +86,7 @@ printf '%s' "$second_output" | grep -q "0001_init already applied" || fail "seco
 printf '%s' "$second_output" | grep -q "==> applying" && fail "second run re-applied a migration"
 applied_count="$(docker run --rm --network "$NETWORK" --entrypoint psql \
   "$MIGRATE_IMAGE" "$DATABASE_URL" -tA -c 'SELECT count(*) FROM finance._kolo_migrations;')"
-[ "$applied_count" = "4" ] || fail "expected 4 recorded migrations, found $applied_count"
+[ "$applied_count" = "7" ] || fail "expected 7 recorded migrations, found $applied_count"
 pass "second migration run was a no-op ($applied_count migrations recorded)"
 
 echo "=== [6/7] Seeding demo data (twice, must be idempotent) ==="
